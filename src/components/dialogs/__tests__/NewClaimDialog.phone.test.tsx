@@ -96,7 +96,7 @@ describe('NewClaimDialog from phone', () => {
 
   it('Drive failure: no From phone section, dialog still creates', async () => {
     act(() => root.unmount());
-    listScanDriveFolders.mockResolvedValue([]);
+    listScanDriveFolders.mockResolvedValue([A]); // folders list fine, index load fails
     loadDriveIndexStrict.mockRejectedValue(new Error('drive down'));
     root = ReactDOMClient.createRoot(container);
     await act(async () => { root.render(<NewClaimDialog />); });
