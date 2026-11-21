@@ -85,7 +85,7 @@ export function ClaimsTable({ displayClaims, viewAsSurveyor, openClaim, archived
         shown.filter((c) => c.next.owner === owner).sort((a, b) => b.next.days - a.next.days),
       ]).filter(([, rows]) => rows.length > 0);
   const sendable = (c: ClaimsListItem) => !readOnly && c.next.label === 'Send to insurer';
-  const batchIds = selectedIds.filter((id) => displayClaims.some((c) => c.id === id && sendable(c)));
+  const batchIds = selectedIds.filter((id) => shown.some((c) => c.id === id && sendable(c)));
 
   return (
     <div className="space-y-3">

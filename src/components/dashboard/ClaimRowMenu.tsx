@@ -42,7 +42,7 @@ export function ClaimRowMenu({ claim, isTeamMember, onArchive, onDelete }: Claim
     if (!validDate(value) || value === savedDate.current) return;
     const prev = savedDate.current;
     savedDate.current = value;
-    close();
+    // Menu stays open: a keyboard-typed date is valid after its first digit.
     applyToClaims([claim.id], (c) => withCourieredAt(c, value)).catch(() => {
       savedDate.current = prev;
       setDate(prev);

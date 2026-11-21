@@ -64,6 +64,25 @@ describe('ClaimsTable', () => {
     expect(boxes[0].closest('[data-claim-id]')!.getAttribute('data-claim-id')).toBe('s');
   });
 
+  it('a selected row hidden by a chip is not batched', () => {
+    render([row('s', 'you', 1, { next: { label: 'Send to insurer', owner: 'you', since: '', days: 1, urgency: 'ok' } }), row('g', 'garage', 2)]);
+    act(() => (container.querySelector('input[aria-label="Select claim"]') as HTMLInputElement).click());
+    expect(container.textContent).toContain('1 selected');
+    const chip = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.startsWith('Garage'))!;
+    act(() => chip.click());
+    expect(container.textContent).not.toContain('selected');
+  });
+
+  it('menu stays open after a courier date is entered', () => {
+    render([row('a', 'you', 1)]);
+    const details = container.querySelector('details') as HTMLDetailsElement;
+    act(() => { details.open = true; });
+    const input = container.querySelector('input[aria-label="Couriered on"]') as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    act(() => { setter.call(input, '2026-11-01'); input.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(details.open).toBe(true);
+  });
+
   it('menu click does not open the claim', () => {
     render([row('a', 'you', 1)]);
     act(() => (container.querySelector('summary') as HTMLElement).click());
