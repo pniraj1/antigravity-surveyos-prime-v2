@@ -64,6 +64,14 @@ describe('FromPhoneButton pending folder', () => {
     expect(useUIStore.getState().pendingPhoneFolder).toBeNull();
   });
 
+  it('consumes a pending folder that was set before the button mounted', async () => {
+    useUIStore.setState({ pendingPhoneFolder: { claimId: 'claim-123', folder } });
+    await mount();
+    expect(claimFolderStore.askForClaimFolder).toHaveBeenCalledTimes(1);
+    expect(claimFolderStore.askForClaimFolder).toHaveBeenCalledWith('claim-123');
+    expect(useUIStore.getState().pendingPhoneFolder).toBeNull();
+  });
+
   it('ignores a pending folder for a different claim', async () => {
     await mount();
     await act(async () => { useUIStore.getState().setPendingPhoneFolder({ claimId: 'other', folder }); });
