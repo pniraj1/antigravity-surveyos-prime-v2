@@ -6,37 +6,22 @@ import { useUIStore } from '@/stores/ui-store';
 import { useClaimStore } from '@/stores/claim-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { getClaim, saveClaim } from '@/lib/storage/indexeddb';
-import { toggleFeePaid } from '@/lib/claims/fee-status';
 import { openClaim } from '@/lib/claims/open-claim';
-import { surveyDateLabel } from '@/lib/claims/survey-date';
 import { deleteClaimEverywhere } from '@/lib/firebase/sync';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast } from 'sonner';
 import {
-  LayoutDashboard,
   Plus,
-  Clock,
-  TrendingUp,
-  FileCheck,
   Zap,
   FolderOpen,
-  Archive,
-  ArchiveRestore,
   Search,
-  ArrowUpDown,
-  CheckCircle,
-  HardDrive,
-  User,
-  Building2,
   Trash2,
   AlertTriangle,
   Lock,
 } from 'lucide-react';
 
 import { claimStage } from '@/lib/claims/stage';
-import { ClaimRowStage } from '@/components/dashboard/ClaimRowProgress';
-import { CourierBatchBar } from '@/components/dashboard/CourierBatchBar';
-import { StatusBadge } from '@/components/ui/StatusBadge';
+import { ClaimsTable } from '@/components/dashboard/ClaimsTable';
 import { BankReconcileDialog } from '@/components/dialogs/BankReconcileDialog';
 import { IRDAISummaryDialog } from '@/components/dialogs/IRDAISummaryDialog';
 import { NewClaimDialog } from '@/components/dialogs/NewClaimDialog';
@@ -59,10 +44,6 @@ import { GettingStartedCard } from '@/components/onboarding/GettingStartedCard';
 import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { TabTip } from '@/components/onboarding/TabTip';
 import { HelpDialog } from '@/components/onboarding/HelpDialog';
-import { isClaimCompleted } from '@/lib/claims/progress';
-import { applyToClaims } from '@/lib/claims/dispatch';
-import { completionPatch } from '@/lib/drive/scan-status';
-import { setCompletedInScan } from '@/lib/drive/scan-status-sync';
 
 // Dynamically import ALL tabs with ssr:false — they all use browser-only APIs:
 const DetailsTab    = dynamicImport(() => import('@/components/tabs/DetailsTab').then(m    => ({ default: m.DetailsTab    })), { ssr: false });
@@ -151,9 +132,6 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
 
   const [showArchived, setShowArchived] = useState(initialShowArchived);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  useEffect(() => { setSelectedIds([]); }, [showArchived, searchQuery]);
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [showReconcile, setShowReconcile] = useState(false);
   const [showIRDAI, setShowIRDAI] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<{ id: string; vehicleNo: string } | null>(null);
@@ -161,11 +139,6 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   const activeClaims = effectiveClaimsList.filter(c => c.isActive);
-  const today = new Date().toDateString();
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const claimsToday = activeClaims.filter(c => new Date(c.updatedAt).toDateString() === today).length;
-  const claimsWeek = activeClaims.filter(c => new Date(c.updatedAt).getTime() >= weekAgo).length;
-  const claimsPending = activeClaims.filter(c => !c.isCompleted).length;
   const archivedCount = effectiveClaimsList.filter(c => !c.isActive).length;
 
   const feesBilled = activeClaims.reduce((sum, c) => sum + (c.feeTotal || 0), 0);
@@ -187,85 +160,15 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
     );
   });
 
-  const displayClaims = filteredClaims.sort((a, b) => {
-    const timeA = new Date(a.updatedAt).getTime();
-    const timeB = new Date(b.updatedAt).getTime();
-    return sortOrder === 'desc' ? timeB - timeA : timeA - timeB;
-  });
+  // Archived view keeps this order; the active view regroups by stage owner and days.
+  const displayClaims = filteredClaims.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
   return (
     <div className="h-full overflow-y-auto bg-background text-foreground">
-      {/* ── Hero Banner ─────────────────────────────────── */}
-      <div className="px-8 py-10 lg:px-14 lg:py-14 bg-[var(--color-neutral-900)] text-white">
-        <div className="max-w-4xl mx-auto">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-medium uppercase tracking-[0.2em] mb-6 bg-primary/15 text-primary border border-primary/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-            AI-powered · Cloud-native · IRDAI compliant
-          </div>
-
-          <h1 className="text-3xl lg:text-5xl font-medium tracking-tight mb-3 text-white">
-            Motor SurveyOS{' '}
-            <span className="px-3 py-1 rounded-lg bg-primary text-[var(--color-neutral-900)] inline-block">
-              Prime
-            </span>
-          </h1>
-          <p className="text-base lg:text-lg font-medium mb-8 text-white/70">
-            Motor Insurance Survey Platform for Independent Loss Adjusters
-          </p>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-wrap gap-3">
-            <button
-              data-tour="new-claim-btn"
-              onClick={() => setNewClaimDialogOpen(true)}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-medium transition-all bg-primary text-[var(--color-neutral-900)] hover:bg-primary/90"
-            >
-              <Plus size={16} />
-              New claim
-            </button>
-            <button
-              data-tour="open-saved-btn"
-              onClick={() => setClaimsListOpen(true)}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-medium transition-all bg-white/10 text-white border border-white/15 hover:bg-white/20"
-            >
-              <FolderOpen size={16} />
-              Open saved
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* ── Content Area ────────────────────────────────── */}
       <div className="px-6 lg:px-14 py-10 max-w-6xl mx-auto space-y-10">
 
         <GettingStartedCard />
-
-        {/* Stats Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: 'Claims Today', value: String(claimsToday), icon: <LayoutDashboard size={16} /> },
-            { label: 'This Week', value: String(claimsWeek), icon: <TrendingUp size={16} /> },
-            { label: 'Pending', value: String(claimsPending), icon: <Clock size={16} /> },
-            { label: 'Total Claims', value: String(claimsList.length), icon: <FileCheck size={16} /> },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="p-5 rounded-2xl relative overflow-hidden bg-card border border-border shadow-sm"
-            >
-              <div className="absolute top-0 left-0 w-full h-[3px] rounded-t-2xl bg-primary" />
-              <div className="flex items-center gap-2 mb-3 mt-1">
-                <span className="text-[var(--color-neutral-400)]">{stat.icon}</span>
-                <span className="text-[10px] font-medium uppercase tracking-[0.15em] text-muted-foreground">
-                  {stat.label}
-                </span>
-              </div>
-              <div className="text-3xl font-medium tracking-tight text-foreground">
-                {stat.value}
-              </div>
-            </div>
-          ))}
-        </div>
 
         {/* Fees Overview */}
         {!shouldHideFees(isTeamMember, hideEarnings) && (
@@ -378,12 +281,20 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
                 />
               </div>
               <button
-                onClick={() => setSortOrder(prev => prev === 'desc' ? 'asc' : 'desc')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all bg-card border border-border text-[var(--color-neutral-600)]"
-                title={`Sort by Date: ${sortOrder === 'desc' ? 'Newest first' : 'Oldest first'}`}
+                data-tour="new-claim-btn"
+                onClick={() => setNewClaimDialogOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium flex-shrink-0 transition-all bg-primary text-[var(--color-neutral-900)] hover:bg-primary/90"
               >
-                <ArrowUpDown size={14} />
-                <span className="hidden sm:inline">Sort {sortOrder === 'desc' ? '(New)' : '(Old)'}</span>
+                <Plus size={14} />
+                New claim
+              </button>
+              <button
+                data-tour="open-saved-btn"
+                onClick={() => setClaimsListOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium flex-shrink-0 transition-all bg-card border border-border text-[var(--color-neutral-600)]"
+              >
+                <FolderOpen size={14} />
+                <span className="hidden sm:inline">Open saved</span>
               </button>
               <span className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg flex-shrink-0 bg-[var(--color-neutral-900)] text-primary">
                 {displayClaims.length} total
@@ -391,189 +302,16 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
             </div>
           </div>
 
-          <div className="rounded-2xl overflow-hidden bg-card border border-border shadow-sm">
-            {displayClaims.length === 0 ? (
-              <div className="p-16 text-center flex flex-col items-center">
-                <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5 bg-[var(--color-neutral-100)]">
-                  <FileCheck size={28} className="text-[var(--color-neutral-400)]" />
-                </div>
-                <div className="text-base font-medium mb-1 text-[var(--color-neutral-900)]">No claims yet</div>
-                <div className="text-sm text-[var(--color-neutral-400)]">
-                  Start with a vehicle number. Prime then takes you through documents, checks and the report.
-                </div>
-                <button
-                  onClick={() => setNewClaimDialogOpen(true)}
-                  className="mt-6 flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-[var(--color-neutral-900)] text-primary"
-                >
-                  <Plus size={14} />
-                  New claim
-                </button>
-              </div>
-            ) : (
-              <div className="overflow-x-auto"><div className="min-w-[960px]">
-                {!viewAsSurveyor && <CourierBatchBar ids={selectedIds.filter((id) => displayClaims.some((c) => c.id === id))} onDone={() => setSelectedIds([])} />}
-                <div className="px-6 py-3 grid grid-cols-[28px_1.5fr_1.6fr_2fr_100px_100px_110px_110px_60px] gap-4 text-[10px] font-medium uppercase tracking-[0.15em] items-center border-b border-border text-[var(--color-neutral-400)] bg-[var(--color-neutral-50)]">
-                  <span />
-                  <span>Report No.</span>
-                  <span>Progress</span>
-                  <span>Vehicle & Parties</span>
-                  <span>Status</span>
-                  <span>Fee</span>
-                  <span>Survey Date</span>
-                  <span>Last Edited</span>
-                  <span className="text-right">Action</span>
-                </div>
-                <div className="divide-y divide-[var(--color-neutral-100)]">
-                  {displayClaims.slice(0, 50).map((claim) => (
-                    <div
-                      key={claim.id}
-                      onClick={() => void openClaim(claim.id)}
-                      className="px-6 py-4 grid grid-cols-[28px_1.5fr_1.6fr_2fr_100px_100px_110px_110px_60px] gap-4 items-center cursor-pointer border-b border-[var(--color-neutral-100)] transition-colors hover:bg-[var(--color-neutral-50)]"
-                    >
-                      {viewAsSurveyor ? <span /> : (
-                        <input
-                          type="checkbox"
-                          aria-label="Select claim"
-                          checked={selectedIds.includes(claim.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => setSelectedIds((ids) => e.target.checked ? [...ids, claim.id] : ids.filter((i) => i !== claim.id))}
-                        />
-                      )}
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm font-medium truncate text-[var(--color-neutral-900)]">
-                          {claim.reportNo || 'Draft'}
-                        </span>
-                        {claim.gDriveFolderId && (
-                          <span title="Synced to Google Drive">
-                            <HardDrive size={11} className="text-[var(--color-status-success)] shrink-0" />
-                          </span>
-                        )}
-                      </div>
-                      <ClaimRowStage claim={claim} />
-                      <div className="flex flex-col truncate">
-                        <span className="text-sm font-medium uppercase text-[var(--color-neutral-900)]">{claim.vehicleNo || 'Unknown'}</span>
-                        <div className="flex gap-2 text-[10px] text-muted-foreground truncate opacity-80 mt-0.5">
-                          {claim.insuredName && <span className="inline-flex items-center gap-1 truncate" title={`Insured: ${claim.insuredName}`}><User size={10} /> {claim.insuredName}</span>}
-                          {claim.insurerName && <span className="inline-flex items-center gap-1 truncate" title={`Insurer: ${claim.insurerName}`}><Building2 size={10} /> {claim.insurerName}</span>}
-                          {!claim.insuredName && !claim.insurerName && <span>No Party Details</span>}
-                        </div>
-                      </div>
-                      <div>
-                        <StatusBadge tone={!claim.isActive ? 'danger' : claim.isCompleted ? 'success' : 'warning'}>
-                          {!claim.isActive ? 'Archived' : claim.isCompleted ? 'Done' : 'Active'}
-                        </StatusBadge>
-                      </div>
-                      <div>
-                        <button
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            const fullClaim = await getClaim(claim.id);
-                            if (!fullClaim) return;
-                            await saveClaim(toggleFeePaid(fullClaim));
-                            const channel = new BroadcastChannel('surveyos_claims_sync');
-                            channel.postMessage('CLAIMS_UPDATED');
-                            channel.close();
-                          }}
-                          title={claim.feePaid ? 'Mark fee unpaid' : 'Mark fee paid'}
-                          className="text-xs rounded-md border px-2 py-0.5 transition-colors"
-                          style={
-                            claim.feePaid
-                              ? { borderColor: 'var(--color-status-success)', color: 'var(--color-status-success)' }
-                              : { borderColor: 'var(--color-status-danger)', color: 'var(--color-status-danger)' }
-                          }
-                        >
-                          {claim.feePaid ? 'Paid' : 'Unpaid'}
-                        </button>
-                      </div>
-                      <div className="text-xs font-medium text-[var(--color-neutral-400)]">
-                        {surveyDateLabel(claim.surveyDate)}
-                      </div>
-                      <div className="text-xs font-medium text-[var(--color-neutral-400)]">
-                        {new Date(claim.updatedAt).toLocaleDateString(undefined, {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                      </div>
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            const at = new Date().toISOString();
-                            let target = false;
-                            try {
-                              // applyToClaims mirrors the change into an open claim, so its autosave can't undo it.
-                              const n = await applyToClaims([claim.id], (c) => {
-                                target = !isClaimCompleted(c);
-                                return { ...c, ...completionPatch(target, at) };
-                              });
-                              const saved = n > 0 ? await getClaim(claim.id) : undefined;
-                              if (saved) void setCompletedInScan(saved, target, at);
-                            } catch {
-                              toast.error("Couldn't update the claim — try again.");
-                            }
-                          }}
-                          className={`p-1.5 rounded-lg transition-colors ${claim.isCompleted ? 'bg-[var(--color-status-success-tint)] text-[var(--color-status-success)]' : 'text-[var(--color-neutral-400)] hover:bg-[var(--color-neutral-100)] hover:text-[var(--color-status-success)]'}`}
-                          title={claim.isCompleted ? "Mark Incomplete" : "Mark Completed"}
-                        >
-                          <CheckCircle size={16} />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (claim.isActive) {
-                              if (!claim.isCompleted) return;
-                              setArchiveTarget({ id: claim.id, vehicleNo: claim.vehicleNo || 'Unknown' });
-                            } else {
-                              // Restore doesn't need confirmation
-                              (async () => {
-                                const fullClaim = await getClaim(claim.id);
-                                if (fullClaim) {
-                                  await saveClaim({ ...fullClaim, isActive: true });
-                                  const channel = new BroadcastChannel('surveyos_claims_sync');
-                                  channel.postMessage('CLAIMS_UPDATED');
-                                  channel.close();
-                                  toast.success('Claim restored');
-                                }
-                              })();
-                            }
-                          }}
-                          className={`p-1.5 rounded-lg transition-colors ${
-                            claim.isActive && !claim.isCompleted
-                              ? 'text-[var(--color-neutral-200)] cursor-not-allowed'
-                              : 'text-[var(--color-neutral-400)] hover:bg-[var(--color-neutral-100)] hover:text-[var(--color-neutral-600)]'
-                          }`}
-                          title={
-                            claim.isActive
-                              ? claim.isCompleted
-                                ? "Archive Claim"
-                                : "Complete all sections before archiving"
-                              : "Restore Claim"
-                          }
-                        >
-                          {claim.isActive ? <Archive size={16} /> : <ArchiveRestore size={16} />}
-                        </button>
-                        {/* Delete button — only on archived claims */}
-                        {!claim.isActive && !isTeamMember && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteTarget({ id: claim.id, vehicleNo: claim.vehicleNo || 'Unknown' });
-                              setDeleteConfirmText('');
-                            }}
-                            className="p-1.5 rounded-lg transition-colors text-[var(--color-neutral-400)] hover:bg-[var(--color-neutral-100)] hover:text-[var(--color-status-danger)]"
-                            title="Delete Permanently"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div></div>
-            )}
-          </div>
+          <ClaimsTable
+            displayClaims={displayClaims}
+            viewAsSurveyor={viewAsSurveyor}
+            openClaim={(id) => void openClaim(id)}
+            archived={showArchived}
+            isTeamMember={isTeamMember}
+            hideFees={shouldHideFees(isTeamMember, hideEarnings)}
+            onArchive={(id, vehicleNo) => setArchiveTarget({ id, vehicleNo })}
+            onDelete={(id, vehicleNo) => { setDeleteTarget({ id, vehicleNo }); setDeleteConfirmText(''); }}
+          />
         </div>
       </div>
 
