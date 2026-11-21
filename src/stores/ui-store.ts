@@ -6,6 +6,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import type { ScanDriveFolderItem } from '@/lib/scan-import/drive-notes';
 
 export type AppTab =
   | 'dashboard'
@@ -46,6 +47,8 @@ interface UIState {
 
   // ─── Workspace ──────────────────────────────────────
   isNewClaimDialogOpen: boolean;
+  /** Phone folder picked in New claim; the import consumes it once the claim opens. Not persisted. */
+  pendingPhoneFolder: { claimId: string; folder: ScanDriveFolderItem } | null;
   isClaimsListOpen: boolean;
   isHelpDialogOpen: boolean;
 
@@ -74,6 +77,7 @@ interface UIState {
   toggleSidebar: () => void;
   setSidebarMobileOpen: (open: boolean) => void;
   setNewClaimDialogOpen: (open: boolean) => void;
+  setPendingPhoneFolder: (v: UIState['pendingPhoneFolder']) => void;
   setClaimsListOpen: (open: boolean) => void;
   setHelpDialogOpen: (open: boolean) => void;
   setOnline: (online: boolean) => void;
@@ -97,6 +101,7 @@ export const useUIStore = create<UIState>()(
       sidebarMobileOpen: false,
       currentClaimId: null,
       isNewClaimDialogOpen: false,
+      pendingPhoneFolder: null,
       isClaimsListOpen: false,
       isHelpDialogOpen: false,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -121,6 +126,8 @@ export const useUIStore = create<UIState>()(
       setSidebarMobileOpen: (open) => set({ sidebarMobileOpen: open }),
 
       setNewClaimDialogOpen: (open) => set({ isNewClaimDialogOpen: open }),
+
+      setPendingPhoneFolder: (v) => set({ pendingPhoneFolder: v }),
 
       setClaimsListOpen: (open) => set({ isClaimsListOpen: open }),
 

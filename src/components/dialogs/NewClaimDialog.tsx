@@ -14,6 +14,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AlertTriangle, CheckCircle2, Loader2, Car, Archive, AlertCircle } from 'lucide-react';
 import { askForClaimFolder } from '@/lib/storage/claim-folder-store';
+import { findRootFolder, loadDriveIndexStrict } from '@/lib/drive';
+import { listScanDriveFolders, unlinkedPhoneFolders, formatSyncTime, type ScanDriveFolderItem } from '@/lib/scan-import/drive-notes';
+import { sameVehicle } from '@/lib/scan-import/manifest';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -142,7 +145,7 @@ function ArchiveFirstScreen({
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 export function NewClaimDialog() {
-  const { isNewClaimDialogOpen, setNewClaimDialogOpen, setActiveTab } = useUIStore();
+  const { isNewClaimDialogOpen, setNewClaimDialogOpen, setActiveTab, setPendingPhoneFolder } = useUIStore();
   const { newClaim } = useClaimStore();
 
   const [vehicleNo, setVehicleNo]   = useState('');
@@ -154,7 +157,28 @@ export function NewClaimDialog() {
   const [dupState, setDupState]     = useState<DupState>('idle');
   const [dupMatches, setDupMatches] = useState<DuplicateMatch[]>([]);
   const [confirmed, setConfirmed]   = useState(false);
+  const [phoneFolders, setPhoneFolders] = useState<ScanDriveFolderItem[]>([]);
+  const [picked, setPicked] = useState<ScanDriveFolderItem | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // One loader for the open check and the post-archive re-check; returns every claim for the phone-folder link check.
+  const loadActive = async () => {
+    const all = await getAllClaims();
+    const active = all
+      .filter(c => c.isActive)
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .map(c => ({
+        id: c.id,
+        registrationNumber: c.vehicle?.registrationNumber ?? '',
+        reportNo: c.reportNo,
+        surveyType: c.surveyType,
+        updatedAt: c.updatedAt,
+        isCompleted: c.isCompleted,
+      }));
+    setActiveClaims(active);
+    setLimitReached(active.length >= ACTIVE_CLAIM_LIMIT);
+    return all;
+  };
 
   // Check active claim count whenever dialog opens
   useEffect(() => {
@@ -164,41 +188,27 @@ export function NewClaimDialog() {
     setDupMatches([]);
     setConfirmed(false);
 
-    getAllClaims().then(all => {
-      const active = all
-        .filter(c => c.isActive)
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-        .map(c => ({
-          id: c.id,
-          registrationNumber: c.vehicle?.registrationNumber ?? '',
-          reportNo: c.reportNo,
-          surveyType: c.surveyType,
-          updatedAt: c.updatedAt,
-          isCompleted: c.isCompleted,
-        }));
-      setActiveClaims(active);
-      setLimitReached(active.length >= ACTIVE_CLAIM_LIMIT);
+    setPicked(null);
+    setPhoneFolders([]);
+    let cancelled = false;
+    loadActive().then(async all => {
+      // Read-only Drive: no root folder means no index, never create one. Any failure hides the section
+      // (we can't tell which folders are already linked).
+      try {
+        const [folders, root] = await Promise.all([listScanDriveFolders(), findRootFolder()]);
+        const index = root ? await loadDriveIndexStrict(root) : {};
+        const linked = new Set(all.map(c => c.scanClaimId).filter((id): id is string => !!id));
+        if (!cancelled) setPhoneFolders(unlinkedPhoneFolders(folders, index, linked));
+      } catch {
+        if (!cancelled) setPhoneFolders([]);
+      }
     });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isNewClaimDialogOpen]);
 
   // Re-check after an archive action
-  const refreshActiveCount = () => {
-    getAllClaims().then(all => {
-      const active = all
-        .filter(c => c.isActive)
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-        .map(c => ({
-          id: c.id,
-          registrationNumber: c.vehicle?.registrationNumber ?? '',
-          reportNo: c.reportNo,
-          surveyType: c.surveyType,
-          updatedAt: c.updatedAt,
-          isCompleted: c.isCompleted,
-        }));
-      setActiveClaims(active);
-      setLimitReached(active.length >= ACTIVE_CLAIM_LIMIT);
-    });
-  };
+  const refreshActiveCount = () => { void loadActive(); };
 
   // Debounced duplicate check
   useEffect(() => {
@@ -263,6 +273,15 @@ export function NewClaimDialog() {
     );
   }
 
+  const onVehicleChange = (v: string) => {
+    setVehicleNo(v);
+    if (picked && !sameVehicle(picked.vehicle, v)) setPicked(null);
+  };
+  // A tapped row wins; else exactly one folder for the typed vehicle is picked for the surveyor.
+  const matches = vehicleNo.trim() ? phoneFolders.filter(f => sameVehicle(f.vehicle, vehicleNo)) : [];
+  const chosen = picked ?? (matches.length === 1 ? matches[0] : null);
+  const shownFolders = (matches.length >= 2 ? matches : phoneFolders).slice(0, 5);
+
   const handleCreate = async () => {
     if (!vehicleNo.trim()) return;
     if (dupState === 'duplicate' && !confirmed) return;
@@ -273,7 +292,9 @@ export function NewClaimDialog() {
     useClaimStore.getState().updateClaim({ reportNo });
 
     const currentClaimId = useClaimStore.getState().currentClaimId;
-    if (currentClaimId) {
+    if (currentClaimId && chosen) {
+      setPendingPhoneFolder({ claimId: currentClaimId, folder: chosen }); // the import asks for the folder once, itself
+    } else if (currentClaimId) {
       askForClaimFolder(currentClaimId); // the one folder window, right after Create
       // No Drive folder here: it's picked on first need, so a phone-scanned claim uses the phone's folder (spec 2026-11-21).
     }
@@ -281,7 +302,7 @@ export function NewClaimDialog() {
     setVehicleNo('');
     setNewClaimDialogOpen(false);
     // Valuation surveys don't get a Documents tab — see claimLandingTab.
-    setActiveTab(claimLandingTab(surveyType, isNarrowViewport()));
+    setActiveTab(chosen ? (surveyType === 'valuation' ? 'valuation' : 'documents') : claimLandingTab(surveyType, isNarrowViewport()));
   };
 
   const isCreateDisabled =
@@ -315,6 +336,33 @@ export function NewClaimDialog() {
 
         <CardContent className="space-y-5">
 
+          {shownFolders.length > 0 && (
+            <div className="space-y-2">
+              <Label>From phone</Label>
+              <div className="space-y-1.5">
+                {shownFolders.map(f => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    data-phone-folder
+                    onClick={() => { setVehicleNo(f.vehicle); setPicked(f); }}
+                    className={`w-full text-left px-3 py-2 rounded-md border text-xs transition-colors ${
+                      chosen?.id === f.id ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
+                    }`}
+                  >
+                    <span className="font-semibold">{f.vehicle}</span>
+                    <span className="text-muted-foreground"> · {f.name} · {formatSyncTime(f.modifiedTime)}</span>
+                  </button>
+                ))}
+              </div>
+              {chosen && !picked && (
+                <p className="text-[11px] text-muted-foreground font-medium px-1">
+                  Phone scans found: {chosen.name}. They'll be brought in.
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label>Vehicle Registration No.</Label>
             <div className="relative">
@@ -323,7 +371,7 @@ export function NewClaimDialog() {
                 className="uppercase text-lg font-medium pr-10"
                 placeholder="e.g. MH01AB1234"
                 value={vehicleNo}
-                onChange={(e) => setVehicleNo(e.target.value)}
+                onChange={(e) => onVehicleChange(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                   if (e.key === 'Enter' && !isCreateDisabled) handleCreate();
