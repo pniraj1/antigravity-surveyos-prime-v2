@@ -21,11 +21,6 @@ const printed = (id: string, label: string, tab: AppTab, kind: PrintedKind): Ste
 export const isClaimCompleted = (c: Pick<ClaimData, 'completedAt' | 'isCompleted'>): boolean =>
   !!c.completedAt || !!c.isCompleted;
 
-const DOC_IDS = ['rc', 'dl', 'permit', 'loadChallan', 'fitness', 'fireReport', 'fir'] as const;
-const docs: StepDef = {
-  id: 'docs', label: 'Documents verified', tab: 'details',
-  eval: (c) => flag(DOC_IDS.every((k) => { const s = c.documentVerification?.[k]?.status; return s === 'YES' || s === 'N.A.'; })),
-};
 const photoSheet = printed('photoSheet', 'Photo sheet printed', 'photos', 'photoSheet');
 const feeBill = printed('feeBill', 'Fee bill printed', 'fees', 'feeBill');
 const couriered: StepDef = { id: 'couriered', label: 'Couriered', tab: null, eval: (c) => flag(!!c.courieredAt, c.courieredAt) };
@@ -35,7 +30,6 @@ const tail = [couriered, portal, fee];
 
 const STEPS: Record<SurveyType, StepDef[]> = {
   final: [
-    docs,
     {
       id: 'estimate', label: 'Estimate received', tab: 'documents',
       eval: (c) => {
@@ -78,7 +72,6 @@ const STEPS: Record<SurveyType, StepDef[]> = {
     ...tail,
   ],
   spot: [
-    docs,
     { id: 'spotFindings', label: 'Spot findings', tab: 'details', eval: (c) => flag((c.spotDamageRows?.length ?? 0) > 0) },
     {
       id: 'spotPhotos', label: 'Spot photos', tab: 'photos',

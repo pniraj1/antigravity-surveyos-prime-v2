@@ -38,12 +38,12 @@ describe('dispatch helpers', () => {
     expect(withHeldNote(c, '  wait for RC ').heldNote).toBe('wait for RC');
     expect('heldNote' in withHeldNote({ ...c, heldNote: 'a' }, '   ')).toBe(false);
   });
-  it("progressSummary of a blank final claim → label 'Waiting: Documents verified', 0 of 11", () => {
+  it("progressSummary of a blank final claim → label 'Waiting: Estimate received', 0 of 10", () => {
     const s = progressSummary(createBlankClaim('final'));
-    expect(s.label).toBe('Waiting: Documents verified');
+    expect(s.label).toBe('Waiting: Estimate received');
     expect(s.done).toBe(0);
-    expect(s.total).toBe(11);
-    expect(s.nextTab).toBe('details');
+    expect(s.total).toBe(10);
+    expect(s.nextTab).toBe('documents');
   });
   it('applyToClaims saves every id (saveClaim broadcasts itself)', async () => {
     const a = createBlankClaim('final'); const b = createBlankClaim('final');

@@ -15,29 +15,15 @@ const allVerified = (c: ClaimData): ClaimData => ({
 });
 
 describe('claimProgress', () => {
-  it('blank final claim: next is docs, done 0, total 11 (reinspection optional, portalReady na), no throw with documents undefined', () => {
+  it('blank final claim: next is estimate, done 0, total 10 (reinspection optional, portalReady na), no throw with documents undefined', () => {
     const c = createBlankClaim('final');
     expect(c.documents).toBeUndefined();
     const p = claimProgress(c);
-    expect(p.next?.id).toBe('docs');
+    expect(p.next?.id).toBe('estimate');
     expect(p.done).toBe(0);
-    expect(p.total).toBe(11);
+    expect(p.total).toBe(10);
     expect(p.steps.find((s) => s.id === 'reinspection')?.status).toBe('optional');
     expect(p.steps.find((s) => s.id === 'portalReady')?.status).toBe('na');
-  });
-
-  it("blank checklist values '' do not count; all YES/N.A. makes docs done", () => {
-    const c = createBlankClaim('final');
-    const blank = {
-      ...c,
-      documentVerification: Object.fromEntries(
-        Object.entries(c.documentVerification).map(([k, v]) => [k, { ...v, status: '' }]),
-      ) as unknown as ClaimData['documentVerification'],
-    };
-    expect(claimProgress(blank).steps[0].status).toBe('waiting');
-    expect(claimProgress(allVerified(c)).steps[0].status).toBe('done');
-    const na = { ...c, documentVerification: { ...allVerified(c).documentVerification, fir: { status: 'N.A.', detail: '' } } } as ClaimData;
-    expect(claimProgress(na).steps[0].status).toBe('done');
   });
 
   it('final waiting for bill: estimate document + printedAt.surveyReport → next.id === bill, since === surveyReport print time', () => {
@@ -64,11 +50,11 @@ describe('claimProgress', () => {
     expect(p.steps.find((s) => s.id === 'portalReady')?.status).toBe('na');
   });
 
-  it('spot claim never contains estimate/bill steps; total 9', () => {
+  it('spot claim never contains estimate/bill steps; total 8', () => {
     const c = createBlankClaim('spot');
     expect(ids(c)).not.toContain('estimate');
     expect(ids(c)).not.toContain('bill');
-    expect(claimProgress(c).total).toBe(9);
+    expect(claimProgress(c).total).toBe(8);
   });
 
   it('valuation claim starts at inspection; total 8', () => {
@@ -79,11 +65,6 @@ describe('claimProgress', () => {
 
   it('only legacy isCompleted set → next is null', () => {
     expect(claimProgress({ ...createBlankClaim('final'), isCompleted: true }).next).toBeNull();
-  });
-
-  it('docs needs all seven ids: a partial object with only rc does not pass', () => {
-    const partial = { ...createBlankClaim('final'), documentVerification: { rc: { status: 'YES', detail: '' } } } as unknown as ClaimData;
-    expect(claimProgress(partial).steps[0].status).toBe('waiting');
   });
 
   it("fee step belongs to the 'fees' tab", () => {
@@ -102,7 +83,6 @@ describe('claimProgress', () => {
     const p = claimProgress({ ...c, printedAt: { surveyReport: 'a', billCheckReport: 'b' }, documents: { e: doc('estimate', 'z') } });
     // reports tab: surveyPrinted + billCheckPrinted done
     expect(tabMarks(p).reports).toBe('done');
-    expect(tabMarks(p).details).toBe('done');
   });
 
   it('estimate at is the earliest addedAt; assessmentRows and billTotal fallbacks; spot photo tag; billChecked at', () => {
@@ -140,12 +120,12 @@ describe('claimProgress', () => {
 });
 
 describe('claimProgress tolerance', () => {
-  it('a bare { id, surveyType } claim does not throw and waits on docs', () => {
+  it('a bare { id, surveyType } claim does not throw and waits on estimate', () => {
     const p = claimProgress({ id: 'x', surveyType: 'final' } as unknown as ClaimData);
-    expect(p.next?.id).toBe('docs');
+    expect(p.next?.id).toBe('estimate');
   });
   it('an unknown surveyType falls back to the final list', () => {
     const p = claimProgress({ id: 'x' } as unknown as ClaimData);
-    expect(p.next?.id).toBe('docs');
+    expect(p.next?.id).toBe('estimate');
   });
 });
