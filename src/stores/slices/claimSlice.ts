@@ -17,7 +17,7 @@ import { ignoreDrivePhotos } from '@/lib/photos/ignored-drive-photos';
 import { resolveAnnexureOptions } from '@/lib/photos/document-annexure';
 import { repairAssessmentRow, resolveExcessFields } from '@/lib/calculations/assessment';
 import type { PhotoTag } from '@/types/documents';
-import type { ProgressSummary } from '@/lib/claims/dispatch';
+import type { ClaimStage } from '@/lib/claims/stage';
 import { isFromBill, selfBillUpdates, billHeaderFromEstimate } from '@/lib/reports/bill-check-mode';
 
 export interface ClaimSlice {
@@ -50,7 +50,7 @@ export interface ClaimSlice {
     tdsDeducted?: number;
     utrNumber?: string;
     paymentDate?: string;
-    progress?: ProgressSummary;
+    next: ClaimStage;
     courieredAt?: string;
     portalUploadedAt?: string;
     heldNote?: string;

@@ -221,6 +221,7 @@ describe('team-privacy-gate', () => {
         feeTotal: 0,
         gDriveFolderId: null,
         hasDocuments: false,
+        next: { label: 'Closed', owner: 'done' as const, since: '2026-11-07', days: 0, urgency: 'ok' as const },
       };
 
       useClaimStore.setState({

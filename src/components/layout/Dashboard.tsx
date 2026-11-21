@@ -33,7 +33,8 @@ import {
   Lock,
 } from 'lucide-react';
 
-import { ClaimRowProgress } from '@/components/dashboard/ClaimRowProgress';
+import { claimStage } from '@/lib/claims/stage';
+import { ClaimRowStage } from '@/components/dashboard/ClaimRowProgress';
 import { CourierBatchBar } from '@/components/dashboard/CourierBatchBar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { BankReconcileDialog } from '@/components/dialogs/BankReconcileDialog';
@@ -135,6 +136,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
             isActive: !c.isArchived,
             gDriveFolderId: c.gDriveFolderId || null,
             hasDocuments: !!(c.documents?.length || c.photos?.length),
+            next: claimStage(c, new Date()),
           }));
         setSupportClaims(list);
       } catch (err) {
@@ -447,7 +449,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
                           </span>
                         )}
                       </div>
-                      <ClaimRowProgress claim={claim} readOnly={!!viewAsSurveyor} />
+                      <ClaimRowStage claim={claim} />
                       <div className="flex flex-col truncate">
                         <span className="text-sm font-medium uppercase text-[var(--color-neutral-900)]">{claim.vehicleNo || 'Unknown'}</span>
                         <div className="flex gap-2 text-[10px] text-muted-foreground truncate opacity-80 mt-0.5">
