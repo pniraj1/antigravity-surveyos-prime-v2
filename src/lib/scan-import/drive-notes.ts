@@ -87,6 +87,19 @@ export async function onePhoneFolderFor(
   return hits.length === 1 ? hits[0] : null;
 }
 
+/**
+ * Phone folders that no claim uses yet, in input order. A folder is used when its id is an index value
+ * (claim id → folder id) or its scanClaimId is a linked scan claim id. Pure: the caller supplies the folders and index.
+ */
+export function unlinkedPhoneFolders(
+  folders: ScanDriveFolderItem[],
+  index: Record<string, string>,
+  linkedScanIds: Set<string>,
+): ScanDriveFolderItem[] {
+  const usedFolderIds = new Set(Object.values(index));
+  return folders.filter((f) => !usedFolderIds.has(f.id) && !(f.scanClaimId && linkedScanIds.has(f.scanClaimId)));
+}
+
 /** Downloads and normalizes notes from a specific Scan claim folder on Drive. */
 export async function fetchNotesFromScanFolder(folderId: string): Promise<NormalizedNotesPayload | null> {
   const qs = new URLSearchParams({
