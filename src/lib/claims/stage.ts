@@ -34,7 +34,7 @@ const STAGE: Record<string, [Owner, string]> = {
 export function claimStage(claim: ClaimData, now: Date): ClaimStage {
   const p = claimProgress(claim);
   const since = p.since ?? claim.createdAt;
-  const days = Math.floor((now.getTime() - new Date(since).getTime()) / 86_400_000);
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / 86_400_000) || 0); // ponytail: clock skew / bad date -> 0
   const note = claim.heldNote?.trim();
   if (note) return { label: `On hold: ${note}`, owner: 'held', since, days, urgency: 'ok' };
   const hit = p.next && !isClaimCompleted(claim) ? STAGE[p.next.id] : undefined;

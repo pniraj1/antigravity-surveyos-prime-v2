@@ -26,18 +26,30 @@ describe('claimStage', () => {
     expect(claimStage(c, now)).toMatchObject({ owner: 'you', label: 'Survey report due', days: 8, urgency: 'overdue' });
   });
 
+  const feeUnpaid = (portalDaysAgo: number): ClaimData => ({
+    ...verified(createBlankClaim('final')),
+    documents: { e: doc('estimate', daysAgo(80)), i: doc('invoice', daysAgo(75)) },
+    billCheck: { ...createBlankClaim('final').billCheck, verifiedBySurveyor: true, verifiedAt: daysAgo(70) },
+    printedAt: {
+      surveyReport: daysAgo(78), billCheckReport: daysAgo(68), photoSheet: daysAgo(67), feeBill: daysAgo(66),
+    },
+    courieredAt: daysAgo(65),
+    portalUploadedAt: daysAgo(portalDaysAgo),
+  });
+
   it('dispatched, fee unpaid 61 days → insurer, Fee unpaid, overdue', () => {
-    const c: ClaimData = {
-      ...verified(createBlankClaim('final')),
-      documents: { e: doc('estimate', daysAgo(80)), i: doc('invoice', daysAgo(75)) },
-      billCheck: { ...createBlankClaim('final').billCheck, verifiedBySurveyor: true, verifiedAt: daysAgo(70) },
-      printedAt: {
-        surveyReport: daysAgo(78), billCheckReport: daysAgo(68), photoSheet: daysAgo(67), feeBill: daysAgo(66),
-      },
-      courieredAt: daysAgo(65),
-      portalUploadedAt: daysAgo(61),
-    };
-    expect(claimStage(c, now)).toMatchObject({ owner: 'insurer', label: 'Fee unpaid', days: 61, urgency: 'overdue' });
+    expect(claimStage(feeUnpaid(61), now)).toMatchObject({ owner: 'insurer', label: 'Fee unpaid', days: 61, urgency: 'overdue' });
+  });
+
+  it('limits are inclusive: you 3 → late, 7 → overdue; insurer 30 → late', () => {
+    expect(claimStage({ ...createBlankClaim('spot'), createdAt: daysAgo(3) }, now).urgency).toBe('late');
+    expect(claimStage({ ...createBlankClaim('spot'), createdAt: daysAgo(7) }, now).urgency).toBe('overdue');
+    expect(claimStage(feeUnpaid(30), now).urgency).toBe('late');
+  });
+
+  it('future since clamps to 0 days, ok', () => {
+    const s = claimStage({ ...createBlankClaim('spot'), createdAt: daysAgo(-2) }, now);
+    expect(s).toMatchObject({ days: 0, urgency: 'ok' });
   });
 
   it('heldNote wins and is never red', () => {
