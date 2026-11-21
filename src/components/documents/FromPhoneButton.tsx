@@ -12,6 +12,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useClaimStore } from '@/stores/claim-store';
+import { useUIStore } from '@/stores/ui-store';
 import {
   isLocalFolderSupported,
   getClaimFolderHandle,
@@ -363,6 +364,16 @@ export function FromPhoneButton({
       setBusy(false);
     }
   };
+
+  // A claim just created from a phone folder: import that folder once, clearing the field first so it never fires twice.
+  const pendingPhoneFolder = useUIStore((s) => s.pendingPhoneFolder);
+  useEffect(() => {
+    if (!pendingPhoneFolder || pendingPhoneFolder.claimId !== currentClaim?.id) return;
+    useUIStore.getState().setPendingPhoneFolder(null);
+    void handleSelectFolder(pendingPhoneFolder.folder);
+    // ponytail: handleSelectFolder is not memoised; the field is cleared first so re-runs are no-ops
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPhoneFolder, currentClaim?.id]);
 
   const runScansZipBlob = async (blob: Blob) => {
     setBusy(true);

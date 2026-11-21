@@ -13,7 +13,6 @@ import {
   Package, Phone, Truck, CheckCircle, XCircle,
   RotateCcw, Sparkles,
 } from 'lucide-react';
-import { FromPhoneButton } from '@/components/documents/FromPhoneButton';
 import { useMemo, useState, useEffect } from 'react';
 import { calculateAssessmentSummary } from '@/lib/calculations';
 import { getVehicleAgeMonths } from '@/lib/calculations/depreciation';
@@ -168,7 +167,6 @@ export function FeesTab() {
 
             
             <div className="flex-1" />
-            <FromPhoneButton />
             <button
               onClick={() => {
                 toast.success('Fee Bill prepared — filing HTML to claim documents.');
