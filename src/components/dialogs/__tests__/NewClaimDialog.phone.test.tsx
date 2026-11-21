@@ -149,4 +149,15 @@ describe('NewClaimDialog from phone', () => {
     await create();
     expect(useUIStore.getState().pendingPhoneFolder?.folder).toEqual(C);
   });
+
+  it("Don't use on an auto-pick creates without a phone folder", async () => {
+    await type('MH14CD5678');
+    await settle();
+    const btn = [...container.querySelectorAll('button')].find(b => b.textContent === "Don't use")!;
+    await act(async () => { btn.click(); });
+    expect(container.textContent).not.toContain('Phone scans found');
+    await create();
+    expect(useUIStore.getState().pendingPhoneFolder).toBeNull();
+    expect(askForClaimFolder).toHaveBeenCalledWith('new-claim');
+  });
 });

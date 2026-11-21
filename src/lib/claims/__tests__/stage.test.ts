@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createBlankClaim, type ClaimData } from '@/types/claim';
 import type { ClaimDocument } from '@/types/documents';
-import { claimStage } from '../stage';
+import { claimStage, STAGE } from '../stage';
+import { claimProgress } from '../progress';
 
 const now = new Date('2026-11-21T12:00:00Z');
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
@@ -64,6 +65,11 @@ describe('claimStage', () => {
 
   it('spot blank → you, Spot report due', () => {
     expect(claimStage(createBlankClaim('spot'), now)).toMatchObject({ owner: 'you', label: 'Spot report due' });
+  });
+
+  it('every progress step id has a stage mapping', () => {
+    const ids = (['final', 'spot', 'valuation'] as const).flatMap((t) => claimProgress(createBlankClaim(t)).steps.map((s) => s.id));
+    expect(ids.filter((id) => !(id in STAGE))).toEqual([]);
   });
 
   it('valuation blank → you, Valuation report due', () => {

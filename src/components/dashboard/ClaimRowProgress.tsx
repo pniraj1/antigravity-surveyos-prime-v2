@@ -32,7 +32,7 @@ export function ClaimRowStage({ claim }: { claim: ClaimsListItem }) {
   return (
     <div className="flex items-start justify-between gap-2 min-w-0 text-[11px]">
       <div className="flex flex-col gap-1 min-w-0">
-        <span className="truncate text-[var(--color-neutral-900)]">{label}</span>
+        <span title={label} className="truncate text-[var(--color-neutral-900)]">{label}</span>
         {o && (
           <span className="inline-flex items-center gap-1 text-muted-foreground">
             <o.Icon size={11} aria-hidden /> {o.word}

@@ -159,6 +159,7 @@ export function NewClaimDialog() {
   const [confirmed, setConfirmed]   = useState(false);
   const [phoneFolders, setPhoneFolders] = useState<ScanDriveFolderItem[]>([]);
   const [picked, setPicked] = useState<ScanDriveFolderItem | null>(null);
+  const [declined, setDeclined] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // One loader for the open check and the post-archive re-check; returns every claim for the phone-folder link check.
@@ -189,6 +190,7 @@ export function NewClaimDialog() {
     setConfirmed(false);
 
     setPicked(null);
+    setDeclined(false);
     setPhoneFolders([]);
     let cancelled = false;
     loadActive().then(async all => {
@@ -275,12 +277,13 @@ export function NewClaimDialog() {
 
   const onVehicleChange = (v: string) => {
     setVehicleNo(v);
+    setDeclined(false);
     if (picked && !sameVehicle(picked.vehicle, v)) setPicked(null);
   };
   // A tapped row wins; else exactly one folder for the typed vehicle is picked for the surveyor.
   const matches = vehicleNo.trim() ? phoneFolders.filter(f => sameVehicle(f.vehicle, vehicleNo)) : [];
-  const chosen = picked ?? (matches.length === 1 ? matches[0] : null);
-  const shownFolders = (matches.length >= 2 ? matches : phoneFolders).slice(0, 5);
+  const chosen = declined ? null : picked ?? (matches.length === 1 ? matches[0] : null);
+  const shownFolders = (matches.length >= 1 ? matches : phoneFolders).slice(0, 5);
 
   const handleCreate = async () => {
     if (!vehicleNo.trim()) return;
@@ -345,7 +348,10 @@ export function NewClaimDialog() {
                     key={f.id}
                     type="button"
                     data-phone-folder
-                    onClick={() => { setVehicleNo(f.vehicle); setPicked(f); }}
+                    onClick={() => {
+                      if (chosen?.id === f.id) { setPicked(null); setDeclined(true); return; }
+                      setVehicleNo(f.vehicle); setPicked(f); setDeclined(false);
+                    }}
                     className={`w-full text-left px-3 py-2 rounded-md border text-xs transition-colors ${
                       chosen?.id === f.id ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
                     }`}
@@ -357,7 +363,8 @@ export function NewClaimDialog() {
               </div>
               {chosen && !picked && (
                 <p className="text-[11px] text-muted-foreground font-medium px-1">
-                  Phone scans found: {chosen.name}. They'll be brought in.
+                  Phone scans found: {chosen.name}. They'll be brought in.{' '}
+                  <button type="button" className="underline" onClick={() => setDeclined(true)}>Don't use</button>
                 </p>
               )}
             </div>

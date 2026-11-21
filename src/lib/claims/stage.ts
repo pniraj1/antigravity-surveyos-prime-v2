@@ -10,7 +10,7 @@ export const LIMITS: Record<'you' | 'garage' | 'insurer', [late: number, overdue
   you: [3, 7], garage: [7, 15], insurer: [30, 60],
 };
 
-const STAGE: Record<string, [Owner, string]> = {
+export const STAGE: Record<string, [Owner, string]> = {
   estimate: ['garage', 'Estimate awaited'],
   bill: ['garage', 'Final bill awaited'],
   surveyPrinted: ['you', 'Survey report due'],

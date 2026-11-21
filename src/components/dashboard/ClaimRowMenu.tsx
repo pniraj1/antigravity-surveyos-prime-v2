@@ -95,11 +95,11 @@ export function ClaimRowMenu({ claim, isTeamMember, onArchive, onDelete }: Claim
   };
 
   return (
-    <details ref={ref} className="relative" onClick={stop}>
+    <details ref={ref} name="claim-row-menu" className="relative" onClick={stop}>
       <summary aria-label="Claim actions" className="list-none cursor-pointer p-1 rounded-md text-muted-foreground hover:bg-[var(--color-neutral-100)] [&::-webkit-details-marker]:hidden">
         <MoreHorizontal size={16} />
       </summary>
-      <div className="absolute right-0 top-full mt-1 z-20 w-56 p-1.5 rounded-xl border border-border bg-card shadow-lg text-xs flex flex-col gap-0.5">
+      <div className="absolute right-0 top-full mt-1 z-20 w-56 max-md:fixed max-md:inset-x-4 max-md:bottom-4 max-md:top-auto max-md:mt-0 max-md:w-auto p-1.5 rounded-xl border border-border bg-card shadow-lg text-xs flex flex-col gap-0.5">
         <label className="px-3 py-1.5 flex items-center justify-between gap-2">
           Couriered on
           <input
@@ -124,7 +124,7 @@ export function ClaimRowMenu({ claim, isTeamMember, onArchive, onDelete }: Claim
             title={claim.isCompleted ? 'Archive claim' : 'Complete all sections before archiving'}
             onClick={() => { close(); onArchive(claim.id, vehicleNo); }}
           >
-            Archive
+            {claim.isCompleted ? 'Archive' : 'Archive (complete first)'}
           </button>
         ) : (
           <button className={item} onClick={() => void restore()}>Restore</button>
