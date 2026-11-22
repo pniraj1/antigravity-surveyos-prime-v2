@@ -1,3 +1,7 @@
+## 2026-11-22 (Claude Code) — Non-motor departments Plan 1: foundation + Marine (NOT DEPLOYED)
+- feat(non-motor): department registry and types; ordered money chain with movable gross-assessed marker; GIPSA fee bill (min 3,000, Marine 9,000/visit, IGST/CGST+SGST/none); Marine template; `users/{uid}/nonMotorClaims` storage; Profile Departments toggle; sidebar department switch (hidden for motor-only); `/w/[dept]/` workspace; report page edited in print shape + print through shared shell; fee bill page + print.
+- Commits `834a1b0c`..`15cddc9f`. test: vitest 3,870 passing; `tsc` clean; build OK. Motor files unchanged. Not deployed, not pushed, not browser-tested. SurveyOS Scan impact: none (547/547).
+
 ## 2026-11-22 (Claude Code) — Light claim list, Mark done, green scanned docs (DEPLOYED 2026-11-22, hosting only; live chunk 0wxuk54n8.bwf.js on motorsurveyos-in.web.app and surveyos.in)
 - feat(dashboard): claim rows restyled to the app's light theme: 15px vehicle no + parties line, stage pill (amber when on you, grey otherwise) with owner word for screen readers, days pill (amber late / red overdue). No table header, no sideways scroll; flex-wrap stacks on phones. Group headings get icon + count. Selected chip is amber. Open saved button and its tour step removed (sidebar keeps it).
 - feat(progress): `stepsDoneAt` (step id -> ISO) on the claim; `claimProgress` treats a hand-marked step as done. Sidebar "Mark done" marks the current step, toast has Undo. Hold box reads "On hold because…" (any text still puts the claim On hold on the dashboard).

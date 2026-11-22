@@ -1,3 +1,9 @@
+## Done: Non-motor Plan 1 — foundation + Marine (2026-11-22, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-11-22-non-motor-plan-1-marine.md` · **Spec:** `docs/superpowers/specs/2026-11-22-non-motor-departments-design.md` · **Plan:** `docs/superpowers/plans/2026-11-22-non-motor-plan-1-foundation-marine.md` · Commits `834a1b0c`..`15cddc9f`.
+- Marine workspace at `/w/marine/` (turn on in Profile → Departments): claim list, report page edited in print shape, print, fee bill (GIPSA / Marine per visit).
+- Open: owner try-out + real print preview; then next plan (Drive folder/documents/photos for non-motor), then Engineering MB/EEI, Misc burglary, Fire.
+- Prime ↔ Scan coupling: none (Scan 547/547).
+
 ## Done: Light claim list, Mark done, green scanned docs (2026-11-22, Claude Code) — DEPLOYED 2026-11-22 (hosting, live chunk 0wxuk54n8.bwf.js), NOT PUSHED, NOT BROWSER-TESTED
 - Commit `a9168472`. Owner to check on phone: claim rows, sidebar Mark done + Undo, green scanned cards. Day limits still placeholders (you 3/7, garage 7/15, insurer 30/60).
 
