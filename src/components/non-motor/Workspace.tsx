@@ -35,8 +35,8 @@ function WorkspaceInner({ dept }: { dept: Department }) {
     listNonMotorClaims(uid, dept).then(setClaims, () => setFailed(true));
   }, [uid, dept]);
   useEffect(() => {
-    if (allowed) load();
-  }, [allowed, load]);
+    if (allowed && !claimId) load(); // reload when returning from a claim
+  }, [allowed, claimId, load]);
 
   if (loading || !isAuthenticated) return <p className="p-8 text-sm text-[var(--color-neutral-600)]">Loading...</p>;
 

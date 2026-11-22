@@ -3,11 +3,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+const search = vi.hoisted(() => ({ q: '' }));
 const replace = vi.fn();
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, push }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search.q),
 }));
 const list = vi.fn();
 const create = vi.fn();
@@ -34,6 +35,7 @@ const signIn = () => useAuthStore.setState({ user: { uid: 'u1' } as never, isAut
 
 beforeEach(() => {
   vi.clearAllMocks();
+  search.q = '';
   useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
   signIn();
   container = document.createElement('div');
@@ -81,5 +83,17 @@ describe('Workspace', () => {
     await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('required');
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('reloads the list when ?claim= goes back to none', async () => {
+    list.mockResolvedValue([]);
+    await render();
+    expect(list).toHaveBeenCalledTimes(1);
+    search.q = 'claim=x';
+    await render();
+    expect(container.textContent).toContain('Report page coming');
+    search.q = '';
+    await render();
+    expect(list).toHaveBeenCalledTimes(2);
   });
 });
