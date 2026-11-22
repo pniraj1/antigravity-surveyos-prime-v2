@@ -5,6 +5,8 @@
 
 import type { InsuredReportSettings } from './insured-report';
 import type { FeeSchedule } from '@/lib/config/fee-schedule';
+import type { Department } from './non-motor';
+import type { NonMotorFeeSchedule } from '@/lib/non-motor/fee-bill';
 
 export type FuelType = 'Petrol' | 'Diesel' | 'CNG' | 'LPG' | 'Electric' | 'Hybrid' | 'Petrol+CNG' | 'Petrol+LPG';
 
@@ -183,6 +185,10 @@ export interface SurveyorProfile {
   feeSchedule?: FeeSchedule;
   /** Admin global schedule version the surveyor has adopted/acknowledged (drives the adopt/keep prompt). */
   feeScheduleAckVersion?: string;
+  /** Non-motor departments the surveyor has turned on. Absent/empty = motor only. */
+  enabledDepartments?: Department[];
+  /** Surveyor's personal non-motor (GIPSA) fee-schedule override. Absent = GIPSA fallback. */
+  nonMotorFeeSchedule?: NonMotorFeeSchedule;
   /** Epoch ms the surveyor last opened the notification bell (unread = announcements newer than this). */
   notificationsLastSeen?: number;
   // ─── Subscription & Administrative ────────────────────
