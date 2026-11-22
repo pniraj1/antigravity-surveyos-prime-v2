@@ -113,6 +113,25 @@ describe('ReportPage edit mode', () => {
   });
 });
 
+describe('ReportPage numbers and layout', () => {
+  it('prints fractional qty and rate unrounded', async () => {
+    const c = base();
+    c.lineItems[0] = { ...c.lineItems[0], assessedQty: 0.5, assessedRate: 12.75 };
+    await mount(c, 'print');
+    const cells = Array.from(container.querySelectorAll('tbody tr')).find((r) => r.textContent?.includes('Parts'))!.textContent!;
+    expect(cells).toContain('0.5');
+    expect(cells).toContain('12.75');
+  });
+
+  it.each(['edit', 'print'] as const)('gross amount sits in the same column as net (%s)', async (mode) => {
+    await mount(base(), mode);
+    const gross = Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes('Gross Assessed Loss'))!;
+    const idx = (tr: Element) => Array.from(tr.children).findIndex((td) => /\d/.test(td.textContent ?? ''));
+    expect(idx(gross)).toBe(idx(net()));
+    expect(gross.children.length).toBe(net().children.length);
+  });
+});
+
 describe('ReportPage print mode', () => {
   it('has no inputs, textareas, selects, buttons or svg', async () => {
     await mount(base(), 'print');
@@ -125,6 +144,36 @@ describe('ReportPage print mode', () => {
 });
 
 describe('useNonMotorClaim', () => {
+  it('load failure is retryable and distinct from not found', async () => {
+    vi.mocked(getNonMotorClaim).mockRejectedValueOnce(new Error('net')).mockResolvedValueOnce(base());
+    let api!: ReturnType<typeof useNonMotorClaim>;
+    function Probe() { api = useNonMotorClaim('u1', 'c1'); return null; }
+    await act(async () => { root.render(<Probe />); });
+    expect(api.loadError).toBeTruthy();
+    expect(api.claim).toBeNull();
+    await act(async () => { api.reload(); });
+    expect(getNonMotorClaim).toHaveBeenCalledTimes(2);
+    expect(api.loadError).toBeNull();
+    expect(api.claim?.insuredName).toBe('Acme');
+  });
+
+  it('is not saved until the debounced save resolves', async () => {
+    vi.useFakeTimers();
+    vi.mocked(getNonMotorClaim).mockResolvedValue(base());
+    vi.mocked(saveNonMotorClaim).mockResolvedValue({ ...base(), updatedAt: 5 });
+    let api!: ReturnType<typeof useNonMotorClaim>;
+    function Probe() { api = useNonMotorClaim('u1', 'c1'); return null; }
+    await act(async () => { root.render(<Probe />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    act(() => { api.setClaim({ ...api.claim!, insuredName: 'One' }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(api.saveState).toBe('saved');
+    act(() => { api.setClaim({ ...api.claim!, insuredName: 'Two' }); });
+    expect(api.saveState).not.toBe('saved');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(api.saveState).toBe('saved');
+  });
+
   it('keeps local edits on save failure and retries', async () => {
     vi.useFakeTimers();
     vi.mocked(getNonMotorClaim).mockResolvedValue(base());

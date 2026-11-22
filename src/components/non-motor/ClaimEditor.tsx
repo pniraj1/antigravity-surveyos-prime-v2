@@ -11,7 +11,7 @@ export function ClaimEditor({ uid, claimId, backHref, backLabel }: {
   uid: string; claimId: string; backHref: string; backLabel: string;
 }) {
   const profile = useProfileStore((s) => s.profile);
-  const { claim, loading, setClaim, saveState, retry } = useNonMotorClaim(uid, claimId);
+  const { claim, loading, loadError, reload, setClaim, saveState, retry } = useNonMotorClaim(uid, claimId);
 
   return (
     <div>
@@ -24,6 +24,10 @@ export function ClaimEditor({ uid, claimId, backHref, backLabel }: {
       </div>
       {loading ? (
         <p className="p-8 text-sm text-[var(--color-neutral-600)]">Loading report...</p>
+      ) : loadError ? (
+        <p className="p-8 text-sm text-[var(--color-status-danger)]">
+          Could not load this claim. <button className="underline" onClick={reload}>Retry</button>
+        </p>
       ) : !claim ? (
         <p className="p-8 text-sm text-[var(--color-neutral-600)]">This claim was not found.</p>
       ) : (

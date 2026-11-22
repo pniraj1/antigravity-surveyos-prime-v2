@@ -33,7 +33,7 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, edit, o
 
   const grossRow = (
     <tr key="gross" className="bg-[var(--color-neutral-100)] font-semibold">
-      <td className={td} colSpan={edit ? 3 : 2}>Gross Assessed Loss</td>
+      <td className={td} colSpan={2}>Gross Assessed Loss</td>
       <td className={`${td} ${moneyCls}`}>{formatRupees(result.grossAssessed)}</td>
       {edit && <td className={td} />}
     </tr>

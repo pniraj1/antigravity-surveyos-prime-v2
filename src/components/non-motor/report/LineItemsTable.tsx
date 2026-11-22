@@ -9,6 +9,8 @@ interface Props {
   onChange: (lines: LineItem[]) => void;
 }
 
+const fmtNum = (n: number, max: number): string => n.toLocaleString('en-IN', { maximumFractionDigits: max });
+
 const blankLine = (): LineItem => ({
   id: crypto.randomUUID(), particulars: '', uom: '',
   claimedQty: 0, claimedRate: 0, claimedAmount: null,
@@ -33,7 +35,7 @@ export function LineItemsTable({ lines, edit, onChange }: Props) {
     edit ? (
       <NumInput label={`${label} ${i + 1}`} value={l[key]} onValue={(n) => onChange(replaceAt(lines, i, { ...l, [key]: n ?? 0 }))} />
     ) : (
-      formatRupees(l[key])
+      fmtNum(l[key], key.endsWith('Qty') ? 3 : 2)
     );
 
   const amount = (l: LineItem, i: number, key: 'claimedAmount' | 'assessedAmount', computed: number, label: string) =>
