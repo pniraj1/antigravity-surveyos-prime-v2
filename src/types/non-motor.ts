@@ -1,0 +1,81 @@
+export type Department = 'engineering' | 'fire' | 'marine' | 'misc';
+export type ClaimEnding = 'open' | 'settled' | 'nil' | 'withdrawn';
+
+export interface HeaderField {
+  key: string;
+  label: string;
+  value: string;
+  locked: boolean;
+}
+
+export interface ReportSection {
+  key: string;
+  title: string;
+  body: string;
+  included: boolean;
+  money: boolean;
+}
+
+export interface LineItem {
+  id: string;
+  particulars: string;
+  uom: string;
+  claimedQty: number;
+  claimedRate: number;
+  claimedAmount: number | null; // amount overrides qty×rate
+  assessedQty: number;
+  assessedRate: number;
+  assessedAmount: number | null;
+  remarks: string;
+}
+
+export type ChainStep =
+  | { id: string; kind: 'add-pct'; label: string; pct: number; reason: string }
+  | { id: string; kind: 'deduct-pct'; label: string; pct: number; reason: string }
+  | { id: string; kind: 'deduct-amount'; label: string; amount: number; reason: string }
+  | {
+      id: string;
+      kind: 'excess';
+      label: string;
+      reason: string;
+      flat: number | null;
+      pct: number | null;
+      of: 'running' | 'sumInsured' | 'base';
+      base: number | null;
+      min: number | null;
+    };
+
+export interface FeeBillInput {
+  visits: number;
+  conveyancePerVisit: number;
+  travelKm: number;
+  travelRatePerKm: number;
+  daDays: number;
+  daPerDay: number;
+  photos: number;
+  photoRate: number;
+  misc: number;
+  gst: 'igst' | 'cgst-sgst';
+  feeOverride: number | null;
+}
+
+export interface NonMotorClaim {
+  id: string;
+  department: Department;
+  ownerId: string;
+  createdAt: number;
+  updatedAt: number;
+  ending: ClaimEnding;
+  insuredName: string;
+  insurerName: string;
+  ourRef: string;
+  reportDate: string;
+  header: HeaderField[];
+  sections: ReportSection[];
+  lineItems: LineItem[];
+  gstNote: string; // GST include/exclude reason (spec §6)
+  chain: ChainStep[];
+  grossAfterStepId: string | null; // null = right after line items
+  sumInsured: number;
+  fee: FeeBillInput;
+}
