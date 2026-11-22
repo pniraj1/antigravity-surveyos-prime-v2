@@ -1,0 +1,119 @@
+'use client';
+
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Plus } from 'lucide-react';
+import { useAuthStore } from '@/stores/auth-store';
+import { useProfileStore } from '@/stores/profile-store';
+import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
+import { listNonMotorClaims } from '@/lib/non-motor/repo';
+import { DepartmentSwitch } from './DepartmentSwitch';
+import { NewNonMotorClaimDialog } from './NewNonMotorClaimDialog';
+import { Button } from '@/components/ui/button';
+import type { Department, NonMotorClaim } from '@/types/non-motor';
+
+function WorkspaceInner({ dept }: { dept: Department }) {
+  const router = useRouter();
+  const claimId = useSearchParams().get('claim');
+  const { isAuthenticated, loading, user } = useAuthStore();
+  const enabled = useProfileStore((s) => s.profile.enabledDepartments);
+  const [claims, setClaims] = useState<NonMotorClaim[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const uid = user?.uid;
+  const info = DEPARTMENTS[dept];
+  const allowed = availableDepartments(enabled).includes(dept);
+
+  useEffect(() => {
+    if (!loading && !isAuthenticated) router.replace('/');
+  }, [loading, isAuthenticated, router]);
+
+  const load = useCallback(() => {
+    if (!uid) return;
+    setFailed(false);
+    listNonMotorClaims(uid, dept).then(setClaims, () => setFailed(true));
+  }, [uid, dept]);
+  useEffect(() => {
+    if (allowed) load();
+  }, [allowed, load]);
+
+  if (loading || !isAuthenticated) return <p className="p-8 text-sm text-[var(--color-neutral-600)]">Loading...</p>;
+
+  if (!allowed) {
+    return (
+      <div className="mx-auto max-w-md space-y-3 p-8 text-center">
+        <p className="text-sm text-[var(--color-neutral-900)]">
+          {info.available ? `Turn ${info.label} on in Profile to use this workspace.` : `${info.label} is coming soon.`}
+        </p>
+        <Link href="/" className="text-sm text-primary underline">Back to Motor</Link>
+      </div>
+    );
+  }
+
+  if (claimId) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-2 p-8">
+        <Link href={`/w/${dept}/`} className="text-sm text-primary underline">Back to {info.label} claims</Link>
+        <p className="text-sm text-[var(--color-neutral-600)]">Report page coming in the next step</p>
+        <p className="font-mono text-xs text-[var(--color-neutral-400)]">{claimId}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <DepartmentSwitch current={dept} />
+      <div className="flex items-center justify-between p-4 sm:p-6">
+        <h1 className="text-lg font-medium tracking-tight text-[var(--color-neutral-900)]">{info.label} claims</h1>
+        <Button onClick={() => setCreating(true)} className="gap-2"><Plus size={14} />New claim</Button>
+      </div>
+      <div className="px-4 pb-8 sm:px-6">
+        {failed ? (
+          <p className="text-sm text-[var(--color-status-danger)]">
+            Could not load claims. <button className="underline" onClick={load}>Retry</button>
+          </p>
+        ) : claims === null ? (
+          <p className="text-sm text-[var(--color-neutral-600)]">Loading claims...</p>
+        ) : claims.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-[var(--color-neutral-200)] p-8 text-center text-sm text-[var(--color-neutral-600)]">
+            No {info.label} claims yet. Use New claim to start one.
+          </p>
+        ) : (
+          <ul className="divide-y divide-[var(--color-neutral-100)] rounded-lg border border-[var(--color-neutral-200)] bg-white">
+            {claims.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={`/w/${dept}/?claim=${c.id}`}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-[var(--color-neutral-50)]"
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--color-neutral-900)]">{c.insuredName || 'Untitled'}</span>
+                  <span className="text-xs text-[var(--color-neutral-600)]">{c.insurerName}</span>
+                  <span className="font-mono text-xs text-[var(--color-neutral-600)]">{c.ourRef}</span>
+                  <span className="rounded-full bg-[var(--color-neutral-100)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-widest text-[var(--color-neutral-600)]">{c.ending}</span>
+                  <span className="text-xs text-[var(--color-neutral-400)]">{new Date(c.updatedAt).toLocaleDateString('en-IN')}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {creating && uid && (
+        <NewNonMotorClaimDialog
+          uid={uid}
+          dept={dept}
+          onClose={() => setCreating(false)}
+          onCreated={(c) => router.push(`/w/${dept}/?claim=${c.id}`)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function Workspace({ dept }: { dept: Department }) {
+  return (
+    <Suspense fallback={null}>
+      <WorkspaceInner dept={dept} />
+    </Suspense>
+  );
+}

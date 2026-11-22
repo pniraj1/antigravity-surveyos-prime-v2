@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+const replace = vi.fn();
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace, push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+const list = vi.fn();
+const create = vi.fn();
+vi.mock('@/lib/non-motor/repo', () => ({
+  listNonMotorClaims: (...a: unknown[]) => list(...a),
+  createNonMotorClaim: (...a: unknown[]) => create(...a),
+}));
+
+import { useProfileStore } from '@/stores/profile-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { Workspace } from '../Workspace';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+const claim = (id: string, insuredName: string, updatedAt: number) => ({
+  id, insuredName, insurerName: 'NIA', ourRef: 'R-' + id, ending: 'open', updatedAt, department: 'marine',
+});
+const render = async () => {
+  await act(async () => { root.render(<Workspace dept="marine" />); });
+};
+const signIn = () => useAuthStore.setState({ user: { uid: 'u1' } as never, isAuthenticated: true, loading: false });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
+  signIn();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => { act(() => root.unmount()); container.remove(); });
+
+describe('Workspace', () => {
+  it('lists claims returned for marine, in the order given (newest first)', async () => {
+    list.mockResolvedValue([claim('b', 'Beta Ltd', 2), claim('a', 'Alpha Ltd', 1)]);
+    await render();
+    expect(list).toHaveBeenCalledWith('u1', 'marine');
+    const rows = Array.from(container.querySelectorAll('li a'));
+    expect(rows.map((r) => r.getAttribute('href')?.replace('/?', '?'))).toEqual(['/w/marine?claim=b', '/w/marine?claim=a']); // next/link adds the trailing slash only under the app's trailingSlash config
+    expect(rows[0].textContent).toContain('Beta Ltd');
+  });
+
+  it('shows an empty state when there are no claims', async () => {
+    list.mockResolvedValue([]);
+    await render();
+    expect(container.textContent).toContain('No Marine claims yet');
+  });
+
+  it('not enabled shows a message with a link to Motor', async () => {
+    useProfileStore.getState().updateProfile({ enabledDepartments: [] });
+    await render();
+    expect(container.textContent).toContain('Turn Marine on in Profile');
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('/');
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('not signed in redirects to /', async () => {
+    useAuthStore.setState({ user: null, isAuthenticated: false, loading: false });
+    await render();
+    expect(replace).toHaveBeenCalledWith('/');
+  });
+
+  it('dialog with empty insured name shows an error and does not create', async () => {
+    list.mockResolvedValue([]);
+    await render();
+    const newBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('New claim'))!;
+    await act(async () => { newBtn.click(); });
+    const form = container.querySelector('form')!;
+    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('required');
+    expect(create).not.toHaveBeenCalled();
+  });
+});

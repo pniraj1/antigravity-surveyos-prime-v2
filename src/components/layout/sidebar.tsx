@@ -44,6 +44,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { claimProgress, tabMarks } from '@/lib/claims/progress';
 import { SidebarClaimProgress } from './SidebarClaimProgress';
+import { DepartmentSwitch } from '@/components/non-motor/DepartmentSwitch';
 
 export interface NavItem {
   id: AppTab;
@@ -212,6 +213,8 @@ export function Sidebar() {
           lg:relative lg:translate-x-0
         `}
       >
+        <DepartmentSwitch current="motor" />
+
         {/* ─── Brand Header ──────────────────────────────── */}
         <div
           className="flex items-center gap-3 px-4 py-5 border-b border-[var(--color-neutral-100)]"
