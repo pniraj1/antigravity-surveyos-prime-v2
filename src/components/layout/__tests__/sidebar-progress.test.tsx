@@ -72,7 +72,7 @@ describe('Sidebar claim progress', () => {
   it('hold note saves trimmed text on blur', () => {
     useClaimStore.setState({ currentClaim: waitingForBill() });
     render();
-    const input = container.querySelector('input[aria-label="Why is this claim waiting?"]') as HTMLInputElement;
+    const input = container.querySelector('input[aria-label="On hold because…"]') as HTMLInputElement;
     expect(input).not.toBeNull();
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     act(() => {
@@ -81,6 +81,16 @@ describe('Sidebar claim progress', () => {
     });
     act(() => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
     expect(useClaimStore.getState().currentClaim?.heldNote).toBe('wait for bill');
+  });
+
+  it('Mark done records the current step and moves on', () => {
+    useClaimStore.setState({ currentClaim: waitingForBill() });
+    render();
+    const btn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Mark done')!;
+    act(() => { btn.click(); });
+    const c = useClaimStore.getState().currentClaim!;
+    expect(c.stepsDoneAt?.bill).toBeTruthy();
+    expect(container.textContent).toContain('Waiting: Bill checked');
   });
 
   it('conflict count still shows on AI Review', () => {

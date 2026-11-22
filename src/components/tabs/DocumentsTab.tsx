@@ -221,7 +221,6 @@ export function DocumentsTab() {
   };
 
   const scannedCount = Object.keys(extractedDocs).length;
-  const totalDocs = DOC_GROUPS.reduce((a, g) => a + g.docs.length, 0);
 
   return (
     <div className="h-full overflow-y-auto bg-[var(--color-neutral-50)]">
@@ -262,22 +261,6 @@ export function DocumentsTab() {
             </div>
           </div>
 
-          {/* Progress bar */}
-          <div className="flex items-center gap-4 mt-6">
-            <div
-              className="flex-1 h-1.5 rounded-full overflow-hidden bg-neutral-200"
-            >
-              <div
-                className="h-full rounded-full transition-all duration-500 bg-primary"
-                style={{
-                  width: `${totalDocs > 0 ? (scannedCount / totalDocs) * 100 : 0}%`,
-                }}
-              />
-            </div>
-            <span className="text-xs font-medium text-primary" style={{ whiteSpace: 'nowrap' }}>
-              {scannedCount} / {totalDocs} scanned
-            </span>
-          </div>
         </div>
       </div>
 
@@ -381,7 +364,7 @@ export function DocumentsTab() {
                     className="relative flex flex-col p-5 rounded-2xl cursor-pointer transition-all group bg-card"
                     style={{
                       border: isScanned
-                        ? `1px solid ${doc.color}40`
+                        ? '1px solid var(--color-status-success)'
                         : '1px solid var(--color-neutral-200)',
                       boxShadow: '0 1px 3px rgba(13,27,42,0.04)',
                       opacity: isActive ? 0.65 : 1,
@@ -398,7 +381,7 @@ export function DocumentsTab() {
                       if (!isActive) {
                         e.currentTarget.style.boxShadow = '0 1px 3px rgba(13,27,42,0.04)';
                         e.currentTarget.style.transform = 'translateY(0)';
-                        e.currentTarget.style.borderColor = isScanned ? `${doc.color}40` : 'var(--color-neutral-200)';
+                        e.currentTarget.style.borderColor = isScanned ? 'var(--color-status-success)' : 'var(--color-neutral-200)';
                       }
                     }}
                   >
@@ -414,7 +397,7 @@ export function DocumentsTab() {
                     <div className="flex items-start justify-between mb-4">
                       <div
                         className="w-11 h-11 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110"
-                        style={{ background: isScanned ? `${doc.color}18` : doc.bg, color: doc.color }}
+                        style={isScanned ? { background: 'var(--color-status-success-tint)', color: 'var(--color-status-success)' } : { background: doc.bg, color: doc.color }}
                       >
                         <Icon size={20} />
                       </div>
@@ -457,7 +440,7 @@ export function DocumentsTab() {
                         {isScanned ? (
                           <div
                             className="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium"
-                            style={{ background: `${doc.color}15`, color: doc.color }}
+                            style={{ background: 'var(--color-status-success-tint)', color: 'var(--color-status-success)' }}
                           >
                             <CheckCircle2 size={11} />
                             Scanned
@@ -499,7 +482,7 @@ export function DocumentsTab() {
                     ) : (
                       <div
                         className="flex items-center gap-2 text-[11px] font-medium mt-auto"
-                        style={{ color: isScanned ? doc.color : 'var(--color-neutral-400)' }}
+                        style={{ color: isScanned ? 'var(--color-status-success)' : 'var(--color-neutral-400)' }}
                       >
                         <Sparkles size={11} />
                         {isScanned ? 'Re-scan to update' : 'Click to scan with AI'}

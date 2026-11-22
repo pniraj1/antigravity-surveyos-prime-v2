@@ -64,15 +64,6 @@ export function startDashboardTour(onComplete?: () => void): Driver | null {
         },
       },
       {
-        element: '[data-tour="open-saved-btn"]',
-        popover: {
-          title: 'Open Saved Work',
-          description: 'Jump straight to your recent active claims table below.',
-          side: 'bottom',
-          align: 'start',
-        },
-      },
-      {
         element: '[data-tour="claims-table"]',
         popover: {
           title: 'Claims Registry',

@@ -1,19 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FileCheck, Plus } from 'lucide-react';
+import { FileCheck, Plus, User, Wrench, Building2, Pause, CheckCircle2 } from 'lucide-react';
 import { useUIStore } from '@/stores/ui-store';
 import type { Owner } from '@/lib/claims/stage';
 import { ClaimRowStage, type ClaimsListItem } from './ClaimRowProgress';
 import { ClaimRowMenu } from './ClaimRowMenu';
 import { CourierBatchBar } from './CourierBatchBar';
 
-const GROUPS: [Owner, string][] = [
-  ['you', 'On you'],
-  ['garage', 'Waiting on garage'],
-  ['insurer', 'Waiting on insurer'],
-  ['held', 'On hold'],
-  ['done', 'Closed'],
+const GROUPS: [Owner, string, typeof User][] = [
+  ['you', 'On you', User],
+  ['garage', 'Waiting on garage', Wrench],
+  ['insurer', 'Waiting on insurer', Building2],
+  ['held', 'On hold', Pause],
+  ['done', 'Closed', CheckCircle2],
 ];
 
 type ChipId = 'you' | 'garage' | 'insurer' | 'outstanding' | 'overdue';
@@ -26,7 +26,6 @@ const CHIP_TEST: Record<ChipId, (c: ClaimsListItem) => boolean> = {
   overdue: (c) => c.next.urgency === 'overdue',
 };
 
-const GRID = 'grid grid-cols-[150px_minmax(0,1fr)_220px_64px_32px] gap-4 items-center px-6';
 
 export interface ClaimsTableProps {
   displayClaims: ClaimsListItem[];
@@ -78,12 +77,13 @@ export function ClaimsTable({ displayClaims, viewAsSurveyor, openClaim, archived
   ];
 
   const shown = chip && !archived ? displayClaims.filter(CHIP_TEST[chip]) : displayClaims;
-  const groups: [string | null, ClaimsListItem[]][] = archived
-    ? [[null, shown]]
-    : GROUPS.map(([owner, title]): [string, ClaimsListItem[]] => [
+  const groups: [string | null, typeof User | null, ClaimsListItem[]][] = archived
+    ? [[null, null, shown]]
+    : GROUPS.map(([owner, title, Icon]): [string, typeof User, ClaimsListItem[]] => [
         title,
+        Icon,
         shown.filter((c) => c.next.owner === owner).sort((a, b) => b.next.days - a.next.days),
-      ]).filter(([, rows]) => rows.length > 0);
+      ]).filter(([, , rows]) => rows.length > 0);
   const sendable = (c: ClaimsListItem) => !readOnly && c.next.label === 'Send to insurer';
   const batchIds = selectedIds.filter((id) => shown.some((c) => c.id === id && sendable(c)));
 
@@ -96,8 +96,8 @@ export function ClaimsTable({ displayClaims, viewAsSurveyor, openClaim, archived
               key={c.id}
               aria-pressed={chip === c.id}
               onClick={() => setChip(chip === c.id ? null : c.id)}
-              className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${
-                chip === c.id ? 'bg-[var(--color-neutral-900)] text-white border-transparent' : 'bg-card border-border text-[var(--color-neutral-600)] hover:bg-[var(--color-neutral-50)]'
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                chip === c.id ? 'bg-primary/15 border-primary text-[var(--color-neutral-900)]' : 'bg-card border-border text-[var(--color-neutral-600)] hover:bg-[var(--color-neutral-50)]'
               }`}
               style={c.danger && chip !== c.id ? { color: 'var(--color-status-danger)' } : undefined}
             >
@@ -107,58 +107,54 @@ export function ClaimsTable({ displayClaims, viewAsSurveyor, openClaim, archived
         </div>
       )}
 
-      {/* ponytail: overflow-x only on phones; on desktop it would clip the row menus. */}
-      <div className="rounded-2xl bg-card border border-border shadow-sm overflow-x-auto md:overflow-visible">
-        <div className="min-w-[640px]">
-          {!readOnly && <CourierBatchBar ids={batchIds} onDone={() => setSelectedIds([])} />}
-          <div className={`${GRID} py-3 rounded-t-2xl text-[10px] font-medium uppercase tracking-[0.15em] border-b border-border text-[var(--color-neutral-400)] bg-[var(--color-neutral-50)]`}>
-            <span>Vehicle</span>
-            <span>Insured · insurer · report</span>
-            <span>Stage</span>
-            <span className="text-right">Days</span>
-            <span />
-          </div>
-          {/* ponytail: no 50-row cap; every active claim is listed. Add paging if lists get long. */}
-          {groups.map(([title, rows]) => (
-            <section key={title ?? 'all'}>
-              {title && (
-                <h3 className="px-6 pt-4 pb-1 text-[10px] font-medium uppercase tracking-[0.15em] text-muted-foreground">{title}</h3>
-              )}
-              <div className="divide-y divide-[var(--color-neutral-100)]">
-                {rows.map((claim) => {
-                  const parties = [claim.insuredName, claim.insurerName, claim.reportNo || 'Draft'].filter(Boolean).join(' · ');
-                  return (
-                    <div
-                      key={claim.id}
-                      data-claim-id={claim.id}
-                      onClick={() => openClaim(claim.id)}
-                      className={`${GRID} py-3 cursor-pointer transition-colors hover:bg-[var(--color-neutral-50)]`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {sendable(claim) && (
-                          <input
-                            type="checkbox"
-                            aria-label="Select claim"
-                            checked={selectedIds.includes(claim.id)}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => setSelectedIds((ids) => e.target.checked ? [...ids, claim.id] : ids.filter((i) => i !== claim.id))}
-                          />
-                        )}
-                        <span className="font-mono text-[15px] uppercase truncate text-[var(--color-neutral-900)]">{claim.vehicleNo || 'Unknown'}</span>
-                      </div>
-                      <span className="text-xs text-muted-foreground truncate" title={parties}>{parties}</span>
-                      {/* Stage cell spans the Days column too: ClaimRowStage puts the days at its right edge. */}
-                      <div className="col-span-2 min-w-0"><ClaimRowStage claim={claim} /></div>
-                      <div className="flex justify-end">
-                        {!readOnly && <ClaimRowMenu claim={claim} isTeamMember={isTeamMember} onArchive={onArchive} onDelete={onDelete} />}
+      <div className="rounded-2xl bg-card border border-border shadow-sm">
+        {!readOnly && <CourierBatchBar ids={batchIds} onDone={() => setSelectedIds([])} />}
+        {/* ponytail: no 50-row cap; every active claim is listed. Add paging if lists get long. */}
+        {groups.map(([title, Icon, rows], gi) => (
+          <section key={title ?? 'all'} className={gi > 0 ? 'border-t border-border' : ''}>
+            {title && Icon && (
+              <div className="flex items-center gap-2 px-5 pt-4 pb-2 text-sm font-medium text-[var(--color-neutral-900)]">
+                <Icon size={15} aria-hidden className={title === 'On you' ? 'text-primary' : 'text-[var(--color-neutral-400)]'} />
+                <h3>{title}</h3>
+                <span className="font-normal text-[var(--color-neutral-400)]">{rows.length}</span>
+              </div>
+            )}
+            <div className="divide-y divide-[var(--color-neutral-100)]">
+              {rows.map((claim) => {
+                const parties = [claim.insuredName, claim.insurerName, claim.reportNo || 'Draft'].filter(Boolean).join(' · ');
+                return (
+                  <div
+                    key={claim.id}
+                    data-claim-id={claim.id}
+                    onClick={() => openClaim(claim.id)}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 cursor-pointer transition-colors hover:bg-[var(--color-neutral-50)]"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1 basis-56">
+                      {sendable(claim) && (
+                        <input
+                          type="checkbox"
+                          aria-label="Select claim"
+                          checked={selectedIds.includes(claim.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setSelectedIds((ids) => e.target.checked ? [...ids, claim.id] : ids.filter((i) => i !== claim.id))}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-[15px] font-medium uppercase truncate text-[var(--color-neutral-900)]">{claim.vehicleNo || 'Unknown'}</div>
+                        <div className="text-[13px] text-[var(--color-neutral-600)] truncate" title={parties}>{parties}</div>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
+                    {/* ponytail: flex-wrap puts the stage under the vehicle on phones; no separate mobile layout. */}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ClaimRowStage claim={claim} />
+                      {!readOnly && <ClaimRowMenu claim={claim} isTeamMember={isTeamMember} onArchive={onArchive} onDelete={onDelete} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );

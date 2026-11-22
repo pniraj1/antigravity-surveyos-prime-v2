@@ -124,6 +124,12 @@ describe('claimProgress tolerance', () => {
     const p = claimProgress({ id: 'x', surveyType: 'final' } as unknown as ClaimData);
     expect(p.next?.id).toBe('estimate');
   });
+  it('a step marked done by hand counts as done and the next step moves on', () => {
+    const at = '2026-11-22T10:00:00.000Z';
+    const p = claimProgress({ ...createBlankClaim('final'), stepsDoneAt: { estimate: at } });
+    expect(p.steps.find((s) => s.id === 'estimate')).toMatchObject({ status: 'done', at });
+    expect(p.next?.id).toBe('surveyPrinted');
+  });
   it('an unknown surveyType falls back to the final list', () => {
     const p = claimProgress({ id: 'x' } as unknown as ClaimData);
     expect(p.next?.id).toBe('estimate');

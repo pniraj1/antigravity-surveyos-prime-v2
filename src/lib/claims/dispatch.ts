@@ -27,6 +27,7 @@ export interface ProgressSummary {
   total: number;
   since?: string;
   nextTab: AppTab | null;
+  nextId: string | null;
 }
 
 export function progressSummary(claim: ClaimData): ProgressSummary {
@@ -37,6 +38,7 @@ export function progressSummary(claim: ClaimData): ProgressSummary {
     total: p.total,
     since: p.since,
     nextTab: p.next?.tab ?? null,
+    nextId: p.next?.id ?? null,
   };
 }
 

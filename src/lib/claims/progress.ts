@@ -98,7 +98,9 @@ const STEPS: Record<SurveyType, StepDef[]> = {
 const counted = (s: StepResult) => s.status !== 'optional' && s.status !== 'na';
 
 export function claimProgress(claim: ClaimData): ClaimProgress {
-  const steps: StepResult[] = (STEPS[claim.surveyType] ?? STEPS.final).map(({ id, label, tab, eval: ev }) => ({ id, label, tab, ...ev(claim) }));
+  const byHand = claim.stepsDoneAt ?? {};
+  const steps: StepResult[] = (STEPS[claim.surveyType] ?? STEPS.final).map(({ id, label, tab, eval: ev }) =>
+    ({ id, label, tab, ...(byHand[id] ? { status: 'done' as const, at: byHand[id] } : ev(claim)) }));
   const real = steps.filter(counted);
   const doneSteps = steps.filter((s) => s.status === 'done');
   return {

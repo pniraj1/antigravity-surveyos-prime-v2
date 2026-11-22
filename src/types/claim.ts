@@ -246,6 +246,8 @@ export interface ClaimData {
   reinspectionNeeded?: boolean;
   /** Claim progress: free-text reason the claim is on hold. */
   heldNote?: string;
+  /** Claim progress: step id → ISO time the surveyor marked that step done by hand. Overrides the data check. */
+  stepsDoneAt?: Record<string, string>;
   /** ISO time this claim's Drive folders were moved to the Drive trash (Settings > Drive cleanup). The claim stays in Prime. */
   driveTrashedAt?: string;
   /** Last imported Scan chase state (contacts, slot states, ask log). */

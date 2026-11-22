@@ -13,7 +13,6 @@ import { toast } from 'sonner';
 import {
   Plus,
   Zap,
-  FolderOpen,
   Search,
   Trash2,
   AlertTriangle,
@@ -74,7 +73,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
   const profile = (typeof useProfileStore?.getState === 'function' ? useProfileStore.getState().profile : null) ?? useProfileStore().profile;
   const hideEarnings = teamAffiliation ? teamAffiliation.hideEarnings : profile.hideEarningsFromTeam;
 
-  // "Open saved" and the sidebar folder button raise this flag; bring the claims table into view.
+  // The sidebar folder button raises this flag; bring the claims table into view.
   useEffect(() => {
     if (!isClaimsListOpen) return;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -287,14 +286,6 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
               >
                 <Plus size={14} />
                 New claim
-              </button>
-              <button
-                data-tour="open-saved-btn"
-                onClick={() => setClaimsListOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium flex-shrink-0 transition-all bg-card border border-border text-[var(--color-neutral-600)]"
-              >
-                <FolderOpen size={14} />
-                <span className="hidden sm:inline">Open saved</span>
               </button>
               <span className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg flex-shrink-0 bg-[var(--color-neutral-900)] text-primary">
                 {displayClaims.length} total

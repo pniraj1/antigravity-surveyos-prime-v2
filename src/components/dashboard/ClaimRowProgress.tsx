@@ -20,27 +20,32 @@ const OWNER: Record<Exclude<Owner, 'done'>, { word: string; Icon: typeof User }>
   held: { word: 'On hold', Icon: Pause },
 };
 
-const URGENCY_COLOUR: Partial<Record<Urgency, string>> = {
-  late: 'var(--color-status-warning)',
-  overdue: 'var(--color-status-danger)',
+const URGENCY_PILL: Partial<Record<Urgency, React.CSSProperties>> = {
+  late: { background: 'var(--color-status-warning-tint)', color: 'var(--color-status-warning)' },
+  overdue: { background: 'var(--color-status-danger-tint)', color: 'var(--color-status-danger)' },
 };
+const PILL = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs whitespace-nowrap';
+const GREY = 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]';
 
-/** Dashboard row cell: stage label, who holds it, days in stage. */
+/** Dashboard row cell: stage pill (amber when it's on you), owner word for screen readers, days pill. */
 export function ClaimRowStage({ claim }: { claim: ClaimsListItem }) {
   const { label, owner, days, urgency } = claim.next;
   const o = owner === 'done' ? null : OWNER[owner];
+  const mine = owner === 'you';
   return (
-    <div className="flex items-start justify-between gap-2 min-w-0 text-[11px]">
-      <div className="flex flex-col gap-1 min-w-0">
-        <span title={label} className="truncate text-[var(--color-neutral-900)]">{label}</span>
-        {o && (
-          <span className="inline-flex items-center gap-1 text-muted-foreground">
-            <o.Icon size={11} aria-hidden /> {o.word}
-          </span>
-        )}
-      </div>
+    <div className="flex items-center gap-2 min-w-0">
+      <span
+        title={label}
+        className={`${PILL} min-w-0 max-w-[240px] ${mine ? 'bg-primary/15 text-[var(--color-neutral-900)]' : GREY}`}
+      >
+        {o && <o.Icon size={12} aria-hidden className={mine ? 'text-primary shrink-0' : 'shrink-0'} />}
+        {o && <span className="sr-only">{o.word}: </span>}
+        <span className="truncate">{label}</span>
+      </span>
       {owner !== 'done' && (
-        <span className="shrink-0" style={{ color: URGENCY_COLOUR[urgency] }}>{days} d</span>
+        <span className={`${PILL} justify-center min-w-[44px] ${URGENCY_PILL[urgency] ? '' : GREY}`} style={URGENCY_PILL[urgency]}>
+          {days} d
+        </span>
       )}
     </div>
   );
