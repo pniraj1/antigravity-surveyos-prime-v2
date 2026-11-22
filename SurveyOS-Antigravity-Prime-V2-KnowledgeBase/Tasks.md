@@ -1,3 +1,6 @@
+## Done: Light claim list, Mark done, green scanned docs (2026-11-22, Claude Code) — DEPLOYED 2026-11-22 (hosting, live chunk 0wxuk54n8.bwf.js), NOT PUSHED, NOT BROWSER-TESTED
+- Commit `a9168472`. Owner to check on phone: claim rows, sidebar Mark done + Undo, green scanned cards. Day limits still placeholders (you 3/7, garage 7/15, insurer 30/60).
+
 ## Done: New claim from phone + dashboard by stage (2026-11-21, Claude Code) — DEPLOYED 2026-11-22 (hosting, live chunk 0sa.pm51-8dt6.js), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-11-21-new-claim-from-phone-dashboard-stage.md` · **Plan:** `docs/superpowers/plans/2026-11-21-new-claim-from-phone-and-dashboard-stage.md` · Commits `c3305e56`..`fa1c813a` on main.
 - Documents step dropped from progress (Scan's job). New claim lists unlinked phone folders, auto-picks a single match (with "Don't use"), and the import runs on landing. Dashboard rows show one stage, who holds it (you / garage / insurer) and days, grouped with chips; row controls moved to a ⋯ menu (bottom sheet on phones); hero banner and stat cards removed.
