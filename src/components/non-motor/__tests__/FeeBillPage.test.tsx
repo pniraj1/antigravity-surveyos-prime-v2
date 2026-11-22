@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import React, { act, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { useProfileStore } from '@/stores/profile-store';
+import { newClaimFromTemplate } from '@/lib/non-motor/templates';
+import type { NonMotorClaim } from '@/types/non-motor';
+import { FeeBillPage } from '../FeeBillPage';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+const base = (gst: 'igst' | 'cgst-sgst' = 'cgst-sgst'): NonMotorClaim => {
+  const c = newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 });
+  return { ...c, fee: { ...c.fee, visits: 1, conveyancePerVisit: 1200, travelKm: 0, daDays: 0, photos: 20, photoRate: 10, misc: 300, gst, feeOverride: null } };
+};
+
+function Harness({ initial, mode = 'edit' }: { initial: NonMotorClaim; mode?: 'edit' | 'print' }) {
+  const [claim, setClaim] = useState(initial);
+  return <FeeBillPage claim={claim} profile={useProfileStore.getState().profile} mode={mode} onChange={setClaim} />;
+}
+const mount = async (c: NonMotorClaim, mode: 'edit' | 'print' = 'edit') => {
+  await act(async () => { root.render(<Harness initial={c} mode={mode} />); });
+};
+const cells = (text: string) => Array.from(container.querySelectorAll('td')).filter((t) => t.textContent === text);
+const setValue = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
+  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+  });
+};
+const byLabel = (l: string) => container.querySelector(`[aria-label="${l}"]`) as HTMLInputElement | HTMLSelectElement;
+
+beforeEach(() => { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
+afterEach(() => { act(() => root.unmount()); container.remove(); });
+
+describe('FeeBillPage', () => {
+  it('Marine with CGST+SGST shows 10,700, two 963 and total 12,626', async () => {
+    await mount(base());
+    expect(cells('10,700')).toHaveLength(1);
+    expect(cells('963')).toHaveLength(2);
+    expect(container.querySelector('[data-testid="fee-total"]')!.textContent).toContain('12,626');
+    expect(container.textContent).toContain('Professional Fee Bill');
+  });
+
+  it('IGST shows one 1,926 line', async () => {
+    await mount(base('igst'));
+    expect(cells('1,926')).toHaveLength(1);
+    expect(cells('963')).toHaveLength(0);
+  });
+
+  it('switching GST in the select changes the tax lines', async () => {
+    await mount(base('igst'));
+    await setValue(byLabel('GST type') as HTMLSelectElement, 'cgst-sgst');
+    expect(cells('963')).toHaveLength(2);
+  });
+
+  it('fee override of 5,000 replaces 9,000', async () => {
+    await mount(base());
+    await setValue(byLabel('Fee override') as HTMLInputElement, '5000');
+    expect(cells('5,000')).toHaveLength(1);
+    expect(cells('9,000')).toHaveLength(0);
+  });
+
+  it('print mode has no inputs and prints SAC 997162', async () => {
+    await mount(base(), 'print');
+    expect(container.querySelectorAll('input, select, button, svg')).toHaveLength(0);
+    expect(container.textContent).toContain('SAC 997162');
+  });
+});

@@ -45,16 +45,21 @@ export function whenStylesLoaded(doc: Document, timeoutMs: number): Promise<void
   });
 }
 
-export function printReport(claim: NonMotorClaim, profile: SurveyorProfile): void {
+/** Opens a print window for already-built shell HTML (shared by report and fee bill). */
+export function printHtmlWindow(buildHtml: (headExtra: string) => string): void {
   const w = window.open('', '_blank');
   if (!w) {
     alert('Popup blocked — please allow popups for this site and try again.');
     return;
   }
-  w.document.write(reportHtml(claim, profile, appStyles()));
+  w.document.write(buildHtml(appStyles()));
   w.document.close();
   void whenStylesLoaded(w.document, 5000).then(() => {
     w.focus();
     w.print();
   });
+}
+
+export function printReport(claim: NonMotorClaim, profile: SurveyorProfile): void {
+  printHtmlWindow((headExtra) => reportHtml(claim, profile, headExtra));
 }
