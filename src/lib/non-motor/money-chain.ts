@@ -9,7 +9,7 @@ export function lineAmount(qty: number, rate: number, override: number | null): 
   return override ?? qty * rate;
 }
 
-export const formatRupees = (n: number): string => Math.round(n).toLocaleString('en-IN');
+export const formatRupees = (n: number): string => (Math.round(n) || 0).toLocaleString('en-IN');
 
 export interface ChainRow { stepId: string; label: string; reason: string; amount: number; running: number }
 export interface ChainResult {
@@ -48,6 +48,7 @@ export function computeChain(
     const amount = stepAmount(step, running, ctx.sumInsured);
     running += amount;
     rows.push({ stepId: step.id, label: step.label, reason: step.reason, amount, running });
+    // claimed column compounds only add-pct steps up to the marker (BOV loading), by design
     if (i <= markerIdx && step.kind === 'add-pct') claimedTotal += (claimedTotal * step.pct) / 100;
     if (i === markerIdx) grossAssessed = running;
   });

@@ -49,6 +49,27 @@ describe('computeChain', () => {
     expect(r.grossAssessed).toBe(r.assessedLinesTotal);
   });
 
+  it('deduct-pct subtracts pct of running', () => {
+    const s: ChainStep[] = [{ id: 'd', kind: 'deduct-pct', label: 'Dep', pct: 5, reason: 'x' }];
+    const r = computeChain([fixed('a', 100000, 100000)], s, null, { sumInsured: 0 });
+    expect(r.rows[0].amount).toBe(-5000);
+    expect(r.rows[0].running).toBe(95000);
+  });
+
+  it('excess of base uses step.base', () => {
+    const r = computeChain([fixed('a', 300000, 300000)], [excessStep({ pct: 0.5, of: 'base', base: 200000 })], null, { sumInsured: 0 });
+    expect(r.rows[0].amount).toBe(-1000);
+  });
+
+  it('add-pct after the marker is not applied to claimedTotal', () => {
+    const s: ChainStep[] = [
+      { id: 'm', kind: 'deduct-amount', label: 'm', amount: 0, reason: 'x' },
+      { id: 'late', kind: 'add-pct', label: 'late', pct: 10, reason: 'x' },
+    ];
+    const r = computeChain([fixed('a', 1000, 1000)], s, 'm', { sumInsured: 0 });
+    expect(r.claimedTotal).toBe(1000);
+  });
+
   it('salvage above assessed gives negative net', () => {
     const s: ChainStep[] = [{ id: 's', kind: 'deduct-amount', label: 'Salvage', amount: 5000, reason: 'x' }];
     const r = computeChain([fixed('a', 1000, 1000)], s, null, { sumInsured: 0 });
@@ -73,5 +94,6 @@ describe('helpers', () => {
     expect(formatRupees(183296.696)).toBe('1,83,297');
     expect(formatRupees(0)).toBe('0');
     expect(formatRupees(-4000)).toBe('-4,000');
+    expect(formatRupees(-0.4)).toBe('0');
   });
 });
