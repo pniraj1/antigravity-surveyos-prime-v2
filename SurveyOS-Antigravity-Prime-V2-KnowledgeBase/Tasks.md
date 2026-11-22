@@ -1,4 +1,4 @@
-## Done: Non-motor Plan 1 — foundation + Marine (2026-11-22, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+## Done: Non-motor Plan 1 — foundation + Marine (2026-11-22, Claude Code) — DEPLOYED 2026-11-22 (hosting only, live chunk 05xx0coz0~zeo.js), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-11-22-non-motor-plan-1-marine.md` · **Spec:** `docs/superpowers/specs/2026-11-22-non-motor-departments-design.md` · **Plan:** `docs/superpowers/plans/2026-11-22-non-motor-plan-1-foundation-marine.md` · Commits `834a1b0c`..`15cddc9f`.
 - Marine workspace at `/w/marine/` (turn on in Profile → Departments): claim list, report page edited in print shape, print, fee bill (GIPSA / Marine per visit).
 - Open: owner try-out + real print preview; then next plan (Drive folder/documents/photos for non-motor), then Engineering MB/EEI, Misc burglary, Fire.

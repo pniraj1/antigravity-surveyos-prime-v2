@@ -22,6 +22,6 @@ Owner goal: SurveyOS makes non-motor FSRs and fee bills for every surveyor, as 4
 - SurveyOS Scan `:app:testDebugUnitTest --rerun`: 547/547. Scan impact: none.
 
 ## Left
-- NOT deployed, NOT pushed, NOT browser-tested. Owner: turn Marine on in Profile, make one claim, do a real print preview of report and fee bill (A4 margins with app CSS copied in).
+- DEPLOYED 2026-11-22 (hosting only). NOT pushed, NOT browser-tested. Owner: turn Marine on in Profile, make one claim, do a real print preview of report and fee bill (A4 margins with app CSS copied in).
 - Deferred minors and rulings: see the plan's ledger summary in the session's closing message; notable — letterhead fallback text is motor's ("MOTOR") when profile blank; NIL ending has no special print; last save wins across devices; team members see their own empty list.
 - Next plans: Drive folder/documents/photos for non-motor (folder `<insured> - <insurer>`, optional ref), Engineering MB/EEI, Misc burglary, Fire, EAR/all-risk templates.

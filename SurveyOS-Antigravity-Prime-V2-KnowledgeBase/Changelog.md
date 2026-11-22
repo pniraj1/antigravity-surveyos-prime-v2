@@ -1,4 +1,4 @@
-## 2026-11-22 (Claude Code) — Non-motor departments Plan 1: foundation + Marine (NOT DEPLOYED)
+## 2026-11-22 (Claude Code) — Non-motor departments Plan 1: foundation + Marine (DEPLOYED 2026-11-22, hosting only; live chunk 05xx0coz0~zeo.js on motorsurveyos-in.web.app and surveyos.in)
 - feat(non-motor): department registry and types; ordered money chain with movable gross-assessed marker; GIPSA fee bill (min 3,000, Marine 9,000/visit, IGST/CGST+SGST/none); Marine template; `users/{uid}/nonMotorClaims` storage; Profile Departments toggle; sidebar department switch (hidden for motor-only); `/w/[dept]/` workspace; report page edited in print shape + print through shared shell; fee bill page + print.
 - Commits `834a1b0c`..`15cddc9f`. test: vitest 3,870 passing; `tsc` clean; build OK. Motor files unchanged. Not deployed, not pushed, not browser-tested. SurveyOS Scan impact: none (547/547).
 
