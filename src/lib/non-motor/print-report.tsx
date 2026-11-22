@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ReportPage } from '@/components/non-motor/report/ReportPage';
-import { buildPrintShell, footerFromProfile, openPrintWindow } from '@/lib/reports/print-shell';
+import { buildPrintShell, footerFromProfile } from '@/lib/reports/print-shell';
 import type { NonMotorClaim } from '@/types/non-motor';
 import type { SurveyorProfile } from '@/types/vehicle';
 
@@ -11,7 +11,7 @@ export function reportHtml(claim: NonMotorClaim, profile: SurveyorProfile, headE
     title: `Final Survey Report - ${claim.insuredName}`,
     footerLeft: footerFromProfile(profile),
   });
-  return headExtra ? html.replace('</head>', `${headExtra}\n</head>`) : html;
+  return headExtra ? html.replace('</head>', () => `${headExtra}\n</head>`) : html;
 }
 
 /** The print window has no app CSS, so copy the app's stylesheets into it. */
@@ -28,6 +28,33 @@ function appStyles(): string {
     .join('\n');
 }
 
+/** Resolves once every stylesheet link in `doc` has loaded or failed, or after `timeoutMs`. */
+export function whenStylesLoaded(doc: Document, timeoutMs: number): Promise<void> {
+  const pending = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).filter((l) => !l.sheet);
+  if (pending.length === 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    let left = pending.length;
+    const timer = setTimeout(resolve, timeoutMs);
+    const done = () => {
+      if (--left === 0) { clearTimeout(timer); resolve(); }
+    };
+    for (const l of pending) {
+      l.addEventListener('load', done, { once: true });
+      l.addEventListener('error', done, { once: true });
+    }
+  });
+}
+
 export function printReport(claim: NonMotorClaim, profile: SurveyorProfile): void {
-  openPrintWindow(reportHtml(claim, profile, appStyles()));
+  const w = window.open('', '_blank');
+  if (!w) {
+    alert('Popup blocked — please allow popups for this site and try again.');
+    return;
+  }
+  w.document.write(reportHtml(claim, profile, appStyles()));
+  w.document.close();
+  void whenStylesLoaded(w.document, 5000).then(() => {
+    w.focus();
+    w.print();
+  });
 }

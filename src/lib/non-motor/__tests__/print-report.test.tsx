@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { useProfileStore } from '@/stores/profile-store';
 import { newClaimFromTemplate } from '@/lib/non-motor/templates';
 import type { NonMotorClaim } from '@/types/non-motor';
-import { reportHtml } from '../print-report';
+import { reportHtml, whenStylesLoaded } from '../print-report';
 
 // Automotive figures: gross 3,37,297 after the 10% adjustment, net 1,83,297 after a flat excess
 const base = (): NonMotorClaim => {
@@ -43,5 +43,46 @@ describe('reportHtml', () => {
     expect(html).toContain('<img');
     expect(html).not.toContain('<svg');
     expect(html.indexOf('<style>.x{}</style>')).toBeLessThan(html.indexOf('</head>'));
+  });
+});
+
+describe('reportHtml headExtra', () => {
+  it('keeps $& sequences in headExtra unchanged', () => {
+    expect(reportHtml(base(), profile(), '<style>a{content:"$&$1"}</style>')).toContain('<style>a{content:"$&$1"}</style>');
+  });
+});
+
+describe('whenStylesLoaded', () => {
+  const fakeLink = () => {
+    const h: Record<string, () => void> = {};
+    return { sheet: null, addEventListener: (e: string, f: () => void) => { h[e] = f; }, fire: (e: string) => h[e]() };
+  };
+  const docOf = (links: unknown[]) => ({ querySelectorAll: () => links }) as unknown as Document;
+
+  it('resolves immediately with no pending links', async () => {
+    await expect(whenStylesLoaded(docOf([{ sheet: {} }]), 5000)).resolves.toBeUndefined();
+  });
+
+  it('waits for every link to load or error', async () => {
+    const a = fakeLink(), b = fakeLink();
+    let done = false;
+    void whenStylesLoaded(docOf([a, b]), 5000).then(() => { done = true; });
+    a.fire('load');
+    await Promise.resolve();
+    expect(done).toBe(false);
+    b.fire('error');
+    await Promise.resolve();
+    expect(done).toBe(true);
+  });
+
+  it('gives up after the timeout', async () => {
+    vi.useFakeTimers();
+    let done = false;
+    void whenStylesLoaded(docOf([fakeLink()]), 5000).then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toBe(true);
+    vi.useRealTimers();
   });
 });
