@@ -37,7 +37,10 @@ export function newClaimFromTemplate(
     insurerName: init.insurerName,
     ourRef: init.ourRef,
     reportDate: '',
-    header: structuredClone(template.header),
+    header: template.header.map((f) =>
+      f.key === 'insured' ? { ...f, value: init.insuredName }
+      : f.key === 'insurers' ? { ...f, value: init.insurerName }
+      : { ...f }),
     sections: structuredClone(template.sections),
     lineItems: [],
     gstNote: '',

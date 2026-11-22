@@ -14,13 +14,29 @@ interface Props {
   onChange: (next: { chain: ChainStep[]; grossAfterStepId: string | null }) => void;
 }
 
+const OF_TEXT = { running: 'running total', sumInsured: 'sum insured' } as const;
+
+/** What a printed row says: the step's own parameters, never numbers typed into the label. */
+export function printedLabel(s: ChainStep): string {
+  switch (s.kind) {
+    case 'add-pct':
+    case 'deduct-pct': return `${s.label} @ ${s.pct}%`;
+    case 'deduct-amount': return s.label;
+    case 'excess': {
+      if (s.flat != null || s.pct == null) return s.label;
+      const of = s.of === 'base' ? `₹${formatRupees(s.base ?? 0)}` : OF_TEXT[s.of];
+      return `${s.label} @ ${s.pct}% of ${of}${s.min != null ? `, min ₹${formatRupees(s.min)}` : ''}`;
+    }
+  }
+}
+
 const NEEDS_REASON: ChainStep['kind'][] = ['deduct-pct', 'deduct-amount', 'excess'];
 
 function newStep(kind: ChainStep['kind']): ChainStep {
   const id = crypto.randomUUID();
   switch (kind) {
-    case 'add-pct': return { id, kind, label: 'Add: %', pct: 0, reason: '' };
-    case 'deduct-pct': return { id, kind, label: 'Less: %', pct: 0, reason: '' };
+    case 'add-pct': return { id, kind, label: 'Add: loading', pct: 0, reason: '' };
+    case 'deduct-pct': return { id, kind, label: 'Less: deduction', pct: 0, reason: '' };
     case 'deduct-amount': return { id, kind, label: 'Less: ', amount: 0, reason: '' };
     case 'excess': return { id, kind, label: 'Less: Excess', reason: '', flat: null, pct: null, of: 'running', base: null, min: null };
   }
@@ -81,7 +97,7 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, edit, o
             <tr>
               <th className={th}>Particulars</th>
               <th className={th}>Reason</th>
-              <th className={`${th} text-right`}>Amount (Rs.)</th>
+              <th className={`${th} text-right`}>Amount (₹)</th>
               {edit && <th className={th}>Edit</th>}
             </tr>
           </thead>
@@ -102,7 +118,7 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, edit, o
                     {edit ? (
                       <input aria-label={`Label for step ${i + 1}`} className={cellInput} value={s.label}
                         onChange={(e) => emit(replaceAt(chain, i, { ...s, label: e.target.value }))} />
-                    ) : s.label}
+                    ) : printedLabel(s)}
                     {edit && <div className="mt-1">{params(s, i)}</div>}
                   </td>
                   <td className={td}>

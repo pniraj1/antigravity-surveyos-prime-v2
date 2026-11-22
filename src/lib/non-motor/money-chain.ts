@@ -1,7 +1,8 @@
 import type { LineItem, ChainStep } from '../../types/non-motor';
 
 export function toNumber(raw: unknown): number {
-  const n = typeof raw === 'number' ? raw : parseFloat(String(raw ?? '').replace(/,/g, ''));
+  // "Rs." carries a dot, so drop it first; then keep only digits, '.' and '-'.
+  const n = typeof raw === 'number' ? raw : parseFloat(String(raw ?? '').replace(/^\s*rs\.?/i, '').replace(/[^\d.-]/g, ''));
   return Number.isFinite(n) ? n : 0;
 }
 

@@ -7,25 +7,28 @@ import { printReport } from '@/lib/non-motor/print-report';
 import { printFeeBill } from '@/lib/non-motor/print-fee-bill';
 import { useProfileStore } from '@/stores/profile-store';
 import { useNonMotorClaim } from '@/hooks/useNonMotorClaim';
+import type { Department } from '@/types/non-motor';
 import { ReportPage } from './report/ReportPage';
 import { FeeBillPage } from './FeeBillPage';
 
 const STATUS_TEXT = { idle: '', saving: 'Saving...', saved: 'All changes saved', error: 'Could not save' } as const;
 
-export function ClaimEditor({ uid, claimId, backHref, backLabel }: {
-  uid: string; claimId: string; backHref: string; backLabel: string;
+export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
+  uid: string; claimId: string; dept: Department; backHref: string; backLabel: string;
 }) {
   const [view, setView] = useState<'report' | 'fee'>('report');
   const profile = useProfileStore((s) => s.profile);
-  const { claim, loading, loadError, reload, setClaim, saveState, retry } = useNonMotorClaim(uid, claimId);
+  const { claim: loaded, loading, loadError, reload, setClaim, saveState, retry, isDirty, waitingForConnection } = useNonMotorClaim(uid, claimId);
+  const claim = loaded?.department === dept ? loaded : null; // a claim from another department is not found here
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <Link href={backHref} className="text-sm text-primary underline">{backLabel}</Link>
+        <Link href={backHref} className="text-sm text-primary underline"
+          onClick={(e) => { if (isDirty && !window.confirm('Changes are not saved yet. Leave anyway?')) e.preventDefault(); }}>{backLabel}</Link>
         <div className="flex items-center gap-3">
           <p role="status" className={`text-xs ${saveState === 'error' ? 'text-[var(--color-status-danger)]' : 'text-[var(--color-neutral-600)]'}`}>
-            {STATUS_TEXT[saveState]}
+            {waitingForConnection ? 'Not saved yet — waiting for connection' : STATUS_TEXT[saveState]}
             {saveState === 'error' && <> <button className="underline" onClick={retry}>Retry</button></>}
           </p>
           {claim && (

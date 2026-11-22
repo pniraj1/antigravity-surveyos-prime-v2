@@ -60,7 +60,7 @@ export function LineItemsTable({ lines, edit, onChange }: Props) {
               {edit && <th rowSpan={2} className={th}><span className="sr-only">Remove</span></th>}
             </tr>
             <tr>
-              {['Qty', 'Rate', 'Amount', 'Qty', 'Rate', 'Amount'].map((h, k) => (
+              {['Qty', 'Rate', 'Amount (₹)', 'Qty', 'Rate', 'Amount (₹)'].map((h, k) => (
                 <th key={k} className={`${th} text-right`}>{h}</th>
               ))}
             </tr>

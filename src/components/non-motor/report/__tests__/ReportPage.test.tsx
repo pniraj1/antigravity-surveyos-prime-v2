@@ -23,6 +23,8 @@ let current: NonMotorClaim;
 const base = (): NonMotorClaim => ({
   ...newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 }),
   // Automotive figures: 2,00,000 assessed + 10% = 2,20,000
+  chain: newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 })
+    .chain.map((s) => (s.id === 'bov' && s.kind === 'add-pct' ? { ...s, pct: 10 } : s)),
   lineItems: [{
     id: 'l1', particulars: 'Parts', uom: 'nos', claimedQty: 1, claimedRate: 250000, claimedAmount: null,
     assessedQty: 1, assessedRate: 200000, assessedAmount: null, remarks: '',
@@ -104,6 +106,14 @@ describe('ReportPage edit mode', () => {
     expect(current.sumInsured).toBe(500000);
   });
 
+  it('Insured and Insurers header rows also set the claim names', async () => {
+    await mount(base());
+    await setValue(byLabel('Insured'), 'Zed Exports');
+    await setValue(byLabel('Insurers'), 'UIIC');
+    expect(current.insuredName).toBe('Zed Exports');
+    expect(current.insurerName).toBe('UIIC');
+  });
+
   it('withdrawn hides money sections', async () => {
     await mount({ ...base(), ending: 'withdrawn' });
     expect(container.textContent).not.toContain('Assessment of Loss');
@@ -143,7 +153,49 @@ describe('ReportPage print mode', () => {
   });
 });
 
+describe('ReportPage print mode dates', () => {
+  it('prints the report date as DD.MM.YYYY', async () => {
+    await mount({ ...base(), reportDate: '2026-11-22' }, 'print');
+    expect(container.textContent).toContain('22.11.2026');
+  });
+});
+
 describe('useNonMotorClaim', () => {
+  it('is dirty and blocks unload until saved', async () => {
+    vi.useFakeTimers();
+    vi.mocked(getNonMotorClaim).mockResolvedValue(base());
+    vi.mocked(saveNonMotorClaim).mockResolvedValue({ ...base(), updatedAt: 5 });
+    let api!: ReturnType<typeof useNonMotorClaim>;
+    function Probe() { api = useNonMotorClaim('u1', 'c1'); return null; }
+    await act(async () => { root.render(<Probe />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const unload = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    expect(api.isDirty).toBe(false);
+    expect(unload()).toBe(false);
+    act(() => { api.setClaim({ ...api.claim!, insuredName: 'One' }); });
+    expect(api.isDirty).toBe(true);
+    expect(unload()).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(api.isDirty).toBe(false);
+    expect(unload()).toBe(false);
+  });
+
+  it('reports waiting for connection when a save hangs past 10 s', async () => {
+    vi.useFakeTimers();
+    vi.mocked(getNonMotorClaim).mockResolvedValue(base());
+    vi.mocked(saveNonMotorClaim).mockReturnValue(new Promise(() => {})); // offline setDoc never settles
+    let api!: ReturnType<typeof useNonMotorClaim>;
+    function Probe() { api = useNonMotorClaim('u1', 'c1'); return null; }
+    await act(async () => { root.render(<Probe />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    act(() => { api.setClaim({ ...api.claim!, insuredName: 'One' }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(api.waitingForConnection).toBe(false);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(api.waitingForConnection).toBe(true);
+    expect(api.isDirty).toBe(true);
+  });
+
   it('load failure is retryable and distinct from not found', async () => {
     vi.mocked(getNonMotorClaim).mockRejectedValueOnce(new Error('net')).mockResolvedValueOnce(base());
     let api!: ReturnType<typeof useNonMotorClaim>;

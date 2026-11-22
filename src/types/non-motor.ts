@@ -55,7 +55,7 @@ export interface FeeBillInput {
   photos: number;
   photoRate: number;
   misc: number;
-  gst: 'igst' | 'cgst-sgst';
+  gst: 'igst' | 'cgst-sgst' | 'none';
   feeOverride: number | null;
 }
 

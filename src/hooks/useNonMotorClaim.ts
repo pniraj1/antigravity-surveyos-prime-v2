@@ -4,6 +4,7 @@ import type { NonMotorClaim } from '@/types/non-motor';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 const DEBOUNCE_MS = 1000;
+const SLOW_SAVE_MS = 10000;
 
 export function useNonMotorClaim(uid: string | undefined, id: string) {
   const [claim, setLocal] = useState<NonMotorClaim | null>(null);
@@ -15,6 +16,9 @@ export function useNonMotorClaim(uid: string | undefined, id: string) {
   const latest = useRef<NonMotorClaim | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveSeq = useRef(0);
+  const dirty = useRef(false); // an edit is pending, saving, or failed to save
+  const [slow, setSlow] = useState(false);
+  const [online, setOnline] = useState(true);
 
   useEffect(() => {
     if (!uid) return;
@@ -39,7 +43,7 @@ export function useNonMotorClaim(uid: string | undefined, id: string) {
       // Keep local edits; only adopt the fresh updatedAt.
       if (latest.current) latest.current = { ...latest.current, updatedAt: saved.updatedAt };
       setLocal((cur) => (cur ? { ...cur, updatedAt: saved.updatedAt } : cur));
-      if (seq === saveSeq.current) { setError(null); setSaveState('saved'); }
+      if (seq === saveSeq.current) { dirty.current = false; setError(null); setSaveState('saved'); }
     } catch (e: unknown) {
       if (seq === saveSeq.current) { setError(e); setSaveState('error'); }
     }
@@ -48,6 +52,7 @@ export function useNonMotorClaim(uid: string | undefined, id: string) {
   const setClaim = useCallback((next: NonMotorClaim) => {
     latest.current = next;
     setLocal(next);
+    dirty.current = true;
     setSaveState('saving'); // unsaved until the debounced save resolves
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { void flush(); }, DEBOUNCE_MS);
@@ -63,12 +68,33 @@ export function useNonMotorClaim(uid: string | undefined, id: string) {
       clearTimeout(timer.current);
       void flush();
     };
-    window.addEventListener('beforeunload', flushPending);
+    // Firestore setDoc never rejects offline, so warn whenever the edit is not confirmed saved.
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      flushPending();
+      if (dirty.current) { e.preventDefault(); e.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
-      window.removeEventListener('beforeunload', flushPending);
+      window.removeEventListener('beforeunload', onBeforeUnload);
       flushPending();
     };
   }, [flush]);
 
-  return { claim, loading, loadError, reload, setClaim, saveState, error, retry };
+  // Saving for more than 10 s, or offline while saving, means the edit is waiting on the connection.
+  useEffect(() => {
+    if (saveState !== 'saving') { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), SLOW_SAVE_MS);
+    return () => clearTimeout(t);
+  }, [saveState]);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine !== false);
+    sync();
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => { window.removeEventListener('online', sync); window.removeEventListener('offline', sync); };
+  }, []);
+
+  const isDirty = saveState === 'saving' || saveState === 'error';
+  const waitingForConnection = saveState === 'saving' && (!online || slow);
+  return { claim, loading, loadError, reload, setClaim, saveState, error, retry, isDirty, waitingForConnection };
 }

@@ -64,13 +64,15 @@ export function buildFeeBill(
     { label: `Photographs (${input.photos} nos. @ ₹${input.photoRate})`, amount: input.photos * input.photoRate },
     { label: 'Misc. charges', amount: input.misc },
   ];
+  // The professional-fee line always prints (an override of 0 is a real choice); other zero lines are dropped.
   const lines = candidates
     .map((l) => ({ ...l, amount: Math.round(l.amount) }))
-    .filter((l) => l.amount !== 0);
+    .filter((l, i) => i === 0 || l.amount !== 0);
 
   const subTotal = lines.reduce((s, l) => s + l.amount, 0);
   const taxLines: FeeLine[] =
-    input.gst === 'igst'
+    input.gst === 'none' ? []
+    : input.gst === 'igst'
       ? [{ label: 'IGST @ 18%', amount: Math.round(subTotal * 0.18) }]
       : [
           { label: 'CGST @ 9%', amount: Math.round(subTotal * 0.09) },

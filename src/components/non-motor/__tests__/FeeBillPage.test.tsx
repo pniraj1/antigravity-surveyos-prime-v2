@@ -12,7 +12,7 @@ import { FeeBillPage } from '../FeeBillPage';
 let container: HTMLDivElement;
 let root: Root;
 
-const base = (gst: 'igst' | 'cgst-sgst' = 'cgst-sgst'): NonMotorClaim => {
+const base = (gst: 'igst' | 'cgst-sgst' | 'none' = 'cgst-sgst'): NonMotorClaim => {
   const c = newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 });
   return { ...c, fee: { ...c.fee, visits: 1, conveyancePerVisit: 1200, travelKm: 0, daDays: 0, photos: 20, photoRate: 10, misc: 300, gst, feeOverride: null } };
 };
@@ -63,6 +63,32 @@ describe('FeeBillPage', () => {
     await setValue(byLabel('Fee override') as HTMLInputElement, '5000');
     expect(cells('5,000')).toHaveLength(1);
     expect(cells('9,000')).toHaveLength(0);
+  });
+
+  it('No GST has no tax lines and total equals sub total', async () => {
+    await mount(base('none'));
+    expect(Array.from(container.querySelectorAll('td')).some((t) => /GST/.test(t.textContent ?? ''))).toBe(false);
+    expect(container.querySelector('[data-testid="fee-total"]')!.textContent).toContain('10,700');
+  });
+
+  it('fee override 0 keeps a zero professional-fee line', async () => {
+    await mount(base());
+    await setValue(byLabel('Fee override') as HTMLInputElement, '0');
+    expect(container.textContent).toContain('Professional fees');
+    expect(container.textContent).not.toContain('Photographs (0');
+  });
+
+  it('prints claim no, policy no, amount in words and payment details', async () => {
+    const c = base();
+    const header = c.header.map((f) => (f.key === 'claimNo' ? { ...f, value: 'CL-77' } : f.key === 'certificatePolicyNo' ? { ...f, value: 'POL-9' } : f));
+    await mount({ ...c, header, reportDate: '2026-11-22' }, 'print');
+    const t = container.textContent!;
+    expect(t).toContain('CL-77');
+    expect(t).toContain('POL-9');
+    expect(t).toContain('22.11.2026');
+    expect(t).toMatch(/RUPEES .* ONLY/);
+    expect(t).toContain('Payment Details');
+    expect(t).toContain('PAN:');
   });
 
   it('print mode has no inputs and prints SAC 997162', async () => {

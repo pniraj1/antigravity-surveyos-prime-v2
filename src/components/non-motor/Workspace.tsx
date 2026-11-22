@@ -53,7 +53,7 @@ function WorkspaceInner({ dept }: { dept: Department }) {
   }
 
   if (claimId && uid) {
-    return <ClaimEditor uid={uid} claimId={claimId} backHref={`/w/${dept}/`} backLabel={`Back to ${info.label} claims`} />;
+    return <ClaimEditor uid={uid} claimId={claimId} dept={dept} backHref={`/w/${dept}/`} backLabel={`Back to ${info.label} claims`} />;
   }
 
   return (

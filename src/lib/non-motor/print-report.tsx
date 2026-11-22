@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ReportPage } from '@/components/non-motor/report/ReportPage';
+import { escapeHtml } from '@/lib/reports/report-utils';
 import { buildPrintShell, footerFromProfile } from '@/lib/reports/print-shell';
 import type { NonMotorClaim } from '@/types/non-motor';
 import type { SurveyorProfile } from '@/types/vehicle';
@@ -8,7 +9,7 @@ import type { SurveyorProfile } from '@/types/vehicle';
 export function reportHtml(claim: NonMotorClaim, profile: SurveyorProfile, headExtra = ''): string {
   const body = renderToStaticMarkup(<ReportPage claim={claim} profile={profile} mode="print" />);
   const html = buildPrintShell(body, {
-    title: `Final Survey Report - ${claim.insuredName}`,
+    title: `Final Survey Report - ${escapeHtml(claim.insuredName)}`,
     footerLeft: footerFromProfile(profile),
   });
   return headExtra ? html.replace('</head>', () => `${headExtra}\n</head>`) : html;

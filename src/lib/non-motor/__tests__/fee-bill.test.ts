@@ -44,6 +44,13 @@ describe('buildFeeBill', () => {
     expect(b.subTotal).toBe(5000);
   });
 
+  it('override 0 keeps the professional-fee line; gst none adds no tax', () => {
+    const b = buildFeeBill('marine', 0, { ...DEFAULT_FEE_INPUT, photos: 0, misc: 0, conveyancePerVisit: 0, feeOverride: 0, gst: 'none' }, S);
+    expect(b.lines).toEqual([{ label: 'Professional fees', amount: 0 }]);
+    expect(b.taxLines).toEqual([]);
+    expect(b.total).toBe(0);
+  });
+
   it('non-marine uses the GIPSA slab on gross assessed', () => {
     const b = buildFeeBill('fire', 865000, { ...DEFAULT_FEE_INPUT, photos: 0, misc: 0, conveyancePerVisit: 0 }, S);
     expect(b.lines[0].amount).toBe(26213);

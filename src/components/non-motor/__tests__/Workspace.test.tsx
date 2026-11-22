@@ -88,6 +88,13 @@ describe('Workspace', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('a claim from another department is not found here', async () => {
+    get.mockResolvedValueOnce({ ...claim('x', 'Other', 1), department: 'fire' });
+    search.q = 'claim=x';
+    await render();
+    expect(container.textContent).toContain('This claim was not found');
+  });
+
   it('reloads the list when ?claim= goes back to none', async () => {
     list.mockResolvedValue([]);
     await render();

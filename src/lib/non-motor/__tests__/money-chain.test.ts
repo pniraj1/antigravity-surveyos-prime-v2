@@ -85,6 +85,9 @@ describe('helpers', () => {
     expect(toNumber('abc')).toBe(0);
     expect(toNumber(NaN)).toBe(0);
     expect(toNumber(12.5)).toBe(12.5);
+    expect(toNumber('Rs. 25,00,000')).toBe(2500000);
+    expect(toNumber('₹25,00,000')).toBe(2500000);
+    expect(toNumber('-1,500.50')).toBe(-1500.5);
   });
   it('lineAmount prefers override', () => {
     expect(lineAmount(2, 3, null)).toBe(6);

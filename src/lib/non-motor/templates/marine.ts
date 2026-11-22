@@ -12,7 +12,7 @@ const section = (key: string, title: string, money = false, body = ''): ReportSe
 });
 
 const CHAIN: ChainStep[] = [
-  { id: 'bov', kind: 'add-pct', label: 'Add: 10% (basis of valuation)', pct: 10, reason: 'As per basis of valuation' },
+  { id: 'bov', kind: 'add-pct', label: 'Add: basis of valuation loading', pct: 0, reason: '' },
   { id: 'salvage', kind: 'deduct-amount', label: 'Less: Salvage', amount: 0, reason: '' },
   {
     id: 'excess',

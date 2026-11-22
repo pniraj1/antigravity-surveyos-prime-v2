@@ -13,7 +13,7 @@ const base = (): NonMotorClaim => {
       id: 'l1', particulars: 'Parts', uom: 'nos', claimedQty: 1, claimedRate: 400000, claimedAmount: null,
       assessedQty: 1, assessedRate: 306634, assessedAmount: null, remarks: '',
     }],
-    chain: c.chain.map((s) => (s.kind === 'excess' ? { ...s, flat: 154000 } : s)),
+    chain: c.chain.map((s) => (s.kind === 'excess' ? { ...s, flat: 154000 } : s.kind === 'add-pct' ? { ...s, pct: 10 } : s)),
   };
 };
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/'/g, '&#x27;');
@@ -29,6 +29,15 @@ describe('reportHtml', () => {
     expect(html).toContain('1,83,297');
     for (const s of claim.sections.filter((x) => x.included)) expect(html).toContain(esc(s.title));
     for (const tag of ['<input', '<button', '<svg', '<textarea', '<select']) expect(html).not.toContain(tag);
+  });
+
+  it("prints each step's own percentage and minimum, and escapes the title", () => {
+    const c = base();
+    const chain = c.chain.map((s) => (s.kind === 'excess' ? { ...s, flat: null, pct: 2, of: 'sumInsured' as const, min: 5000 } : s));
+    const html = reportHtml({ ...c, chain, insuredName: 'A <b> & Co' }, profile());
+    expect(html).toContain('Add: basis of valuation loading @ 10%');
+    expect(html).toContain('Less: Excess @ 2% of sum insured, min ₹5,000');
+    expect(html).toContain('Final Survey Report - A &lt;b&gt; &amp; Co');
   });
 
   it('omits a section with included:false', () => {

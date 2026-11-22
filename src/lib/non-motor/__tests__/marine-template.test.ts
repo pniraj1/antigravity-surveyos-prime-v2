@@ -79,7 +79,7 @@ describe('MARINE_TEMPLATE sections', () => {
 describe('MARINE_TEMPLATE chain and checklist', () => {
   it('has the pinned chain steps and grossAfterStepId points at one of them', () => {
     expect(MARINE_TEMPLATE.chain).toEqual([
-      { id: 'bov', kind: 'add-pct', label: 'Add: 10% (basis of valuation)', pct: 10, reason: 'As per basis of valuation' },
+      { id: 'bov', kind: 'add-pct', label: 'Add: basis of valuation loading', pct: 0, reason: '' },
       { id: 'salvage', kind: 'deduct-amount', label: 'Less: Salvage', amount: 0, reason: '' },
       { id: 'excess', kind: 'excess', label: 'Less: Excess', reason: '', flat: null, pct: null, of: 'running', base: null, min: null },
     ]);
@@ -123,6 +123,8 @@ describe('templateFor and newClaimFromTemplate', () => {
     expect(claim.fee).toEqual(DEFAULT_FEE_INPUT);
     expect(claim.grossAfterStepId).toBe('bov');
 
+    expect(claim.header.find((f) => f.key === 'insured')?.value).toBe('A');
+    expect(claim.header.find((f) => f.key === 'insurers')?.value).toBe('B');
     claim.header[0].value = 'mutated';
     claim.sections[0].body = 'mutated';
     claim.chain.pop();

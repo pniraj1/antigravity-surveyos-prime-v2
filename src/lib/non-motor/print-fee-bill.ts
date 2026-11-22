@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FeeBillPage } from '@/components/non-motor/FeeBillPage';
+import { escapeHtml } from '@/lib/reports/report-utils';
 import { buildPrintShell, footerFromProfile } from '@/lib/reports/print-shell';
 import { printHtmlWindow } from '@/lib/non-motor/print-report';
 import type { NonMotorClaim } from '@/types/non-motor';
@@ -10,7 +11,7 @@ import type { SurveyorProfile } from '@/types/vehicle';
 export function feeBillHtml(claim: NonMotorClaim, profile: SurveyorProfile, headExtra = ''): string {
   const body = renderToStaticMarkup(createElement(FeeBillPage, { claim, profile, mode: 'print' }));
   const html = buildPrintShell(body, {
-    title: `Professional Fee Bill - ${claim.insuredName}`,
+    title: `Professional Fee Bill - ${escapeHtml(claim.insuredName)}`,
     footerLeft: footerFromProfile(profile),
   });
   return headExtra ? html.replace('</head>', () => `${headExtra}\n</head>`) : html;

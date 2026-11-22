@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import type { ClaimEnding, NonMotorClaim, ReportSection } from '@/types/non-motor';
 import type { SurveyorProfile } from '@/types/vehicle';
-import { getSigBlock, getSurveyorHeader } from '@/lib/reports/report-utils';
+import { formatDateDMY, getSigBlock, getSurveyorHeader } from '@/lib/reports/report-utils';
 import { toNumber } from '@/lib/non-motor/money-chain';
 import { HeaderTable } from './HeaderTable';
 import { SectionBlock } from './SectionBlock';
@@ -82,7 +82,7 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
               <input aria-label="Report date" type="date" className={`${cellInput} w-auto`} value={claim.reportDate}
                 onChange={(e) => update({ reportDate: e.target.value })} />
             ) : (
-              <span>{claim.reportDate || '—'}</span>
+              <span>{formatDateDMY(claim.reportDate)}</span>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -112,8 +112,21 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
           edit={edit}
           onChange={(header) => {
             // Excess "of sum insured" reads claim.sumInsured, so keep it in step with the header.
-            const si = header.find((f) => f.label === 'Sum Insured');
-            update(si ? { header, sumInsured: toNumber(si.value) } : { header });
+            // Insured / insurer live in the header too; keep the claim fields (list, fee bill) in step.
+            // Only a row the surveyor just changed writes through (older claims have empty rows).
+            const changed = (key: string) => {
+              const now = header.find((f) => f.key === key)?.value;
+              return now !== undefined && now !== claim.header.find((f) => f.key === key)?.value ? now : undefined;
+            };
+            const si = changed('sumInsured');
+            const insured = changed('insured');
+            const insurer = changed('insurers');
+            update({
+              header,
+              ...(si !== undefined && { sumInsured: toNumber(si) }),
+              ...(insured !== undefined && { insuredName: insured }),
+              ...(insurer !== undefined && { insurerName: insurer }),
+            });
           }}
         />
 

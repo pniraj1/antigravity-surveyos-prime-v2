@@ -1,6 +1,6 @@
 import type { NonMotorClaim, FeeBillInput } from '@/types/non-motor';
 import type { SurveyorProfile } from '@/types/vehicle';
-import { getSigBlock, getSurveyorHeader } from '@/lib/reports/report-utils';
+import { formatDateDMY, getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
 import { GIPSA_FALLBACK_SCHEDULE, buildFeeBill } from '@/lib/non-motor/fee-bill';
 import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
 import { NumInput, cellInput, moneyCls, td, th } from './report/ui';
@@ -33,11 +33,14 @@ export function FeeBillPage({ claim, profile, mode, onChange }: FeeBillPageProps
   const bill = buildFeeBill(claim.department, gross, claim.fee, schedule);
   const marine = claim.department === 'marine';
 
+  const head = (key: string) => claim.header.find((f) => f.key === key)?.value || '—';
   const meta: [string, string][] = [
     ['Insured', claim.insuredName],
     ['Insurer', claim.insurerName],
-    ['Our Ref', claim.ourRef],
-    ['Date', claim.reportDate || '—'],
+    ['Bill Ref', claim.ourRef],
+    ['Date', formatDateDMY(claim.reportDate)],
+    ['Claim No', head('claimNo')],
+    ['Policy No', head('certificatePolicyNo')],
   ];
 
   return (
@@ -98,6 +101,7 @@ export function FeeBillPage({ claim, profile, mode, onChange }: FeeBillPageProps
                 onChange={(e) => setFee({ gst: e.target.value as FeeBillInput['gst'] })}>
                 <option value="igst">IGST 18%</option>
                 <option value="cgst-sgst">CGST 9% + SGST 9%</option>
+                <option value="none">No GST</option>
               </select>
             </label>
           </div>
@@ -122,6 +126,14 @@ export function FeeBillPage({ claim, profile, mode, onChange }: FeeBillPageProps
             </tr>
           </tbody>
         </table>
+
+        <p className="mt-2 text-xs italic">RUPEES {numberToWords(bill.total)} ONLY</p>
+
+        <div className="mt-3 text-xs leading-6">
+          <strong>Payment Details:</strong><br />
+          Bank: {profile.bankName || '—'} | A/c: {profile.bankAccount || '—'} | IFSC: {profile.bankIFSC || '—'}<br />
+          {profile.gstNumber ? `GST No.: ${profile.gstNumber} | ` : ''}PAN: {profile.panNumber || '—'}
+        </div>
 
         <div dangerouslySetInnerHTML={{ __html: getSigBlock(profile) }} />
       </article>
