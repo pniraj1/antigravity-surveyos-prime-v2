@@ -219,6 +219,7 @@ service cloud.firestore {
       //    WRITE: requires active access, EXCEPT the single-session presence doc,
       //           which must work regardless of subscription so the one-device lock
       //           still functions for read-only users.
+      // nonMotorClaims (non-motor departments) is covered by this wildcard on purpose.
       match /{collectionId}/{document=**} {
         allow read: if isAdmin() || (
           isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
