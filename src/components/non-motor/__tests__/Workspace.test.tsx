@@ -12,9 +12,12 @@ vi.mock('next/navigation', () => ({
 }));
 const list = vi.fn();
 const create = vi.fn();
+const get = vi.fn().mockResolvedValue(null);
 vi.mock('@/lib/non-motor/repo', () => ({
   listNonMotorClaims: (...a: unknown[]) => list(...a),
   createNonMotorClaim: (...a: unknown[]) => create(...a),
+  getNonMotorClaim: (...a: unknown[]) => get(...a),
+  saveNonMotorClaim: vi.fn(),
 }));
 
 import { useProfileStore } from '@/stores/profile-store';
@@ -91,7 +94,7 @@ describe('Workspace', () => {
     expect(list).toHaveBeenCalledTimes(1);
     search.q = 'claim=x';
     await render();
-    expect(container.textContent).toContain('Report page coming');
+    expect(container.textContent).toContain('This claim was not found');
     search.q = '';
     await render();
     expect(list).toHaveBeenCalledTimes(2);

@@ -1,0 +1,160 @@
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import type { ChainStep, LineItem } from '@/types/non-motor';
+import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
+import {
+  IconButton, NumInput, cellInput, moneyCls, reasonNeeded, removeAt, replaceAt, swap, td, th,
+} from './ui';
+
+interface Props {
+  lines: LineItem[];
+  chain: ChainStep[];
+  grossAfterStepId: string | null;
+  sumInsured: number;
+  edit: boolean;
+  onChange: (next: { chain: ChainStep[]; grossAfterStepId: string | null }) => void;
+}
+
+const NEEDS_REASON: ChainStep['kind'][] = ['deduct-pct', 'deduct-amount', 'excess'];
+
+function newStep(kind: ChainStep['kind']): ChainStep {
+  const id = crypto.randomUUID();
+  switch (kind) {
+    case 'add-pct': return { id, kind, label: 'Add: %', pct: 0, reason: '' };
+    case 'deduct-pct': return { id, kind, label: 'Less: %', pct: 0, reason: '' };
+    case 'deduct-amount': return { id, kind, label: 'Less: ', amount: 0, reason: '' };
+    case 'excess': return { id, kind, label: 'Less: Excess', reason: '', flat: null, pct: null, of: 'running', base: null, min: null };
+  }
+}
+
+export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, edit, onChange }: Props) {
+  const result = computeChain(lines, chain, grossAfterStepId, { sumInsured });
+  const markerFound = grossAfterStepId != null && chain.some((s) => s.id === grossAfterStepId);
+  const emit = (c: ChainStep[], g: string | null = grossAfterStepId) => onChange({ chain: c, grossAfterStepId: g });
+
+  const grossRow = (
+    <tr key="gross" className="bg-[var(--color-neutral-100)] font-semibold">
+      <td className={td} colSpan={edit ? 3 : 2}>Gross Assessed Loss</td>
+      <td className={`${td} ${moneyCls}`}>{formatRupees(result.grossAssessed)}</td>
+      {edit && <td className={td} />}
+    </tr>
+  );
+
+  const params = (s: ChainStep, i: number) => {
+    const set = (next: ChainStep) => emit(replaceAt(chain, i, next));
+    if (s.kind === 'add-pct' || s.kind === 'deduct-pct') {
+      return <NumInput label={`Percent for ${s.label}`} value={s.pct} onValue={(n) => set({ ...s, pct: n ?? 0 })} />;
+    }
+    if (s.kind === 'deduct-amount') {
+      return <NumInput label={`Amount for ${s.label}`} value={s.amount} onValue={(n) => set({ ...s, amount: n ?? 0 })} />;
+    }
+    return (
+      <div className="flex flex-wrap gap-1">
+        <NumInput label={`Flat amount for ${s.label}`} placeholder="Flat" value={s.flat} onValue={(n) => set({ ...s, flat: n })} />
+        <NumInput label={`Percent for ${s.label}`} placeholder="%" value={s.pct} onValue={(n) => set({ ...s, pct: n })} />
+        <select aria-label={`Excess of for ${s.label}`} className={cellInput} value={s.of}
+          onChange={(e) => set({ ...s, of: e.target.value as 'running' | 'sumInsured' | 'base' })}>
+          <option value="running">of running total</option>
+          <option value="sumInsured">of sum insured</option>
+          <option value="base">of base amount</option>
+        </select>
+        {s.of === 'base' && <NumInput label={`Base for ${s.label}`} placeholder="Base" value={s.base} onValue={(n) => set({ ...s, base: n })} />}
+        <NumInput label={`Minimum for ${s.label}`} placeholder="Min" value={s.min} onValue={(n) => set({ ...s, min: n })} />
+      </div>
+    );
+  };
+
+  return (
+    <div className="my-3">
+      {edit && (
+        <label className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          Show Gross Assessed Loss after
+          <select aria-label="Gross Assessed Loss position" className={`${cellInput} w-auto`} value={markerFound ? grossAfterStepId! : ''}
+            onChange={(e) => emit(chain, e.target.value || null)}>
+            <option value="">Total of line items</option>
+            {chain.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse">
+          <thead>
+            <tr>
+              <th className={th}>Particulars</th>
+              <th className={th}>Reason</th>
+              <th className={`${th} text-right`}>Amount (Rs.)</th>
+              {edit && <th className={th}>Edit</th>}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="font-semibold">
+              <td className={td}>Total of line items (assessed)</td>
+              <td className={td} />
+              <td className={`${td} ${moneyCls}`}>{formatRupees(result.assessedLinesTotal)}</td>
+              {edit && <td className={td} />}
+            </tr>
+            {!markerFound && grossRow}
+            {chain.map((s, i) => {
+              const row = result.rows[i];
+              const missing = edit && NEEDS_REASON.includes(s.kind) && s.reason.trim() === '';
+              return [
+                <tr key={s.id}>
+                  <td className={td}>
+                    {edit ? (
+                      <input aria-label={`Label for step ${i + 1}`} className={cellInput} value={s.label}
+                        onChange={(e) => emit(replaceAt(chain, i, { ...s, label: e.target.value }))} />
+                    ) : s.label}
+                    {edit && <div className="mt-1">{params(s, i)}</div>}
+                  </td>
+                  <td className={td}>
+                    {edit ? (
+                      <>
+                        <input aria-label={`Reason for ${s.label}`} className={cellInput} value={s.reason}
+                          onChange={(e) => emit(replaceAt(chain, i, { ...s, reason: e.target.value }))} />
+                        {missing && <span className={reasonNeeded}>Reason needed</span>}
+                      </>
+                    ) : s.reason}
+                  </td>
+                  <td className={`${td} ${moneyCls}`}>{formatRupees(row.amount)}</td>
+                  {edit && (
+                    <td className={td}>
+                      <div className="flex">
+                        <IconButton label={`Move ${s.label} up`} disabled={i === 0} onClick={() => emit(swap(chain, i, i - 1))}><ArrowUp size={14} /></IconButton>
+                        <IconButton label={`Move ${s.label} down`} disabled={i === chain.length - 1} onClick={() => emit(swap(chain, i, i + 1))}><ArrowDown size={14} /></IconButton>
+                        <IconButton label={`Remove ${s.label}`} onClick={() => emit(removeAt(chain, i), s.id === grossAfterStepId ? null : grossAfterStepId)}><Trash2 size={14} /></IconButton>
+                      </div>
+                    </td>
+                  )}
+                </tr>,
+                markerFound && s.id === grossAfterStepId ? grossRow : null,
+              ];
+            })}
+            <tr
+              data-testid="net-row"
+              data-negative={result.negative ? 'true' : undefined}
+              className={`font-bold ${result.negative ? 'text-[var(--color-status-danger)]' : ''}`}
+            >
+              <td className={td} colSpan={2}>
+                Net Assessed Loss{result.negative ? ' (negative: check deductions)' : ''}
+              </td>
+              <td className={`${td} ${moneyCls}`}>{formatRupees(result.net)}</td>
+              {edit && <td className={td} />}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {edit && (
+        <label className="mt-2 flex items-center gap-2 text-xs">
+          <Plus size={14} aria-hidden />
+          <select aria-label="Add step" className={`${cellInput} w-auto`} value=""
+            onChange={(e) => e.target.value && emit([...chain, newStep(e.target.value as ChainStep['kind'])])}>
+            <option value="">Add step...</option>
+            <option value="deduct-amount">Deduction (amount)</option>
+            <option value="deduct-pct">Deduction (percent)</option>
+            <option value="add-pct">Addition (percent)</option>
+            <option value="excess">Excess</option>
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}

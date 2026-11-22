@@ -10,6 +10,7 @@ import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
 import { listNonMotorClaims } from '@/lib/non-motor/repo';
 import { DepartmentSwitch } from './DepartmentSwitch';
 import { NewNonMotorClaimDialog } from './NewNonMotorClaimDialog';
+import { ClaimEditor } from './ClaimEditor';
 import { Button } from '@/components/ui/button';
 import type { Department, NonMotorClaim } from '@/types/non-motor';
 
@@ -51,14 +52,8 @@ function WorkspaceInner({ dept }: { dept: Department }) {
     );
   }
 
-  if (claimId) {
-    return (
-      <div className="mx-auto max-w-3xl space-y-2 p-8">
-        <Link href={`/w/${dept}/`} className="text-sm text-primary underline">Back to {info.label} claims</Link>
-        <p className="text-sm text-[var(--color-neutral-600)]">Report page coming in the next step</p>
-        <p className="font-mono text-xs text-[var(--color-neutral-400)]">{claimId}</p>
-      </div>
-    );
+  if (claimId && uid) {
+    return <ClaimEditor uid={uid} claimId={claimId} backHref={`/w/${dept}/`} backLabel={`Back to ${info.label} claims`} />;
   }
 
   return (
