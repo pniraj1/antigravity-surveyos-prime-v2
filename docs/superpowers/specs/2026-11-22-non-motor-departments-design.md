@@ -281,8 +281,8 @@ Each step ships and is used before the next starts.
 - Storage (R13): non-motor claims go in their own collection (`users/{uid}/nonMotorClaims`, with a
   `department` field), not `users/{uid}/claims`. Motor code reads `claims` in about 19 places (dashboard,
   courier batch, admin, IndexedDB cache, claim count). A separate collection means none of them can pick up a
-  non-motor claim by accident, and none of them needs changing. Cost: firestore.rules needs one new match
-  block, and `src/lib/firebase/claims-count.ts` won't count non-motor claims unless the plan-limits
+  non-motor claim by accident, and none of them needs changing. Cost: none in firestore.rules (the
+  existing `users/{userId}/{collectionId}/{document=**}` wildcard already covers it, checked while planning), and `src/lib/firebase/claims-count.ts` won't count non-motor claims unless the plan-limits
   answer (§12 item 3) says it should.
 - Workspace switch (R13): a department picker at the top, showing only the departments the surveyor has turned
   on, so a motor-only surveyor sees no change at all. Each department lives under its own route; motor's
