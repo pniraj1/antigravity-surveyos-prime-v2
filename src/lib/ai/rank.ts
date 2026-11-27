@@ -55,6 +55,9 @@ const CHEAP_TIER: Record<Tier, number> = { lite: 0, gemma: 1, flash: 2, other: 3
 // RC, DL and other one-page reads: Gemma first, so Flash-Lite's 500/day is left for estimates once Flash runs out.
 const LIGHT_TIER: Record<Tier, number> = { gemma: 0, lite: 1, flash: 2, other: 3 };
 
+const AUDIO_TIER: ReadonlySet<Tier> = new Set<Tier>(['flash', 'lite']);
+const AUDIO_ORDER: Record<Tier, number> = { flash: 0, lite: 1, gemma: 9, other: 9 };
+
 const VERDICT_RANK: Record<NonNullable<PoolEntry['verdict']>, number> = { exact: 0, close: 1, untested: 2, wrong: 9, failed: 9 };
 
 function verdictRank(e: PoolEntry): number { return VERDICT_RANK[e.verdict ?? 'untested']; }
@@ -75,6 +78,7 @@ export function rankModels(job: AIJob, images: readonly string[], pool: readonly
     if (needsVision && e.model.imageCap !== null && e.model.imageCap < images.length) continue;
     if (job === 'heavy' && typeof e.outputTokens === 'number' && e.outputTokens < HEAVY_MIN_OUTPUT_TOKENS) continue;
     if (job === 'heavy' && verdictRank(e) >= 9) continue;
+    if (job === 'audio' && !(e.provider === 'gemini' && AUDIO_TIER.has(tierOf(e.provider, id)))) continue;   // only Gemini Flash/Lite hear audio
     const limit = limitOf(e.provider, id);
     if (limit === 0) continue;                                              // Pro: not on the free tier
     // Per key: what it can still spend today. Dead/rested keys read 0. A key that
@@ -113,6 +117,8 @@ export function rankModels(job: AIJob, images: readonly string[], pool: readonly
     ? (a, b) => cmp(tier(a, HEAVY_TIER), tier(b, HEAVY_TIER)) || cmp(budget(b), budget(a))
         || cmp(verdictRank(a), verdictRank(b)) || cmp(busy(a), busy(b)) || cmp(proxied(a), proxied(b))
         || cmp(modelStrength(b.model.id), modelStrength(a.model.id)) || cmp(speed(a), speed(b))
+    : job === 'audio'
+    ? (a, b) => cmp(tier(a, AUDIO_ORDER), tier(b, AUDIO_ORDER)) || cmp(budget(b), budget(a)) || cmp(busy(a), busy(b))
     : job === 'light'
     ? (a, b) => cmp(tier(a, LIGHT_TIER), tier(b, LIGHT_TIER)) || cmp(proxied(a), proxied(b))
         || cmp(+(speed(a) > LIGHT_FAST_MS_PER_PAGE), +(speed(b) > LIGHT_FAST_MS_PER_PAGE)) || cmp(speed(a), speed(b)) || cmp(busy(a), busy(b))

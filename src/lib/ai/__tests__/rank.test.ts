@@ -217,3 +217,19 @@ describe('quota-aware ordering', () => {
     expect(r).toEqual(['gemini-2.5-flash', 'gemini-3.8-flash']);
   });
 });
+
+describe('audio job', () => {
+  const audio = ['data:audio/mp4;base64,AA'];
+  it('keeps only Gemini flash/flash-lite, flash first', () => {
+    const pool = [entry('gemini', 'gemini-3.5-flash-lite'), entry('gemini', 'gemma-4-31b-it'), entry('groq', 'qwen/qwen3.6-27b'), entry('gemini', 'gemini-3.5-flash')];
+    expect(ids(rankModels('audio', audio, pool, { health: health() }))).toEqual(['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
+  });
+  it('returns [] when only gemma/groq/ollama/nvidia are available', () => {
+    const pool = [entry('gemini', 'gemma-4-31b-it'), entry('ollama', 'gemma4:31b'), entry('groq', 'qwen/qwen3.6-27b'), entry('nvidia', 'meta/llama-3.2-11b-vision-instruct')];
+    expect(rankModels('audio', audio, pool, { health: health() })).toEqual([]);
+  });
+  it('ignores the image cap (audio is not vision)', () => {
+    const pool = [entry('gemini', 'gemini-3.5-flash', { vision: false, imageCap: 0 })];
+    expect(ids(rankModels('audio', audio, pool, { health: health() }))).toEqual(['gemini-3.5-flash']);
+  });
+});
