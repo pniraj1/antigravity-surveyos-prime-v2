@@ -301,3 +301,12 @@ describe.skipIf(!existsSync(HANDOVER))('handover', () => {
     expect(rowLists).toEqual(['spotDamageRows', 'valuationPartRows']); // a new row list needs code
   });
 });
+
+describe('applyNotes recordings cache', () => {
+  it('applyNotes keeps cached recordings', () => {
+    const blankSpot = createBlankClaim('spot', 'private');
+    const empty = { transcript: '', fields: [], damageRows: [], partRows: [], unmapped: [] };
+    const c = { ...blankSpot, scanImport: { at: '', decided: {}, recordings: { abc: { readAt: 't', name: 'Walk-round 1.m4a', result: empty } } } };
+    expect(applyNotes(c, planNotes(c, { spot: { 'vehicle.odometer': '1' } })).scanImport!.recordings).toEqual(c.scanImport.recordings);
+  });
+});

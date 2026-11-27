@@ -6,6 +6,7 @@
 // See: SURVEYOS_V2_MASTER_BOOK.md Chapter 6, Section 4
 // ═══════════════════════════════════════════════════════════
 
+import type { Walkround } from '@/lib/scan-import/walkround';
 import type { ScanChase } from '@/lib/scan-import/manifest';
 import type { VehicleDetails, DriverDetails, PolicyDetails, AccidentDetails, VehicleType, DepreciationType } from './vehicle';
 import type { AssessmentRow, SpotDamageRow, SpotSurveyDetails, ReinspectionDetails, FeeBill, PhotoItem, PhotoLayout, BillCheckDetails, ExtraBillItem, ValuationDetails, DocumentAnnexureOptions } from './assessment';
@@ -229,7 +230,7 @@ export interface ClaimData {
   notNeededBoxes?: Record<string, string[]>;
   uploadSet?: UploadSet;
   /** Last SurveyOS Scan import: phone note values already decided, so a re-import never re-asks. */
-  scanImport?: { at: string; decided: Record<string, string> };
+  scanImport?: { at: string; decided: Record<string, string>; recordings?: Record<string, { readAt: string; name: string; result: Walkround }> };
   /** Scan's Drive claim id (manifest `claimId`); a different id on a later import is a conflict. */
   scanClaimId?: string;
   /** ISO time the surveyor marked the claim completed (synced to Scan as Done); undefined while open. */

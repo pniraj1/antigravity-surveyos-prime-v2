@@ -298,5 +298,5 @@ export function applyNotes(
   const prev = claim.scanImport;
   const seen = [...plan.differ, ...plan.fill.filter((c) => picks[c.key] === false)];
   const decided = { ...prev?.decided, ...Object.fromEntries(seen.map((c) => [c.key, c.phone])) };
-  return { ...(updates as Partial<ClaimData>), scanImport: { at: plan.at || prev?.at || '', decided } };
+  return { ...(updates as Partial<ClaimData>), scanImport: { ...prev, at: plan.at || prev?.at || '', decided } };
 }

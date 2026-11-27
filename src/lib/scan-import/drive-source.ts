@@ -62,7 +62,7 @@ async function children(folderId: string, extraQuery = ''): Promise<DriveItem[]>
 }
 
 /** Every file in the folder and its subfolders ("Final Photos", ...), with paths relative to it. */
-async function listTree(folderId: string, prefix = ''): Promise<ListedFile[]> {
+export async function listTree(folderId: string, prefix = ''): Promise<ListedFile[]> {
   const out: ListedFile[] = [];
   for (const item of await children(folderId)) {
     if (item.mimeType === FOLDER) out.push(...(await listTree(item.id, `${prefix}${item.name}/`)));
@@ -71,7 +71,7 @@ async function listTree(folderId: string, prefix = ''): Promise<ListedFile[]> {
   return out;
 }
 
-const download = async (id: string): Promise<Blob> => (await driveRequest(`${API}/${encodeURIComponent(id)}?alt=media`)).blob();
+export const download = async (id: string): Promise<Blob> => (await driveRequest(`${API}/${encodeURIComponent(id)}?alt=media`)).blob();
 
 async function readManifest(id: string): Promise<{ blob: Blob; manifest: ScanManifest }> {
   const blob = await download(id);
