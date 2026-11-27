@@ -212,6 +212,43 @@ Content: purpose; `Recordings/` folder and naming; manifest `recordings` item sh
 
 - [ ] **Step 1: Write the doc.** **Step 2: Commit** `git commit -m "docs(handover): voice walk-round recordings contract"`.
 
+### Task S6: Edit a claim's vehicle number, insurer and claim number (owner request 2026-11-27, added mid-plan)
+
+Today a typo in the vehicle number (or insurer / claim number) is permanent: `Repository.createClaim` sets `vehicleNo`, `insurer`, `claimNo` and `folderName` once and nothing updates them.
+
+**Files:**
+- Modify: `app/src/main/java/surveyos/scan/data/Dao.kt` (one `UPDATE claims SET vehicleNo, insurer, claimNo, folderName, updatedAt` query), `data/Repository.kt` (`editClaim`), `drive/DriveApi.kt` + `drive/TextSync.kt` (rename the claim's Drive folder when its name differs), `ui/claim/ClaimScreen.kt` (an "Edit claim details" menu item + dialog, reusing the vehicle / insurer / claim-no inputs and validation from `NewClaimScreen.kt` / `NewClaimViewModel.kt`)
+- Create: `app/src/main/java/surveyos/scan/data/ClaimEdit.kt` (pure helpers)
+- Test: `app/src/test/java/surveyos/scan/data/ClaimEditTest.kt`
+
+**Interfaces:**
+- `fun renamedFolder(vehicleNorm: String, insurerShort: String, ownName: String, taken: Set<String>): String` — `folderNameFor` with the claim's own current name removed from `taken` (so a claim whose base name is unchanged keeps its name, and a fixed typo never collides with itself).
+- `data class SlotChanges(val add: List<DocType>, val removeIds: List<String>)`; `fun slotChanges(newInsurerShort: String, docs: List<DocWithPages>): SlotChanges` — adds the new insurer's mandatory non-photo slots that the claim lacks; removes only docs that were auto-created slots (a slot type), have **no pages**, are not mandatory for the new insurer, and are not trashed. Docs with pages are never removed.
+- `suspend fun Repository.editClaim(claimId: String, vehicleRaw: String, insurer: String, claimNo: String?)` — one transaction: `normaliseVehicle`, `insurerShortForm`, `renamedFolder`, the UPDATE, `slotChanges` applied, `touchClaim`. Same validation as creating a claim (blank vehicle refused).
+- Drive: `TextSync` already finds the folder by `claimId` appProperty; when the found folder's name differs from `folderName`, PATCH its name (`DriveApi.renameFile(id, name)`). Never creates a second folder.
+
+Effects to keep (not bugs): old Save-to-folder copies, Gallery safe copies and local backups stay under the old name; new ones use the new name. Prime links by `claimId`, so a renamed vehicle reaches Prime through the manifest `vehicle` on the next From Phone (Prime's vehicle check then compares the corrected number).
+
+- [ ] **Step 1: Write the failing tests**
+
+```kotlin
+@Test fun fixedTypoGetsNewName() =
+    assertEquals("KA01AB1234 - NIA", renamedFolder("KA01AB1234", "NIA", "KA01AB1243 - NIA", setOf("KA01AB1243 - NIA")))
+@Test fun unchangedNameIsKept() =
+    assertEquals("KA01AB1234 - NIA - 2", renamedFolder("KA01AB1234", "NIA", "KA01AB1234 - NIA - 2", setOf("KA01AB1234 - NIA", "KA01AB1234 - NIA - 2")))
+@Test fun collisionWithAnotherClaimGetsSuffix() =
+    assertEquals("KA01AB1234 - NIA - 2", renamedFolder("KA01AB1234", "NIA", "OLD - NIA", setOf("OLD - NIA", "KA01AB1234 - NIA")))
+// slotChanges: an empty slot doc not mandatory for the new insurer is removed; the same doc with a page is kept;
+// a mandatory slot of the new insurer that is missing is added; a trashed doc is ignored.
+```
+
+- [ ] **Step 2: Run** `./gradlew :app:testDebugUnitTest --tests 'surveyos.scan.data.ClaimEditTest'` — FAIL.
+- [ ] **Step 3: Implement** helpers, `editClaim`, Drive rename, and the dialog (prefilled, Save disabled until something changed and the vehicle is valid; after Save the claim title and folder name update).
+- [ ] **Step 4: Run** `./gradlew :app:testDebugUnitTest :app:assembleDebug` — PASS / BUILD SUCCESSFUL.
+- [ ] **Step 5: Commit** `git commit -m "feat(claim): edit vehicle number, insurer and claim number"` (add new files).
+- [ ] **Step 6: Phone check** — create `KA01AB1243` / NIA, edit to `KA01AB1234`, title and share-zip name change; Drive folder renamed after the next send; change insurer → checklist slots follow, a slot with a scanned page stays.
+- [ ] **Step 7: Handover** — one Changelog line in `docs/handover/prime-notes-import.md`: "Claim details can be edited in Scan; manifest `vehicle`/`insurer`/`claimNo` may change for the same `claimId`. Prime change: none."
+
 ---
 
 ## PRIME (this repo)
