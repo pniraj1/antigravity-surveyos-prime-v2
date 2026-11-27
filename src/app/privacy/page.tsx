@@ -30,6 +30,7 @@ export default function PrivacyPage() {
               'Your claim data is stored in India (Mumbai region) and is visible only to you.',
               'Photographs never reach our servers — they stay on your device and in your own Google Drive.',
               'AI document extraction runs with your own API key, directly from your browser to the AI provider. We do not store what is processed.',
+              'Walk-round voice recordings from SurveyOS Scan are sent the same way, to Google Gemini with your own key, only when you choose to read one. What it hears is shown for your review and saved to the claim only when you press Apply.',
               'For claim data we act on your instructions only. We do not sell data, and we do not use insured persons’ identities to build our own products.',
             ].map((item) => (
               <li key={item} className="flex gap-2">
@@ -56,6 +57,7 @@ export default function PrivacyPage() {
                 'IRDAI licence number and surveyor verification details submitted during registration',
                 'Insurance claim data you create within the platform (vehicle numbers, contact details, document names)',
                 'Documents you upload for AI extraction (RC books, driving licences, insurance policies)',
+                'Walk-round voice recordings you choose to read, and the transcript you apply to a claim (kept as Walk-round notes on that claim until you clear them)',
                 'Usage data (pages visited, features used) for product improvement',
               ].map((item) => (
                 <li key={item} className="flex gap-2">
