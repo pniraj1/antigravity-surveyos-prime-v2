@@ -14,11 +14,11 @@ export const SPOT_COMPONENTS: readonly string[] = [
 ];
 
 // ponytail: copies of ValuationTab's PART_PRESETS / CONDITION_OPTIONS (not exported there); the prompt only suggests them.
-const VALUATION_PARTS = [
+export const VALUATION_PARTS: readonly string[] = [
   'Bodyshell', 'Headlamps', 'Fuel Tank', 'Axles', 'Bumpers', 'Hydraulic Jack',
   'Cowl / Dashboard Assy', 'Cabin Steel Structure', 'Trailer Steel Load Body', 'Cooling System',
 ];
-const CONDITIONS = ['Good', 'Satisfactory', 'Average / Serviceable', 'Damaged', 'N/A'];
+export const VALUATION_CONDITIONS: readonly string[] = ['Good', 'Satisfactory', 'Average / Serviceable', 'Damaged', 'N/A'];
 
 export interface SpokenField { path: string; value: string | { status: string; detail: string }; evidence: string; at: string }
 export interface SpokenDamage { component: string; candidates: string[]; damage: string; evidence: string; at: string }
@@ -53,7 +53,7 @@ ${fieldLines}
 Damage components (the "component" of a damage row must be exactly one of these):
 ${SPOT_COMPONENTS.map((c) => `- ${c}`).join('\n')}
 
-Valuation parts (for "partRows" only, by name) with a condition of one of: ${CONDITIONS.join(', ')}:
+Valuation parts (for "partRows" only, by name) with a condition of one of: ${VALUATION_CONDITIONS.join(', ')}:
 ${VALUATION_PARTS.map((c) => `- ${c}`).join('\n')}
 
 Return JSON exactly in this shape and nothing else:

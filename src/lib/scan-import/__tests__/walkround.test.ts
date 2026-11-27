@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { NOTES_ALLOW_LIST } from '../notes';
-import { SPOT_COMPONENTS, buildWalkroundPrompt, parseWalkround, walkroundAsNotes } from '../walkround';
+import { SPOT_COMPONENTS, VALUATION_CONDITIONS, VALUATION_PARTS, buildWalkroundPrompt, parseWalkround, walkroundAsNotes } from '../walkround';
 
 describe('walkround', () => {
   it('keeps allowed fields and moves unknown paths to unmapped', () => {
@@ -86,9 +86,7 @@ describe('walkround', () => {
       const m = new RegExp('const ' + name + String.raw` = \[([\s\S]*?)\];`).exec(src)![1];
       return [...m.matchAll(/'([^']+)'/g)].map((x) => x[1]);
     };
-    const p = buildWalkroundPrompt();
-    for (const c of grab('CONDITION_OPTIONS')) expect(p).toContain(c);
-    for (const c of grab('PART_PRESETS')) expect(p).toContain(`- ${c}`);
-    expect(grab('PART_PRESETS')).toHaveLength(10);
+    expect([...VALUATION_CONDITIONS]).toEqual(grab('CONDITION_OPTIONS'));
+    expect([...VALUATION_PARTS]).toEqual(grab('PART_PRESETS'));
   });
 });
