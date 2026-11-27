@@ -35,7 +35,11 @@ export function buildWalkroundPrompt(): string {
   const fieldLines = Object.entries(NOTES_ALLOW_LIST)
     .map(([path, f]) => {
       const how = f.kind === 'doc' ? ' - value is {"status":"YES|NO|N.A.","detail":"..."}'
-        : f.values ? ` - one of: ${f.values.join(', ')}` : f.kind === 'number' ? ' - digits only' : '';
+        : f.values ? ` - one of: ${f.values.join(', ')}`
+        : f.kind === 'number' ? ' - digits only'
+        : f.kind === 'boolean' ? ' - yes or no'
+        : /(Datetime|dateAndTime)$/.test(path) ? ' - format YYYY-MM-DDTHH:mm'
+        : /Date$/.test(path) ? ' - format YYYY-MM-DD' : '';
       return `- ${path} (${f.label})${how}`;
     })
     .join('\n');
@@ -63,7 +67,7 @@ Rules:
 - If you are not sure which damage component a damage belongs to, set "component" to "" and put up to 2 likely components in "candidates".
 - "partRows" only for the valuation parts above.
 - Amounts are allowed only in the feeBill.* fields. Never output other amounts or prices.
-- Never output names or phone numbers of any person (insured, driver, third party, police); put such phrases in "unmapped" without the name or number.
+- Never output names or phone numbers of any person (insured, driver, third party, police) in fields, damageRows, partRows or unmapped; put such phrases in "unmapped" without the name or number. The "transcript" is the exact record of what was said and stays verbatim.
 - "at" is the time in the recording where it was said, as mm:ss.
 - Anything said that fits nowhere above goes in "unmapped".`;
 }
@@ -89,14 +93,21 @@ export function parseWalkround(raw: string): Walkround {
       : str(v);
     const evidence = str(f.evidence);
     const at = str(f.at);
-    if (Object.hasOwn(NOTES_ALLOW_LIST, path)) fields.push({ path, value, evidence, at });
-    else unmapped.push({ text: evidence || (typeof value === 'string' ? value : `${value.status} ${value.detail}`.trim()), at });
+    const spec = Object.hasOwn(NOTES_ALLOW_LIST, path) ? NOTES_ALLOW_LIST[path] : undefined;
+    const isDoc = spec?.kind === 'doc';
+    if (spec && isDoc && typeof value === 'string') fields.push({ path, value: { status: '', detail: value }, evidence, at });
+    else if (spec && isDoc === (typeof value === 'object')) fields.push({ path, value, evidence, at });
+    else unmapped.push({ text: evidence || (typeof value === 'string' ? value : JSON.stringify(value)), at });
   }
 
   const damageRows: SpokenDamage[] = [];
   for (const d of arr(root.damageRows)) {
     const damage = str(d.damage);
-    if (!damage) continue;
+    if (!damage) {
+      const text = str(d.evidence);
+      if (text) unmapped.push({ text, at: str(d.at) });
+      continue;
+    }
     const given = str(d.component);
     const hit = canon(given);
     const cands = (Array.isArray(d.candidates) ? d.candidates : []).map(canon).filter((c): c is string => !!c);

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { NOTES_ALLOW_LIST } from '../notes';
 import { SPOT_COMPONENTS, buildWalkroundPrompt, parseWalkround, walkroundAsNotes } from '../walkround';
 
@@ -54,9 +55,40 @@ describe('walkround', () => {
     for (const c of SPOT_COMPONENTS) expect(p).toContain(c);
   });
   it('SPOT_COMPONENTS matches the SpotTab datalist (Scan drift test reads that literal)', () => {
-    const src = readFileSync('src/components/tabs/SpotTab.tsx', 'utf8');
+    const src = readFileSync(path.resolve(__dirname, '../../../components/tabs/SpotTab.tsx'), 'utf8');
     const block = /<datalist id="spot-components-list">\s*\{\[([\s\S]*?)\]\.map/.exec(src)![1];
     const list = [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]);
     expect(list).toEqual([...SPOT_COMPONENTS]);
+  });
+  it('shape must match the field kind', () => {
+    const w = parseWalkround(JSON.stringify({ fields: [
+      { path: 'documentVerification.rc', value: 'seen, MH12', evidence: 'rc', at: '00:01' },
+      { path: 'accident.placeOfAccident', value: { status: 'YES', detail: 'x' }, evidence: 'at the toll', at: '00:02' },
+      { path: 'accident.placeOfSurvey', value: { status: 'YES', detail: 'x' }, evidence: '', at: '00:03' }] }));
+    expect(w.fields).toEqual([{ path: 'documentVerification.rc', value: { status: '', detail: 'seen, MH12' }, evidence: 'rc', at: '00:01' }]);
+    expect(w.unmapped).toEqual([{ text: 'at the toll', at: '00:02' }, { text: '{"status":"YES","detail":"x"}', at: '00:03' }]);
+  });
+  it('damage row without text goes to unmapped', () => {
+    const w = parseWalkround(JSON.stringify({ damageRows: [{ component: 'BODY PANELS', damage: '', evidence: 'something about panel', at: '02:00' }] }));
+    expect(w.damageRows).toEqual([]);
+    expect(w.unmapped).toEqual([{ text: 'something about panel', at: '02:00' }]);
+  });
+  it('prompt carries format hints and the transcript ruling', () => {
+    const p = buildWalkroundPrompt();
+    expect(p).toContain('feeBill.includeGST (Include GST @ 18%) - yes or no');
+    expect(p).toContain('spotDetails.reportDate (Date of Report) - format YYYY-MM-DD');
+    expect(p).toContain('spotDetails.surveyDatetime (Date & Time of Survey) - format YYYY-MM-DDTHH:mm');
+    expect(p).toContain('stays verbatim');
+  });
+  it('valuation parts and conditions match ValuationTab (copied lists)', () => {
+    const src = readFileSync(path.resolve(__dirname, '../../../components/tabs/ValuationTab.tsx'), 'utf8');
+    const grab = (name: string) => {
+      const m = new RegExp('const ' + name + String.raw` = \[([\s\S]*?)\];`).exec(src)![1];
+      return [...m.matchAll(/'([^']+)'/g)].map((x) => x[1]);
+    };
+    const p = buildWalkroundPrompt();
+    for (const c of grab('CONDITION_OPTIONS')) expect(p).toContain(c);
+    for (const c of grab('PART_PRESETS')) expect(p).toContain(`- ${c}`);
+    expect(grab('PART_PRESETS')).toHaveLength(10);
   });
 });
