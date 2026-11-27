@@ -112,8 +112,8 @@ describe('spoken damage plan', () => {
   it('new and skip choices', () => {
     const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'x' }]);
     const p = planSpokenDamage(c, [s('BODY PANELS', 'y')]);
-    expect(applySpokenDamage(c, p, { merge: { r1: 'new' } }, (i) => `n${i}`).spotDamageRows).toHaveLength(2);
-    expect(applySpokenDamage(c, p, { merge: { r1: 'skip' } })).toEqual({});
+    expect(applySpokenDamage(c, p, { merge: { 0: 'new' } }, (i) => `n${i}`).spotDamageRows).toHaveLength(2);
+    expect(applySpokenDamage(c, p, { merge: { 0: 'skip' } })).toEqual({});
   });
   it('exact repeat is dropped', () => {
     expect(planSpokenDamage(claim([{ id: 'r1', component: 'BODY PANELS', damage: 'Dent ' }]), [s('body panels', 'dent')]))
@@ -134,6 +134,31 @@ describe('spoken damage plan', () => {
     expect(applySpokenDamage(c, p, {})).toEqual({});
     expect(applySpokenDamage(c, p, { pick: { 0: 'BODY PANELS' } }, (i) => `n${i}`).spotDamageRows)
       .toEqual([{ id: 'n0', component: 'BODY PANELS', damage: 'bracket broken' }]);
+  });
+  it('a picked repeat is not joined twice', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'dent; scratch' }]);
+    const p = planSpokenDamage(c, [s('', 'Dent'), s('', 'dent')]);
+    expect(applySpokenDamage(c, p, { pick: { 0: 'BODY PANELS', 1: 'BODY PANELS' } })).toEqual({});
+  });
+  it('a picked row joins an existing row', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'a' }]);
+    const p = planSpokenDamage(c, [s('', 'b')]);
+    expect(applySpokenDamage(c, p, { pick: { 0: 'body panels' } }).spotDamageRows).toEqual([{ id: 'r1', component: 'BODY PANELS', damage: 'a; b' }]);
+  });
+  it('two new-component rows become one row', () => {
+    const c = claim([]);
+    const out = applySpokenDamage(c, planSpokenDamage(c, [s('INTERIOR', 'a'), s('INTERIOR', 'b')]), {}, (i) => `n${i}`);
+    expect(out.spotDamageRows).toEqual([{ id: 'n0', component: 'INTERIOR', damage: 'a; b' }]);
+  });
+  it('choices are per spoken row', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'x' }]);
+    const p = planSpokenDamage(c, [s('BODY PANELS', 'y'), s('BODY PANELS', 'z')]);
+    const out = applySpokenDamage(c, p, { merge: { 1: 'new' } }, (i) => `n${i}`);
+    expect(out.spotDamageRows).toEqual([{ id: 'r1', component: 'BODY PANELS', damage: 'x; y' }, { id: 'n0', component: 'BODY PANELS', damage: 'z' }]);
+  });
+  it('blank existing damage is replaced, not joined', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: '  ' }]);
+    expect(applySpokenDamage(c, planSpokenDamage(c, [s('BODY PANELS', 'a')]), {}).spotDamageRows?.[0].damage).toBe('a');
   });
   it('appends transcript under a heading', () => {
     expect(appendTranscript('', 1, '2026-11-27', 'hello')).toBe('Walk-round 1 · 2026-11-27\nhello');

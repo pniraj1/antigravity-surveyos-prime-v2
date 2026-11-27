@@ -166,35 +166,51 @@ export function planSpokenDamage(claim: ClaimData, rows: SpokenDamage[]): Damage
   return plan;
 }
 
-/** Applies the surveyor's choices. Never mutates `claim`; returns `{}` when nothing changes. */
+/**
+ * Applies the surveyor's choices. Never mutates `claim`; returns `{}` when nothing changes.
+ * `choices.merge` is keyed by the index in `plan.merge` (default 'merge'). No spoken text is added to a row that already
+ * contains it; added or picked rows join the row of their component (even one created earlier in this call).
+ */
 export function applySpokenDamage(
   claim: ClaimData,
   plan: DamagePlan,
-  choices: { merge?: Record<string, MergeChoice>; pick?: Record<number, string> },
+  choices: { merge?: Record<number, MergeChoice>; pick?: Record<number, string> },
   makeId: (i: number) => string = () => crypto.randomUUID(),
 ): Pick<ClaimData, 'spotDamageRows'> | Record<string, never> {
   let out: DamageRow[] = [...(claim.spotDamageRows ?? [])];
   let created = 0;
   let changed = false;
-  const addRow = (component: string, damage: string) => { out = [...out, { id: makeId(created++), component, damage }]; changed = true; };
-  const join = (rowId: string, damage: string) => {
-    out = out.map((r) => (r.id === rowId ? { ...r, damage: r.damage ? `${r.damage}; ${damage}` : damage } : r));
+  const key = (component: string, text: string) => `${norm(component)}|${norm(text)}`;
+  const seen = new Set(out.flatMap((r) => r.damage.split(';').map((p) => key(r.component, p))));
+  const addRow = (component: string, damage: string) => {
+    out = [...out, { id: makeId(created++), component, damage }];
+    seen.add(key(component, damage));
     changed = true;
   };
-  const place = (rowId: string, spoken: SpokenDamage, component: string) => {
-    const choice = choices.merge?.[rowId] ?? 'merge';
-    if (choice === 'merge') join(rowId, spoken.damage);
-    else if (choice === 'new') addRow(component, spoken.damage);
+  const join = (row: DamageRow, damage: string) => {
+    if (seen.has(key(row.component, damage))) return;
+    out = out.map((r) => (r.id === row.id ? { ...r, damage: r.damage.trim() ? `${r.damage}; ${damage}` : damage } : r));
+    seen.add(key(row.component, damage));
+    changed = true;
+  };
+  const joinOrAdd = (component: string, damage: string) => {
+    const row = firstRow(out, component);
+    if (row) join(row, damage);
+    else addRow(component, damage);
   };
 
-  for (const m of plan.merge) place(m.rowId, m.spoken, m.spoken.component);
-  for (const a of plan.add) addRow(a.component, a.damage);
+  plan.merge.forEach((m, i) => {
+    const choice = choices.merge?.[i] ?? 'merge';
+    const damage = m.spoken.damage.trim();
+    if (!damage || choice === 'skip') return;
+    const row = out.find((r) => r.id === m.rowId);
+    if (choice === 'new' || !row) addRow(m.spoken.component, damage);
+    else join(row, damage);
+  });
+  for (const a of plan.add) if (a.damage.trim()) joinOrAdd(a.component, a.damage.trim());
   plan.pick.forEach((spoken, i) => {
     const component = choices.pick?.[i]?.trim();
-    if (!component) return;
-    const row = firstRow(out, component);
-    if (row) place(row.id, spoken, component);
-    else addRow(component, spoken.damage);
+    if (component && spoken.damage.trim()) joinOrAdd(component, spoken.damage.trim());
   });
   return changed ? { spotDamageRows: out } : {};
 }
