@@ -1,7 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+const drive = vi.hoisted(() => ({ listTree: vi.fn(), download: vi.fn() }));
+vi.mock('../drive-source', () => drive);
 import { createBlankClaim } from '@/types';
 import type { Walkround } from '../walkround';
-import { MAX_RECORDING_BYTES, assertReadable, attachZipBlobs, cacheRecording, recordingsFromManifest, unreadRecordings, type PhoneRecording } from '../walkround-read';
+import { sha256 } from '../import';
+import { MAX_RECORDING_BYTES, assertReadable, assertWhole, attachZipBlobs, cacheRecording, recordingsFromDriveFolder, recordingsFromManifest, unreadRecordings, type PhoneRecording } from '../walkround-read';
 
 const blankSpot = createBlankClaim('spot', 'private');
 const emptyWalkround: Walkround = { transcript: '', fields: [], damageRows: [], partRows: [], unmapped: [] };
@@ -20,9 +23,29 @@ describe('walkround-read', () => {
     expect(recs[0].name).toBe('Walk-round 1.m4a');
   });
   it('no recordings key gives none', () => expect(recordingsFromManifest({ files: [] })).toEqual([]));
-  it('skips recordings already read', () => {
-    const c = { ...blankSpot, scanImport: { at: '', decided: {}, recordings: { a: cached } } };
-    expect(unreadRecordings(c, [rec('a', 1), rec('b', 2)]).map((r) => r.sha256)).toEqual(['b']);
+  it('skips applied recordings, keeps read-but-not-applied ones (shown from cache)', () => {
+    const c = { ...blankSpot, scanImport: { at: '', decided: {}, recordings: { a: { ...cached, appliedAt: 't' }, b: cached } } };
+    expect(unreadRecordings(c, [rec('a', 1), rec('b', 2), rec('c', 3)]).map((r) => r.sha256)).toEqual(['b', 'c']);
+  });
+  it('reads recordings from a Drive phone folder manifest, with their file ids', async () => {
+    drive.listTree.mockResolvedValue([
+      { name: '_surveyos-scan.json', id: 'm' }, { name: 'Recordings/Walk-round 1.m4a', id: 'r1' }]);
+    drive.download.mockResolvedValue(new Blob([JSON.stringify({ recordings: [{ path: 'Recordings/Walk-round 1.m4a', sha256: 'a', seconds: 3 }] })]));
+    const out = await recordingsFromDriveFolder('f');
+    expect(drive.listTree).toHaveBeenCalledWith('f');
+    expect(drive.download).toHaveBeenCalledWith('m');
+    expect(out.map((r) => [r.number, r.driveId])).toEqual([[1, 'r1']]);
+  });
+  it('a Drive folder without a manifest has no recordings', async () => {
+    drive.listTree.mockResolvedValue([{ name: 'Recordings/Walk-round 1.m4a', id: 'r1' }]);
+    drive.download.mockClear();
+    expect(await recordingsFromDriveFolder('f')).toEqual([]);
+    expect(drive.download).not.toHaveBeenCalled();
+  });
+  it('refuses a recording whose bytes do not match the manifest', async () => {
+    const blob = new Blob(['whole']);
+    await expect(assertWhole(blob, await sha256(blob))).resolves.toBeUndefined();
+    await expect(assertWhole(new Blob(['who']), await sha256(blob))).rejects.toThrow('This recording is incomplete. Send it again from the phone.');
   });
   it('cacheRecording keeps decided and earlier recordings', () => {
     const c = { ...blankSpot, scanImport: { at: 'x', decided: { k: 'v' }, recordings: { a: cached } } };
@@ -37,8 +60,10 @@ describe('walkround-read', () => {
     expect(out[0].blob).toBe(blob);
     expect(out[1].blob).toBeUndefined();
   });
-  it('refuses a recording over 18 MB before any call', () => {
+  it('refuses a recording over 14 MB (fits the ~20 MB Gemini inline limit after base64) before any call', () => {
     expect(() => assertReadable(MAX_RECORDING_BYTES + 1)).toThrow('too long');
     expect(() => assertReadable(MAX_RECORDING_BYTES)).not.toThrow();
+    expect(MAX_RECORDING_BYTES).toBe(14_000_000);
+    expect(Math.ceil(MAX_RECORDING_BYTES / 3) * 4).toBeLessThan(20_000_000);
   });
 });

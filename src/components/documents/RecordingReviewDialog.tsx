@@ -104,9 +104,18 @@ export function RecordingReviewDialog({ claimId, recordings, onClose }: Props) {
   useEffect(() => {
     if (!nothingNew || told.current) return;
     told.current = true;
+    // Read, nothing to apply: mark it applied so the next From Phone does not say this again.
+    const { currentClaim, updateClaim } = useClaimStore.getState();
+    const si = currentClaim?.id === claimId ? currentClaim.scanImport : undefined;
+    if (si?.recordings) {
+      const at = new Date().toISOString();
+      const recs = { ...si.recordings };
+      for (const r of todo) if (recs[r.sha256]) recs[r.sha256] = { ...recs[r.sha256], appliedAt: at };
+      updateClaim({ scanImport: { ...si, recordings: recs } });
+    }
     toast.info('Walk-round: nothing new');
     onClose();
-  }, [nothingNew, onClose]);
+  }, [nothingNew, onClose, claimId, todo]);
 
   const set = (sha: string, f: (c: Choices) => Choices) => setChoices((s) => ({ ...s, [sha]: f(s[sha] ?? NO_CHOICES) }));
 
@@ -163,7 +172,8 @@ export function RecordingReviewDialog({ claimId, recordings, onClose }: Props) {
     }
     const si = acc.scanImport;
     const recs = { ...si?.recordings };
-    for (const r of worth) if (recs[r.sha256]) recs[r.sha256] = { ...recs[r.sha256], appliedAt };
+    // The transcript now lives in siteNotes: drop it from the cache to keep the claim doc small.
+    for (const r of worth) if (recs[r.sha256]) recs[r.sha256] = { ...recs[r.sha256], appliedAt, result: { ...recs[r.sha256].result, transcript: '' } };
     updateClaim({ ...patch, scanImport: { at: si?.at ?? '', decided: si?.decided ?? {}, recordings: recs } });
     toast.success('Walk-round applied.');
     onClose();
@@ -219,7 +229,7 @@ export function RecordingReviewDialog({ claimId, recordings, onClose }: Props) {
               )}
 
               {st?.kind === 'ready' && st.result.transcript && (
-                <p className="text-xs text-muted-foreground">On Apply, what was said is added to Site notes.</p>
+                <p className="text-xs text-muted-foreground">On Apply, what was said is added to Walk-round notes on Claim Details.</p>
               )}
 
               {plan && plan.notes.fill.length > 0 && (

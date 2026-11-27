@@ -14,8 +14,8 @@ describe('jobForDocType', () => {
 });
 
 describe('job constants', () => {
-  it('heavy and audio wait 120s, others 30s', () => {
-    expect(JOB_TIMEOUT_MS).toEqual({ heavy: 120_000, light: 30_000, text: 30_000, audio: 120_000 });
+  it('heavy waits 120s, audio 300s, others 30s', () => {
+    expect(JOB_TIMEOUT_MS).toEqual({ heavy: 120_000, light: 30_000, text: 30_000, audio: 300_000 });
   });
   it('only text and audio do not need vision', () => {
     expect(JOB_NEEDS_VISION).toEqual({ heavy: true, light: true, text: false, audio: false });

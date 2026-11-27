@@ -10,6 +10,7 @@ import { AccidentDetailsForm } from '@/components/claim/AccidentForm';
 import { AtAccidentForm } from '@/components/claim/AtAccidentForm';
 import { SurveyForm } from '@/components/claim/SurveyForm';
 import { DocumentChecklist } from '@/components/claim/DocumentChecklist';
+import { WalkroundNotes } from '@/components/claim/WalkroundNotes';
 import { useAIExtraction } from '@/hooks/useAIExtraction';
 import { AIReviewDialog } from '@/components/dialogs/AIReviewDialog';
 import { needsReview } from '@/lib/ai/needs-review';
@@ -436,6 +437,7 @@ export function DetailsTab() {
             {!isValuation && <AtAccidentForm />}
             <SurveyForm />
             {!isValuation && <DocumentChecklist />}
+            <WalkroundNotes />
           </div>
 
           {currentClaim.surveyType === 'spot' && <SpotTab />}

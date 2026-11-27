@@ -2,14 +2,17 @@
 import type { ClaimData } from '@/types';
 import { callAIGateway, AllProvidersBusyError } from '@/lib/ai/service';
 import { buildWalkroundPrompt, parseWalkround, type Walkround } from './walkround';
-import { download, listTree } from './drive-source';
+import { download, listTree, type ListedFile } from './drive-source';
+import { sha256 } from './import';
+import { MANIFEST_NAME } from './manifest';
 
 export interface PhoneRecording {
   path: string; name: string; number: number; sha256: string; seconds: number; recordedAt: string;
   blob?: Blob; driveId?: string;
 }
 
-export const MAX_RECORDING_BYTES = 18 * 1024 * 1024;
+/** Gemini's inline request limit is ~20 MB after base64 (×4/3): 14 MB of audio is the most that fits. */
+export const MAX_RECORDING_BYTES = 14_000_000;
 const PATH = /^Recordings\/(Walk-round (\d+)\.m4a)$/;
 
 /** Valid manifest `recordings` items only (path must be `Recordings/Walk-round <n>.m4a`), sorted by number. */
@@ -25,17 +28,30 @@ export function recordingsFromManifest(manifest: unknown): PhoneRecording[] {
   return out.sort((a, b) => a.number - b.number);
 }
 
+/** Recordings still to review: not applied yet (read-but-not-applied ones stay; the dialog shows them from cache). */
 export const unreadRecordings = (claim: ClaimData, recs: PhoneRecording[]): PhoneRecording[] =>
-  recs.filter((r) => !claim.scanImport?.recordings?.[r.sha256]);
+  recs.filter((r) => !claim.scanImport?.recordings?.[r.sha256]?.appliedAt);
 
 export async function attachZipBlobs(recs: PhoneRecording[], files: Map<string, Blob>, root: string): Promise<PhoneRecording[]> {
   return recs.map((r) => ({ ...r, blob: files.get(root + r.path) ?? r.blob }));
 }
 
-export async function attachDriveIds(recs: PhoneRecording[], folderId: string): Promise<PhoneRecording[]> {
-  if (!recs.length) return recs;
-  const ids = new Map((await listTree(folderId)).map((f) => [f.name, f.id]));
+const withDriveIds = (recs: PhoneRecording[], listed: ListedFile[]): PhoneRecording[] => {
+  const ids = new Map(listed.map((f) => [f.name, f.id]));
   return recs.map((r) => ({ ...r, driveId: ids.get(r.path) ?? r.driveId }));
+};
+
+export async function attachDriveIds(recs: PhoneRecording[], folderId: string): Promise<PhoneRecording[]> {
+  return recs.length ? withDriveIds(recs, await listTree(folderId)) : recs;
+}
+
+/** The recordings in a phone folder on Drive, read from its manifest alone: no local folder or full import needed. */
+export async function recordingsFromDriveFolder(folderId: string): Promise<PhoneRecording[]> {
+  const listed = await listTree(folderId);
+  const m = listed.find((l) => l.name === MANIFEST_NAME);
+  if (!m) return [];
+  const recs = recordingsFromManifest(JSON.parse(await (await download(m.id)).text()));
+  return recs.length ? withDriveIds(recs, listed) : recs;
 }
 
 export function assertReadable(bytes: number): void {
@@ -49,13 +65,19 @@ const toDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject)
   fr.readAsDataURL(new Blob([blob], { type: 'audio/mp4' }));
 });
 
-const NEEDS_KEY = 'Reading a walk-round needs a Gemini key (Flash or Flash-Lite) in Profile → AI.';
+const NEEDS_KEY = 'Reading a walk-round needs a Gemini key (Flash or Flash-Lite) with calls left today, in Profile → AI.';
+
+/** Refuses a recording whose bytes are not the ones the phone recorded (cut off on the way), before any paid call. */
+export async function assertWhole(blob: Blob, sha: string): Promise<void> {
+  if ((await sha256(blob)) !== sha) throw new Error('This recording is incomplete. Send it again from the phone.');
+}
 
 /** Sends one recording to Gemini and parses the answer. I/O: not unit-tested. */
 export async function listenTo(rec: PhoneRecording): Promise<Walkround> {
   const blob = rec.blob ?? (rec.driveId ? await download(rec.driveId) : null);
   if (!blob) throw new Error(`${rec.name} was not found next to the phone scans.`);
   assertReadable(blob.size);
+  await assertWhole(blob, rec.sha256);
   const url = await toDataUrl(blob);
   let raw: string;
   try {

@@ -226,6 +226,18 @@ describe('thinking guard', () => {
   });
 });
 
+describe('audio 400', () => {
+  it('is judged at once: no retry-no-thinking, so the model is not marked no-thinking', async () => {
+    const spy = vi.spyOn(global, 'fetch').mockResolvedValue(fail(400, 'Request payload size exceeds the limit'));
+    await expect(callAIGateway('p', ['data:audio/mp4;base64,AA'], 'json', 'audio')).rejects.toMatchObject({ status: 400 });
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockReset().mockResolvedValue(ok());
+    await callAIGateway('p', ['img'], 'json', 'heavy');
+    await callAIGateway('p', ['img'], 'json', 'light');
+    for (const c of spy.mock.calls) expect(JSON.parse(c[1]!.body as string).generationConfig.thinkingConfig).toBeDefined();
+  });
+});
+
 describe('no-thinking memory', () => {
   it('a model that rejected thinking is called without it on the next chunk — no second 400', async () => {
     const s = newSession('doc-nt');

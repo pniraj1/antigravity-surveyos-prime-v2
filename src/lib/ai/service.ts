@@ -453,7 +453,8 @@ async function callWithFallback(
           // Live 2026-09-16: gemini-3.5-flash-lite answers thinkingBudget:0 with a
           // bare "Request contains an invalid argument" — no word "thinking" —
           // so any Gemini 400 gets one retry with thinking on before it is judged.
-          if (err?.status === 400 && entry.provider === 'gemini' && thinkingOff) {
+          // Not for audio: a 400 there is the recording (size, format), and noThinking would stick for later estimate reads.
+          if (err?.status === 400 && entry.provider === 'gemini' && thinkingOff && job !== 'audio') {
             console.info(`[ai-fallback] ${entry.provider}/${entry.model.id} key#${i + 1} → 400: retry-no-thinking`);
             noThinking.add(entry.model.id); thinkingOff = false; i--; continue;
           }

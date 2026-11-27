@@ -24,7 +24,7 @@ import { readZip } from '@/lib/scan-import/zip';
 import { backupOnlyNotes } from '@/lib/scan-import/backup-notes';
 import type { NormalizedNotesPayload } from '@/lib/scan-import/normalizer';
 import { findManifest, sameVehicle } from '@/lib/scan-import/manifest';
-import { attachDriveIds, attachZipBlobs, recordingsFromManifest, type PhoneRecording } from '@/lib/scan-import/walkround-read';
+import { attachDriveIds, attachZipBlobs, recordingsFromDriveFolder, recordingsFromManifest, unreadRecordings, type PhoneRecording } from '@/lib/scan-import/walkround-read';
 import { fetchNotesFromScanFolder, onePhoneFolderFor, type ScanDriveFolderItem } from '@/lib/scan-import/drive-notes';
 import { loadDriveIndexStrict, saveDriveIndex } from '@/lib/drive';
 import { importScanFiles, type ImportOptions, type ImportResult } from '@/lib/scan-import/import';
@@ -114,9 +114,19 @@ export function FromPhoneButton({
   const [notesVehicleAsk, setNotesVehicleAsk] = useState<VehicleMismatchAsk | null>(null);
   // Walk-round recordings: reviewed after the typed notes (typed wins)
   const [pendingRecordings, setPendingRecordings] = useState<{ claimId: string; recordings: PhoneRecording[] } | null>(null);
-  const queueRecordings = (claimId: string | undefined, recordings: PhoneRecording[]) => {
-    if (claimId && recordings.length) setPendingRecordings({ claimId, recordings });
+  // Applied recordings are dropped here: nothing left → no dialog, no toast.
+  const queueRecordings = (claimId: string | undefined, recordings: PhoneRecording[]): number => {
+    const claim = useClaimStore.getState().currentClaim;
+    const todo = claim && claim.id === claimId ? unreadRecordings(claim, recordings) : [];
+    if (claimId && todo.length) setPendingRecordings({ claimId, recordings: todo });
+    return todo.length;
   };
+  // The phone folder's manifest alone (no local folder, no full import): Android Chrome, Firefox, Safari, or no access yet.
+  const queueFromDrive = async (claimId: string, folderId: string): Promise<number> =>
+    queueRecordings(claimId, await recordingsFromDriveFolder(folderId).catch((e) => {
+      console.warn('Could not read walk-round recordings from Drive:', e);
+      return [];
+    }));
 
   // Scans import asks
   const [scansVehicleAsk, setScansVehicleAsk] = useState<ScansVehicleAsk | null>(null);
@@ -236,6 +246,8 @@ export function FromPhoneButton({
         reportScans(result, claim.id, true, notesFound);
         if (result.status === 'done') {
           queueRecordings(claim.id, await attachDriveIds(recordingsFromManifest(manifest), folderId).catch(() => []));
+        } else if (result.status === 'needs-permission') {
+          await queueFromDrive(claim.id, folderId);
         }
 
         if (mismatched.length) {
@@ -292,8 +304,10 @@ export function FromPhoneButton({
     // Skipped the folder window: nothing came from the phone, said out loud.
     const handleSkipped = (e: Event) => {
       const skippedId = (e as CustomEvent<{ claimId?: string }>).detail?.claimId;
-      if (!pendingDriveFolderIdRef.current || skippedId !== useClaimStore.getState().currentClaim?.id) return;
+      const skippedFolder = pendingDriveFolderIdRef.current;
+      if (!skippedFolder || !skippedId || skippedId !== useClaimStore.getState().currentClaim?.id) return;
       pendingDriveFolderIdRef.current = null;
+      void queueFromDrive(skippedId, skippedFolder);
       toast.error('Phone files NOT downloaded: this claim has no folder. Click From Phone again and choose a folder.', { duration: 8000 });
     };
 
@@ -303,6 +317,8 @@ export function FromPhoneButton({
       window.removeEventListener('surveyos:claim-folder-updated', handleClaimFolderUpdated);
       window.removeEventListener(FOLDER_SKIPPED_EVENT, handleSkipped);
     };
+    // queueFromDrive reads the store and a state setter only, so a stale copy is fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumePendingImport]);
 
   // Unified folder selection handler
@@ -365,7 +381,7 @@ export function FromPhoneButton({
         }
 
         await runDriveImport(folder.id, notesFound);
-      } else if (!notesFound) {
+      } else if (!(await queueFromDrive(claim.id, folder.id)) && !notesFound) {
         toast.info('No notes or documents found in this Drive folder.');
       }
     } catch (err) {

@@ -15,8 +15,8 @@ export function jobForDocType(docType: string): AIJob {
   return HEAVY_DOC_TYPES.has(docType) ? 'heavy' : 'light';
 }
 
-/** Measured 2026-09-15: a Gemini 503 can take 194 s to return. Without this, four busy models is 13 minutes. */
-export const JOB_TIMEOUT_MS: Record<AIJob, number> = { heavy: 120_000, light: 30_000, text: 30_000, audio: 120_000 };
+/** Audio: a 60-min recording takes minutes to read. Measured 2026-09-15: a Gemini 503 can take 194 s to return. Without this, four busy models is 13 minutes. */
+export const JOB_TIMEOUT_MS: Record<AIJob, number> = { heavy: 120_000, light: 30_000, text: 30_000, audio: 300_000 };
 
 export const JOB_NEEDS_VISION: Record<AIJob, boolean> = { heavy: true, light: true, text: false, audio: false };
 

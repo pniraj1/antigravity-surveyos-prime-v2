@@ -8,6 +8,8 @@ import { importFromDrive } from '@/lib/scan-import/drive-source';
 import { onePhoneFolderFor } from '@/lib/scan-import/drive-notes';
 import { saveDriveIndex } from '@/lib/drive';
 import * as directoryHandle from '@/lib/local-sync/directory-handle';
+import { toast } from 'sonner';
+import { recordingsFromDriveFolder } from '@/lib/scan-import/walkround-read';
 import { FromPhoneButton, scanResultMessage } from '../FromPhoneButton';
 
 vi.mock('sonner', () => ({
@@ -59,6 +61,11 @@ vi.mock('@/lib/scan-import/drive-source', () => ({
     moveFailed: 0,
     mismatched: [],
   }),
+}));
+
+vi.mock('@/lib/scan-import/walkround-read', async (orig) => ({
+  ...(await orig<typeof import('@/lib/scan-import/walkround-read')>()),
+  recordingsFromDriveFolder: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/lib/scan-import/drive-notes', () => ({
@@ -229,6 +236,54 @@ describe('FromPhoneButton: one Drive folder per claim (spec 2026-11-21)', () => 
     expect(c.scanClaimId).toBe('s2');
     expect(saveDriveIndex).not.toHaveBeenCalled();
     expect(importFromDrive).toHaveBeenCalledWith(expect.anything(), 'phone-2'); // files come in and move home
+  });
+});
+
+describe('FromPhoneButton: walk-round recordings straight from the Drive folder', () => {
+  const rec = { path: 'Recordings/Walk-round 1.m4a', name: 'Walk-round 1.m4a', number: 1, sha256: 'a', seconds: 1, recordedAt: '', driveId: 'r1' };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useClaimStore.setState({ currentClaim: { id: 'claim-123', vehicle: { registrationNumber: 'MH02CB1234' } } as any });
+  });
+
+  it('no local folder support (Android Chrome, Firefox, Safari): reads recordings from the phone folder', async () => {
+    vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(false);
+    vi.mocked(recordingsFromDriveFolder).mockResolvedValueOnce([rec]);
+    let actions: any = null;
+    renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+    await actions.handleSelectFolder({ id: 'phone-3', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+    expect(recordingsFromDriveFolder).toHaveBeenCalledWith('phone-3');
+    expect(importFromDrive).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalledWith('No notes or documents found in this Drive folder.');
+  });
+
+  it('no local folder support and nothing on Drive: says so once', async () => {
+    vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(false);
+    let actions: any = null;
+    renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+    await actions.handleSelectFolder({ id: 'phone-4', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+    expect(toast.info).toHaveBeenCalledWith('No notes or documents found in this Drive folder.');
+  });
+
+  it('an applied recording is not offered again: no dialog, no toast', async () => {
+    vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(false);
+    useClaimStore.setState({ currentClaim: { id: 'claim-123', vehicle: { registrationNumber: 'MH02CB1234' },
+      scanImport: { at: '', decided: {}, recordings: { a: { readAt: 't', name: 'Walk-round 1.m4a', result: {}, appliedAt: 't' } } } } as any });
+    vi.mocked(recordingsFromDriveFolder).mockResolvedValueOnce([rec]);
+    let actions: any = null;
+    renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+    await actions.handleSelectFolder({ id: 'phone-5', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+    expect(toast.info).toHaveBeenCalledWith('No notes or documents found in this Drive folder.'); // nothing new was queued
+  });
+
+  it('needs-permission: still reads recordings from the phone folder', async () => {
+    vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(true);
+    vi.mocked(claimFolderStore.getClaimFolderHandle).mockResolvedValue({} as any);
+    vi.mocked(importFromDrive).mockResolvedValueOnce({ result: { status: 'needs-permission' }, moveFailed: 0, mismatched: [] } as any);
+    let actions: any = null;
+    renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+    await actions.handleSelectFolder({ id: 'phone-6', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+    expect(recordingsFromDriveFolder).toHaveBeenCalledWith('phone-6');
   });
 });
 
