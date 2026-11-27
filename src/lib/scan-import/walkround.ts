@@ -1,0 +1,126 @@
+/**
+ * Voice walk-round: the prompt Gemini gets with the surveyor's recording, and the tolerant
+ * parser that checks every answer against Prime's allow-list. Pure; no network.
+ * AI never makes the assessment: anything that fails a check goes to `unmapped`, never written.
+ */
+import { NOTES_ALLOW_LIST } from './notes';
+
+/** Same 19 strings, same order, as the datalist in SpotTab.tsx (a test keeps them equal; Scan's drift test reads SpotTab). */
+export const SPOT_COMPONENTS: readonly string[] = [
+  'FRONT END STRUCTURE / DRIVERS CABIN', 'INSTRUMENTS', 'COOLING SYSTEM', 'ENGINE & TRANSMISSION', 'CHASSIS ASSY',
+  'LOAD BODY', 'STEERING SYSTEM', 'FRONT SUSPENSION', 'REAR SUSPENSION', 'WHEEL DISCS & TYRES', 'FRONT AXLE ASSY',
+  'REAR AXLE ASSY', 'BRAKING SYSTEM', 'ELECTRICAL SYSTEM', 'FUEL SYSTEM', 'EXHAUST SYSTEM', 'BODY PANELS',
+  'WINDSHIELD & GLASS', 'INTERIOR',
+];
+
+// ponytail: copies of ValuationTab's PART_PRESETS / CONDITION_OPTIONS (not exported there); the prompt only suggests them.
+const VALUATION_PARTS = [
+  'Bodyshell', 'Headlamps', 'Fuel Tank', 'Axles', 'Bumpers', 'Hydraulic Jack',
+  'Cowl / Dashboard Assy', 'Cabin Steel Structure', 'Trailer Steel Load Body', 'Cooling System',
+];
+const CONDITIONS = ['Good', 'Satisfactory', 'Average / Serviceable', 'Damaged', 'N/A'];
+
+export interface SpokenField { path: string; value: string | { status: string; detail: string }; evidence: string; at: string }
+export interface SpokenDamage { component: string; candidates: string[]; damage: string; evidence: string; at: string }
+export interface SpokenPart { component: string; condition: string; evidence: string; at: string }
+export interface Unplaced { text: string; at: string }
+export interface Walkround { transcript: string; fields: SpokenField[]; damageRows: SpokenDamage[]; partRows: SpokenPart[]; unmapped: Unplaced[] }
+
+/**
+ * Prompt-engineering techniques used (owner's dair-ai guide): role (surveyor's spoken walk-round),
+ * explicit constraints + allowed values (allow-list, 19 components, conditions), grounding (evidence = exact words, at = mm:ss),
+ * escape hatch (unmapped, empty component + candidates), fixed output schema (JSON shape below).
+ */
+export function buildWalkroundPrompt(): string {
+  const fieldLines = Object.entries(NOTES_ALLOW_LIST)
+    .map(([path, f]) => {
+      const how = f.kind === 'doc' ? ' - value is {"status":"YES|NO|N.A.","detail":"..."}'
+        : f.values ? ` - one of: ${f.values.join(', ')}` : f.kind === 'number' ? ' - digits only' : '';
+      return `- ${path} (${f.label})${how}`;
+    })
+    .join('\n');
+  return `You are listening to a motor insurance surveyor's spoken walk-round of a vehicle. They mix English, Hindi and Marathi, and may speak numbers as words.
+
+Extract ONLY what the surveyor actually said. Never guess, never infer, never add advice. You do not make the assessment; you only note what was said.
+
+Allowed fields (use these paths only):
+${fieldLines}
+
+Damage components (the "component" of a damage row must be exactly one of these):
+${SPOT_COMPONENTS.map((c) => `- ${c}`).join('\n')}
+
+Valuation parts (for "partRows" only, by name) with a condition of one of: ${CONDITIONS.join(', ')}:
+${VALUATION_PARTS.map((c) => `- ${c}`).join('\n')}
+
+Return JSON exactly in this shape and nothing else:
+{"transcript":"<plain text of everything said>","fields":[{"path":"<allowed path>","value":"<value>","evidence":"<the exact words heard>","at":"<mm:ss>"}],"damageRows":[{"component":"<one of the damage components, or empty string>","candidates":["<up to 2 damage components when unsure>"],"damage":"<damage and job, e.g. cracked - replace>","evidence":"<exact words heard>","at":"<mm:ss>"}],"partRows":[{"component":"<valuation part>","condition":"<condition>","evidence":"<exact words heard>","at":"<mm:ss>"}],"unmapped":[{"text":"<words you could not place>","at":"<mm:ss>"}]}
+
+Rules:
+- Use only the allowed paths. Leave a field out if it was not said.
+- Fields with a fixed list: use one of the listed values exactly.
+- Numbers spoken as words become digits (e.g. "forty five thousand three twenty" -> "45320").
+- Document fields take {"status":"YES|NO|N.A.","detail":"..."} as the value.
+- If you are not sure which damage component a damage belongs to, set "component" to "" and put up to 2 likely components in "candidates".
+- "partRows" only for the valuation parts above.
+- Amounts are allowed only in the feeBill.* fields. Never output other amounts or prices.
+- Never output names or phone numbers of any person (insured, driver, third party, police); put such phrases in "unmapped" without the name or number.
+- "at" is the time in the recording where it was said, as mm:ss.
+- Anything said that fits nowhere above goes in "unmapped".`;
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+const arr = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : [];
+const canon = (c: unknown): string | undefined => SPOT_COMPONENTS.find((k) => k.toLowerCase() === str(c).toLowerCase());
+
+/** Throws only when `raw` is not JSON at all. Every other problem is repaired or moved to `unmapped`. */
+export function parseWalkround(raw: string): Walkround {
+  const text = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const j: unknown = JSON.parse(text); // throws on prose; the caller shows "couldn't read"
+  const root = (j && typeof j === 'object' ? j : {}) as Record<string, unknown>;
+  const fields: SpokenField[] = [];
+  const unmapped: Unplaced[] = arr(root.unmapped).map((u) => ({ text: str(u.text), at: str(u.at) })).filter((u) => u.text);
+
+  for (const f of arr(root.fields)) {
+    const path = str(f.path);
+    const v = f.value;
+    const value = v && typeof v === 'object'
+      ? { status: str((v as Record<string, unknown>).status), detail: str((v as Record<string, unknown>).detail) }
+      : str(v);
+    const evidence = str(f.evidence);
+    const at = str(f.at);
+    if (Object.hasOwn(NOTES_ALLOW_LIST, path)) fields.push({ path, value, evidence, at });
+    else unmapped.push({ text: evidence || (typeof value === 'string' ? value : `${value.status} ${value.detail}`.trim()), at });
+  }
+
+  const damageRows: SpokenDamage[] = [];
+  for (const d of arr(root.damageRows)) {
+    const damage = str(d.damage);
+    if (!damage) continue;
+    const given = str(d.component);
+    const hit = canon(given);
+    const cands = (Array.isArray(d.candidates) ? d.candidates : []).map(canon).filter((c): c is string => !!c);
+    // an unknown spoken component is not in the list, so it is only worth keeping if it maps to a list entry
+    const candidates = hit ? [] : [...new Set(cands)].slice(0, 2);
+    damageRows.push({ component: hit ?? '', candidates, damage, evidence: str(d.evidence), at: str(d.at) });
+  }
+
+  const partRows = arr(root.partRows)
+    .map((p) => ({ component: str(p.component), condition: str(p.condition), evidence: str(p.evidence), at: str(p.at) }))
+    .filter((p) => p.component && p.condition);
+
+  return { transcript: str(root.transcript), fields, damageRows, partRows, unmapped };
+}
+
+/** The `notes` shape planNotes reads, plus the words heard per path (and per sub-key for document fields). */
+export function walkroundAsNotes(w: Walkround): { notes: Record<string, unknown>; evidence: Record<string, { evidence: string; at: string }> } {
+  const bucket = { spot: {} as Record<string, unknown>, valuation: {} as Record<string, unknown>, feeBill: {} as Record<string, unknown> };
+  const evidence: Record<string, { evidence: string; at: string }> = {};
+  for (const f of w.fields) {
+    bucket[NOTES_ALLOW_LIST[f.path].section][f.path] = f.value;
+    const e = { evidence: f.evidence, at: f.at };
+    evidence[f.path] = e;
+    if (typeof f.value === 'object') { evidence[`${f.path}.status`] = e; evidence[`${f.path}.detail`] = e; }
+  }
+  return { notes: { ...bucket, valuationPartRows: w.partRows.map((p) => ({ component: p.component, condition: p.condition })) }, evidence };
+}
