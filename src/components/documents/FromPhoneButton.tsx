@@ -23,7 +23,8 @@ import { planNotes, isEmptyNotesPlan, type NotesPlan } from '@/lib/scan-import/n
 import { readZip } from '@/lib/scan-import/zip';
 import { backupOnlyNotes } from '@/lib/scan-import/backup-notes';
 import type { NormalizedNotesPayload } from '@/lib/scan-import/normalizer';
-import { sameVehicle } from '@/lib/scan-import/manifest';
+import { findManifest, sameVehicle } from '@/lib/scan-import/manifest';
+import { attachDriveIds, attachZipBlobs, recordingsFromManifest, type PhoneRecording } from '@/lib/scan-import/walkround-read';
 import { fetchNotesFromScanFolder, onePhoneFolderFor, type ScanDriveFolderItem } from '@/lib/scan-import/drive-notes';
 import { loadDriveIndexStrict, saveDriveIndex } from '@/lib/drive';
 import { importScanFiles, type ImportOptions, type ImportResult } from '@/lib/scan-import/import';
@@ -31,6 +32,7 @@ import { getStoredRootHandle } from '@/lib/local-sync/directory-handle';
 import { importFromDrive } from '@/lib/scan-import/drive-source';
 import { PhoneFolderPickerDialog } from './PhoneFolderPickerDialog';
 import { PhoneNotesDialog } from './PhoneNotesDialog';
+import { RecordingReviewDialog } from './RecordingReviewDialog';
 
 export interface FromPhoneButtonProps {
   onAllowAccess?: () => void;
@@ -110,6 +112,11 @@ export function FromPhoneButton({
   // Notes review state
   const [plannedNotes, setPlannedNotes] = useState<{ plan: NotesPlan; claimId: string } | null>(null);
   const [notesVehicleAsk, setNotesVehicleAsk] = useState<VehicleMismatchAsk | null>(null);
+  // Walk-round recordings: reviewed after the typed notes (typed wins)
+  const [pendingRecordings, setPendingRecordings] = useState<{ claimId: string; recordings: PhoneRecording[] } | null>(null);
+  const queueRecordings = (claimId: string | undefined, recordings: PhoneRecording[]) => {
+    if (claimId && recordings.length) setPendingRecordings({ claimId, recordings });
+  };
 
   // Scans import asks
   const [scansVehicleAsk, setScansVehicleAsk] = useState<ScansVehicleAsk | null>(null);
@@ -222,11 +229,14 @@ export function FromPhoneButton({
       }
       setBusy(true);
       try {
-        const { result, moveFailed, mismatched } = await importFromDrive({
+        const { result, moveFailed, mismatched, manifest } = await importFromDrive({
           ...scanAsks,
           onProgress: (d, t) => toast.loading(`Bringing phone files: ${d} of ${t}`, { id: 'phone-download' }),
         }, folderId);
         reportScans(result, claim.id, true, notesFound);
+        if (result.status === 'done') {
+          queueRecordings(claim.id, await attachDriveIds(recordingsFromManifest(manifest), folderId).catch(() => []));
+        }
 
         if (mismatched.length) {
           toast.warning(
@@ -385,7 +395,12 @@ export function FromPhoneButton({
         toast.info('This zip has notes only — no documents or photos.');
         processNotesPayload(notes);
       } else {
-        reportScans(await importScanFiles(files, scanAsks), claimId, false, false);
+        const r = await importScanFiles(files, scanAsks);
+        reportScans(r, claimId, false, false);
+        if (r.status === 'done') {
+          const found = await findManifest(files, useClaimStore.getState().currentClaim?.vehicle?.registrationNumber).catch(() => null);
+          if (found) queueRecordings(claimId, await attachZipBlobs(recordingsFromManifest(found.manifest), files, found.root));
+        }
       }
     } catch (e) {
       toast.error(msg(e));
@@ -504,6 +519,14 @@ export function FromPhoneButton({
           plan={plannedNotes.plan}
           claimId={plannedNotes.claimId}
           onClose={() => setPlannedNotes(null)}
+        />
+      )}
+
+      {!plannedNotes && !notesVehicleAsk && pendingRecordings && (
+        <RecordingReviewDialog
+          claimId={pendingRecordings.claimId}
+          recordings={pendingRecordings.recordings}
+          onClose={() => setPendingRecordings(null)}
         />
       )}
 

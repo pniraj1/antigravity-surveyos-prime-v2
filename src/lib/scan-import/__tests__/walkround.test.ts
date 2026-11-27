@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { NOTES_ALLOW_LIST } from '../notes';
-import { SPOT_COMPONENTS, VALUATION_CONDITIONS, VALUATION_PARTS, appendTranscript, applySpokenDamage, buildWalkroundPrompt, parseWalkround, planSpokenDamage, walkroundAsNotes } from '../walkround';
+import { SPOT_COMPONENTS, VALUATION_CONDITIONS, VALUATION_PARTS, appendTranscript, applySpokenDamage, buildWalkroundPrompt, parseWalkround, planRecording, planSpokenDamage, secondsAt, walkroundAsNotes } from '../walkround';
 import type { SpokenDamage } from '../walkround';
 import { createBlankClaim } from '@/types';
 import type { ClaimData } from '@/types';
@@ -163,5 +163,26 @@ describe('spoken damage plan', () => {
   it('appends transcript under a heading', () => {
     expect(appendTranscript('', 1, '2026-11-27', 'hello')).toBe('Walk-round 1 · 2026-11-27\nhello');
     expect(appendTranscript('old', 2, '2026-11-27', 'hi')).toBe('old\n\nWalk-round 2 · 2026-11-27\nhi');
+  });
+});
+
+describe('planRecording', () => {
+  it('typed wins: a spoken value that disagrees with the claim is a differ, never a fill', () => {
+    const blank = createBlankClaim('spot', 'private');
+    const c = { ...blank, vehicle: { ...blank.vehicle, odometer: '45210' } } as ClaimData;
+    const p = planRecording(c, { transcript: 't', damageRows: [], partRows: [], unmapped: [],
+      fields: [{ path: 'vehicle.odometer', value: '45320', evidence: 'forty five three twenty', at: '00:12' }] });
+    expect(p.notes.fill).toEqual([]);
+    expect(p.notes.differ[0]).toMatchObject({ key: 'vehicle.odometer', prime: '45210', phone: '45320' });
+    expect(p.evidence['vehicle.odometer']).toEqual({ evidence: 'forty five three twenty', at: '00:12' });
+  });
+});
+
+describe('secondsAt', () => {
+  it('reads m:ss, mm:ss and h:mm:ss; anything else is null', () => {
+    expect(secondsAt('01:40')).toBe(100);
+    expect(secondsAt(' 2:05 ')).toBe(125);
+    expect(secondsAt('1:02:03')).toBe(3723);
+    for (const bad of ['', 'about a minute', '1:75', '12', '1:2', '-1:00']) expect(secondsAt(bad)).toBeNull();
   });
 });

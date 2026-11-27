@@ -119,6 +119,8 @@ export interface DriveImport {
   moveFailed: number;
   /** Files whose bytes do not match the manifest (still uploading, or older than it): left for the next import. */
   mismatched: string[];
+  /** The folder's manifest, when it had one (walk-round recordings are read from it). */
+  manifest?: ScanManifest;
 }
 
 /** Imports the open claim's phone scans from Scan's Drive folder, as a zip import would, then moves the files into Prime. */
@@ -180,7 +182,7 @@ export async function importFromDrive(opts: DriveImportOptions, explicitFolderId
   if (!sameClaim()) return claimChanged;
 
   const result = await importScanFiles(files, { ...opts, driveFileIds });
-  if (result.status !== 'done') return { result, moveFailed: 0, mismatched };
+  if (result.status !== 'done') return { result, moveFailed: 0, mismatched, manifest };
 
   const parentOf = new Map(listed.map((l) => [l.id, l.parent ?? folderId]));
   const toMove = [...listed.filter((l) => known.has(l.id)).map((l) => l.id), ...(result.inPrime ?? [])];
@@ -189,11 +191,11 @@ export async function importFromDrive(opts: DriveImportOptions, explicitFolderId
     try {
       const to = await getOrCreateClaimFolder(claim.id, claim.vehicle?.registrationNumber || claim.id);
       // The phone folder is the claim's home folder: the files are already home, and Scan's subfolders stay as they are.
-      if (to === folderId) return { result, moveFailed: 0, mismatched };
+      if (to === folderId) return { result, moveFailed: 0, mismatched, manifest };
       for (const id of toMove) {
         try { await moveFile(id, to, parentOf.get(id) ?? folderId); } catch { moveFailed++; }
       }
     } catch { moveFailed = toMove.length; }
   }
-  return { result, moveFailed, mismatched };
+  return { result, moveFailed, mismatched, manifest };
 }

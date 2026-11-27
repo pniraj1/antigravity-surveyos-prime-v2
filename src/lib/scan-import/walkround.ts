@@ -3,7 +3,7 @@
  * parser that checks every answer against Prime's allow-list. Pure; no network.
  * AI never makes the assessment: anything that fails a check goes to `unmapped`, never written.
  */
-import { NOTES_ALLOW_LIST } from './notes';
+import { NOTES_ALLOW_LIST, planNotes, type NotesPlan } from './notes';
 import type { ClaimData } from '@/types';
 
 /** Same 19 strings, same order, as the datalist in SpotTab.tsx (a test keeps them equal; Scan's drift test reads SpotTab). */
@@ -219,4 +219,19 @@ export function applySpokenDamage(
 export function appendTranscript(existing: string | undefined, n: number, date: string, transcript: string): string {
   const block = `Walk-round ${n} · ${date}\n${transcript}`;
   return existing?.trim() ? `${existing}\n\n${block}` : block;
+}
+
+export interface RecordingPlan { notes: NotesPlan; damage: DamagePlan; evidence: Record<string, { evidence: string; at: string }>; unmapped: Unplaced[] }
+
+/** One recording's review. Pass the claim after the typed notes were applied, so typed values win (a spoken clash is a differ). */
+export function planRecording(claim: ClaimData, w: Walkround): RecordingPlan {
+  const { notes, evidence } = walkroundAsNotes(w);
+  return { notes: planNotes(claim, notes, claim.scanImport?.decided), damage: planSpokenDamage(claim, w.damageRows), evidence, unmapped: w.unmapped };
+}
+
+/** Gemini's `at` is unchecked text: "m:ss", "mm:ss" or "h:mm:ss" → seconds; anything else → null (no ▶). */
+export function secondsAt(at: string): number | null {
+  const m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(at.trim());
+  if (!m || Number(m[3]) > 59 || (m[1] !== undefined && Number(m[2]) > 59)) return null;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
 }

@@ -537,7 +537,8 @@ async function callWithFallback(
     if (err instanceof AllProvidersBusyError) {
       if (calls > 0 && networkErrors === calls) throw new OfflineError();
       if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new OfflineError();
-      const onlyGemini = pool.every(e => e.provider === 'gemini');
+      // Audio is Gemini-only: an Ollama key would not help, so no nudge for it.
+      const onlyGemini = job !== 'audio' && pool.every(e => e.provider === 'gemini');
       const nudgeKey = 'surveyos.ai.nudge.ollama';
       let nudge = '';
       try {
