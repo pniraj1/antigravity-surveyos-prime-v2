@@ -4,6 +4,7 @@
  * AI never makes the assessment: anything that fails a check goes to `unmapped`, never written.
  */
 import { NOTES_ALLOW_LIST } from './notes';
+import type { ClaimData } from '@/types';
 
 /** Same 19 strings, same order, as the datalist in SpotTab.tsx (a test keeps them equal; Scan's drift test reads SpotTab). */
 export const SPOT_COMPONENTS: readonly string[] = [
@@ -134,4 +135,72 @@ export function walkroundAsNotes(w: Walkround): { notes: Record<string, unknown>
     if (typeof f.value === 'object') { evidence[`${f.path}.status`] = e; evidence[`${f.path}.detail`] = e; }
   }
   return { notes: { ...bucket, valuationPartRows: w.partRows.map((p) => ({ component: p.component, condition: p.condition })) }, evidence };
+}
+
+export interface DamagePlan {
+  add: SpokenDamage[]; // component has no row yet
+  merge: Array<{ rowId: string; current: string; spoken: SpokenDamage }>; // component already has a row
+  pick: SpokenDamage[]; // component === ''
+}
+export type MergeChoice = 'merge' | 'new' | 'skip';
+type DamageRow = ClaimData['spotDamageRows'][number];
+
+const norm = (s: string): string => s.trim().toLowerCase();
+const firstRow = (rows: readonly DamageRow[], component: string): DamageRow | undefined =>
+  rows.find((r) => norm(r.component) === norm(component));
+
+/** Sorts spoken damage by what the claim already has. An exact repeat (existing or earlier spoken) is dropped. */
+export function planSpokenDamage(claim: ClaimData, rows: SpokenDamage[]): DamagePlan {
+  const existing = claim.spotDamageRows ?? [];
+  const seen = new Set(existing.map((r) => `${norm(r.component)}|${norm(r.damage)}`));
+  const plan: DamagePlan = { add: [], merge: [], pick: [] };
+  for (const spoken of rows) {
+    if (!spoken.component) { plan.pick.push(spoken); continue; }
+    const key = `${norm(spoken.component)}|${norm(spoken.damage)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const row = firstRow(existing, spoken.component);
+    if (row) plan.merge.push({ rowId: row.id, current: row.damage, spoken });
+    else plan.add.push(spoken);
+  }
+  return plan;
+}
+
+/** Applies the surveyor's choices. Never mutates `claim`; returns `{}` when nothing changes. */
+export function applySpokenDamage(
+  claim: ClaimData,
+  plan: DamagePlan,
+  choices: { merge?: Record<string, MergeChoice>; pick?: Record<number, string> },
+  makeId: (i: number) => string = () => crypto.randomUUID(),
+): Pick<ClaimData, 'spotDamageRows'> | Record<string, never> {
+  let out: DamageRow[] = [...(claim.spotDamageRows ?? [])];
+  let created = 0;
+  let changed = false;
+  const addRow = (component: string, damage: string) => { out = [...out, { id: makeId(created++), component, damage }]; changed = true; };
+  const join = (rowId: string, damage: string) => {
+    out = out.map((r) => (r.id === rowId ? { ...r, damage: r.damage ? `${r.damage}; ${damage}` : damage } : r));
+    changed = true;
+  };
+  const place = (rowId: string, spoken: SpokenDamage, component: string) => {
+    const choice = choices.merge?.[rowId] ?? 'merge';
+    if (choice === 'merge') join(rowId, spoken.damage);
+    else if (choice === 'new') addRow(component, spoken.damage);
+  };
+
+  for (const m of plan.merge) place(m.rowId, m.spoken, m.spoken.component);
+  for (const a of plan.add) addRow(a.component, a.damage);
+  plan.pick.forEach((spoken, i) => {
+    const component = choices.pick?.[i]?.trim();
+    if (!component) return;
+    const row = firstRow(out, component);
+    if (row) place(row.id, spoken, component);
+    else addRow(component, spoken.damage);
+  });
+  return changed ? { spotDamageRows: out } : {};
+}
+
+/** Adds one walk-round's words to the notes text under a dated heading. */
+export function appendTranscript(existing: string | undefined, n: number, date: string, transcript: string): string {
+  const block = `Walk-round ${n} · ${date}\n${transcript}`;
+  return existing?.trim() ? `${existing}\n\n${block}` : block;
 }

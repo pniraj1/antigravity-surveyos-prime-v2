@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { NOTES_ALLOW_LIST } from '../notes';
-import { SPOT_COMPONENTS, VALUATION_CONDITIONS, VALUATION_PARTS, buildWalkroundPrompt, parseWalkround, walkroundAsNotes } from '../walkround';
+import { SPOT_COMPONENTS, VALUATION_CONDITIONS, VALUATION_PARTS, appendTranscript, applySpokenDamage, buildWalkroundPrompt, parseWalkround, planSpokenDamage, walkroundAsNotes } from '../walkround';
+import type { SpokenDamage } from '../walkround';
+import { createBlankClaim } from '@/types';
+import type { ClaimData } from '@/types';
 
 describe('walkround', () => {
   it('keeps allowed fields and moves unknown paths to unmapped', () => {
@@ -88,5 +91,52 @@ describe('walkround', () => {
     };
     expect([...VALUATION_CONDITIONS]).toEqual(grab('CONDITION_OPTIONS'));
     expect([...VALUATION_PARTS]).toEqual(grab('PART_PRESETS'));
+  });
+});
+
+describe('spoken damage plan', () => {
+  const claim = (rows: { id: string; component: string; damage: string }[]) => ({ ...createBlankClaim('spot', 'private'), spotDamageRows: rows }) as ClaimData;
+  const s = (component: string, damage: string): SpokenDamage => ({ component, damage, candidates: [], evidence: '', at: '' });
+
+  it('new component is added, existing component merges', () => {
+    const p = planSpokenDamage(claim([{ id: 'r1', component: 'BODY PANELS', damage: 'bumper dented' }]),
+      [s('BODY PANELS', 'bumper cracked - replace'), s('COOLING SYSTEM', 'radiator leaking')]);
+    expect(p.add.map((r) => r.component)).toEqual(['COOLING SYSTEM']);
+    expect(p.merge).toEqual([{ rowId: 'r1', current: 'bumper dented', spoken: s('BODY PANELS', 'bumper cracked - replace') }]);
+  });
+  it('default choice joins text with "; "', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'bumper dented' }]);
+    const out = applySpokenDamage(c, planSpokenDamage(c, [s('BODY PANELS', 'bumper cracked')]), {}, (i) => `n${i}`);
+    expect(out.spotDamageRows).toEqual([{ id: 'r1', component: 'BODY PANELS', damage: 'bumper dented; bumper cracked' }]);
+  });
+  it('new and skip choices', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'x' }]);
+    const p = planSpokenDamage(c, [s('BODY PANELS', 'y')]);
+    expect(applySpokenDamage(c, p, { merge: { r1: 'new' } }, (i) => `n${i}`).spotDamageRows).toHaveLength(2);
+    expect(applySpokenDamage(c, p, { merge: { r1: 'skip' } })).toEqual({});
+  });
+  it('exact repeat is dropped', () => {
+    expect(planSpokenDamage(claim([{ id: 'r1', component: 'BODY PANELS', damage: 'Dent ' }]), [s('body panels', 'dent')]))
+      .toEqual({ add: [], merge: [], pick: [] });
+  });
+  it('two rows of one component merge into the first only', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'a' }, { id: 'r2', component: 'BODY PANELS', damage: 'b' }]);
+    expect(planSpokenDamage(c, [s('BODY PANELS', 'c')]).merge[0].rowId).toBe('r1');
+  });
+  it('two spoken rows for one existing row apply in order', () => {
+    const c = claim([{ id: 'r1', component: 'BODY PANELS', damage: 'a' }]);
+    const out = applySpokenDamage(c, planSpokenDamage(c, [s('BODY PANELS', 'b'), s('BODY PANELS', 'c')]), {});
+    expect(out.spotDamageRows).toEqual([{ id: 'r1', component: 'BODY PANELS', damage: 'a; b; c' }]);
+  });
+  it('unpicked rows are not added; picked rows are', () => {
+    const c = claim([]);
+    const p = planSpokenDamage(c, [s('', 'bracket broken')]);
+    expect(applySpokenDamage(c, p, {})).toEqual({});
+    expect(applySpokenDamage(c, p, { pick: { 0: 'BODY PANELS' } }, (i) => `n${i}`).spotDamageRows)
+      .toEqual([{ id: 'n0', component: 'BODY PANELS', damage: 'bracket broken' }]);
+  });
+  it('appends transcript under a heading', () => {
+    expect(appendTranscript('', 1, '2026-11-27', 'hello')).toBe('Walk-round 1 · 2026-11-27\nhello');
+    expect(appendTranscript('old', 2, '2026-11-27', 'hi')).toBe('old\n\nWalk-round 2 · 2026-11-27\nhi');
   });
 });
