@@ -170,6 +170,21 @@ describe('uiicPortalSummary — labour and paint', () => {
     expect(s.labour.totalLabour).toBe(44200);
   });
 
+  test('applies the claim paint-material rate when no override is set', () => {
+    // MH18W5800: report deducted 1675 (12.5% of 13400); portal panel showed 0.
+    const s = uiicPortalSummary(
+      [
+        row({ assessed: 11450, section: 'labour', partType: 'labour' }),
+        row({ assessed: 13400, section: 'paint', partType: 'paint' }),
+      ],
+      100,
+      'standard',
+      { applyPaintMaterialDep: true },
+    );
+    expect(s.labour.lessPaintDep).toBe(1675);
+    expect(s.labour.totalLabour).toBe(23175);
+  });
+
   test('labour and paint do not leak into the parts buckets', () => {
     const s = uiicPortalSummary(
       [

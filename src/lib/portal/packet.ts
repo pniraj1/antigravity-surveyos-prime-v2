@@ -289,6 +289,7 @@ export function buildUiicPacket(claim: ClaimData, opts: { ageMonths: number }): 
     projectForBillCheck(claim.assessmentRows ?? []),
     opts.ageMonths,
     toDepreciationType(claim.depreciationType),
+    claim,
   );
 
   return {

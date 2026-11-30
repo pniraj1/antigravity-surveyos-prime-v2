@@ -105,8 +105,8 @@ export function UIICSummaryDialog({ claim, rows, ageMonths, depType, onClose }: 
 
   const summary = useMemo(() => {
     const basis = source === 'billcheck' ? projectForBillCheck(rows) : rows;
-    return uiicPortalSummary(basis, ageMonths, depType);
-  }, [rows, ageMonths, depType, source]);
+    return uiicPortalSummary(basis, ageMonths, depType, claim);
+  }, [rows, ageMonths, depType, source, claim]);
 
   return (
     <div

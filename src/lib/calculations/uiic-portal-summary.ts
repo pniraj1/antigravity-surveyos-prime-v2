@@ -6,7 +6,7 @@
 
 import type { AssessmentRow } from '@/types/assessment';
 import type { DepreciationType } from '@/types';
-import { getDepreciationRate } from './depreciation';
+import { rowDepRate, type PaintDepClaim } from './row-dep-rate';
 import { computeRowNet, effectiveAssessed } from './row-net';
 import { aggregateGst } from './gst-bands';
 
@@ -73,13 +73,13 @@ export function uiicPortalSummary(
   rows: AssessmentRow[],
   ageMonths: number,
   depType: DepreciationType,
+  paintDep: PaintDepClaim = {},
 ): UiicPortalSummary {
   const allowed = rows.filter((r) => r.allowed);
 
+  // Shared with the report builders so paint gets the claim's material rate.
   const depRateFor = (r: AssessmentRow) =>
-    r.depOverride != null
-      ? r.depOverride
-      : getDepreciationRate(r.partType, ageMonths, depType);
+    rowDepRate(r, ageMonths, { ...paintDep, depreciationType: depType });
 
   const netOf = (r: AssessmentRow) => computeRowNet(r, depRateFor(r)).netBeforeGst;
 
