@@ -48,12 +48,14 @@ describe('Gmail Scoped Fetcher', () => {
       expect(query).toContain('newer_than:60d');
     });
 
-    it('provides a safe fallback querying standard insurer keywords when senders list is empty', () => {
+    it('falls back to the default insurer senders, never a mailbox-wide keyword search', () => {
       const query = buildGmailSearchQuery([]);
 
       expect(query).not.toContain('from:()');
+      expect(query.startsWith('from:(')).toBe(true);
+      expect(query).toContain('NIAHO@newindia.co.in');
       expect(query).toContain(PAYMENT_SUBJECT_KEYWORDS);
-      expect(query).toMatch(/insurance|insurer|surveyor/i);
+      expect(query).not.toMatch(/\(insurance OR insurer/);
     });
 
     it('handles senders with empty or whitespace-only emails as fallback', () => {
@@ -65,6 +67,7 @@ describe('Gmail Scoped Fetcher', () => {
       const query = buildGmailSearchQuery(senders, 30);
 
       expect(query).not.toContain('from:()');
+      expect(query.startsWith('from:(')).toBe(true);
       expect(query).toContain(PAYMENT_SUBJECT_KEYWORDS);
       expect(query).toContain('newer_than:30d');
     });

@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       <article className="max-w-2xl mx-auto px-5 py-16">
         <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Legal</div>
         <h1 className="text-3xl font-black text-slate-900 mb-2">Privacy Policy</h1>
-        <p className="text-slate-400 text-xs mb-10">Last updated: 25 July 2026 · Effective: 25 July 2026 · Version 2026-07-25</p>
+        <p className="text-slate-400 text-xs mb-10">Last updated: 30 November 2026 · Effective: 25 July 2026 · Version 2026-07-25</p>
 
         <div className="mb-10 p-5 rounded-2xl border border-black/5 bg-white/60">
           <h2 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">In short</h2>
@@ -31,6 +31,7 @@ export default function PrivacyPage() {
               'Photographs never reach our servers — they stay on your device and in your own Google Drive.',
               'AI document extraction runs with your own API key, directly from your browser to the AI provider. We do not store what is processed.',
               'Walk-round voice recordings from SurveyOS Scan are sent the same way, to Google Gemini with your own key, only when you choose to read one. What it hears is shown for your review and saved to the claim only when you press Apply.',
+              'Gmail (optional, Payment Reconciliation only): we read payment-advice emails from insurer senders you list, in your browser, to match fees to your claims. We never sell Gmail data or use it for ads.',
               'For claim data we act on your instructions only. We do not sell data, and we do not use insured persons’ identities to build our own products.',
             ].map((item) => (
               <li key={item} className="flex gap-2">
@@ -58,6 +59,7 @@ export default function PrivacyPage() {
                 'Insurance claim data you create within the platform (vehicle numbers, contact details, document names)',
                 'Documents you upload for AI extraction (RC books, driving licences, insurance policies)',
                 'Walk-round voice recordings you choose to read, and the transcript you apply to a claim (kept as Walk-round notes on that claim until you clear them)',
+                'If you connect Gmail for Payment Reconciliation: payment-advice emails from the insurer senders you list (see section 8A)',
                 'Usage data (pages visited, features used) for product improvement',
               ].map((item) => (
                 <li key={item} className="flex gap-2">
@@ -99,6 +101,7 @@ export default function PrivacyPage() {
               {[
                 'Google Firebase — authentication and database',
                 'Google Drive API — report and document export',
+                'Gmail API (optional, read-only) — finding insurer payment-advice emails for Payment Reconciliation',
                 'AI model providers — document data extraction',
                 'Telegram Bot API — SurveyOS Sync document handling',
                 'Cloudflare Workers — backend API infrastructure',
@@ -149,6 +152,27 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-base font-black text-slate-900 mb-3">8. SurveyOS Sync (Optional)</h2>
             <p>SurveyOS Sync is a <strong>separate product</strong> with its own Telegram bot, which you may choose to connect to Motor SurveyOS. It is off by default. Connecting it means documents your clients send to the bot are stored on Telegram&apos;s servers and can be pulled into your claims. You can disconnect at any time from your Profile, which immediately revokes the link. If you never connect it, none of this applies to you.</p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-black text-slate-900 mb-3">8A. Gmail Access for Payment Reconciliation (Optional)</h2>
+            <p className="mb-3">The Payment Reconciliation screen can check your Gmail for fee payment advices from insurers. It is off until you press <strong>Check Gmail</strong> and grant read-only access (<code className="text-xs">gmail.readonly</code>) in Google&apos;s own window. You can use the same screen without Gmail by pasting the email or dropping the advice file.</p>
+            <ul className="space-y-2 pl-4">
+              {[
+                'What we read: only emails from the insurer and bank payment senders in your sender list, with a payment-related subject (payment, disbursement, remittance, fee, bill or advice), within the date range you choose (at most 180 days and 100 emails per check). For each one we read the sender, subject, date, the plain-text body and a PDF or ZIP payment-advice attachment. We never search the rest of your mailbox, and we never send, change or delete email.',
+                'Why: to find the claim numbers, amounts, TDS and UTR in each advice and match them to your own claims, so you can mark fees as received.',
+                'Where it goes: Gmail is read directly from your browser with a short-lived access token (about one hour) kept in your browser. The advice text or file is sent, with your own AI key, to the AI provider you selected to read the figures (for providers that cannot be called from a browser, it passes through our relay in India without being kept); many advices are read without AI at all. We do not store your emails on our servers.',
+                'What is kept: a list of checked emails (message ID, sender, subject, date, match status) and the figures read from them are kept in your browser’s storage so the same email is not read twice. When you confirm a match, the payment details (amount received, TDS, UTR, payment date, insurer name) are saved to that claim like any other claim field.',
+                'Deleting it: “Force full rescan” clears the browser list of checked emails. Payment details saved to a claim are deleted with the claim. You can withdraw Gmail access at any time at myaccount.google.com/permissions; the browser token also expires on its own within about an hour.',
+                'Never: we do not sell Gmail data, use it for advertising, use it to assess credit, or use it to train AI models. No person at SurveyOS reads your emails, except with your explicit permission for a support request, for security, or where the law requires it.',
+              ].map((item) => (
+                <li key={item} className="flex gap-2">
+                  <span className="text-amber-400 flex-shrink-0">·</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3">Motor SurveyOS&apos;s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="text-amber-600 hover:underline">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
           </section>
 
           <section>

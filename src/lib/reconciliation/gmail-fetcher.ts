@@ -1,4 +1,5 @@
 import { InsurerSenderConfig } from '@/types/payment-reconciliation';
+import { DEFAULT_INSURER_SENDERS } from './sample-store';
 
 export interface GmailAttachmentInfo {
   attachmentId: string;
@@ -25,9 +26,6 @@ export interface GmailMessageHeaderSummary {
 
 export const PAYMENT_SUBJECT_KEYWORDS =
   '(subject:payment OR subject:disbursement OR subject:remittance OR subject:fee OR subject:bill OR subject:advice)';
-
-export const DEFAULT_INSURER_KEYWORDS =
-  '(insurance OR insurer OR surveyor OR "payment advice")';
 
 /**
  * Parses Google Gmail API error responses to provide actionable diagnostic error messages.
@@ -57,7 +55,9 @@ export async function parseGmailErrorResponse(
 
 /**
  * Builds targeted Gmail search query for surveyor payment advices.
- * Extracts non-empty sender emails, or falls back to standard insurer keywords.
+ * Always restricted to named payment senders: the surveyor's list, or the default
+ * insurer list when that is empty. Never a keyword search across the whole mailbox
+ * (Gmail restricted-scope verification: read only what the feature needs).
  */
 export function buildGmailSearchQuery(
   senders: InsurerSenderConfig[],
@@ -67,14 +67,8 @@ export function buildGmailSearchQuery(
     .map(s => s.email?.trim())
     .filter((e): e is string => Boolean(e && e.length > 0));
 
-  let senderClause: string;
-  if (validEmails.length > 0) {
-    senderClause = `from:(${validEmails.join(' OR ')})`;
-  } else {
-    senderClause = DEFAULT_INSURER_KEYWORDS;
-  }
-
-  const queryParts = [senderClause, PAYMENT_SUBJECT_KEYWORDS];
+  const emails = validEmails.length > 0 ? validEmails : DEFAULT_INSURER_SENDERS.map(s => s.email);
+  const queryParts = [`from:(${emails.join(' OR ')})`, PAYMENT_SUBJECT_KEYWORDS];
 
   if (typeof daysBack === 'number' && daysBack > 0) {
     queryParts.push(`newer_than:${daysBack}d`);
