@@ -1,4 +1,4 @@
-## 2026-12-05 (Claude Code) — Walk-round: no silent misses (NOT DEPLOYED)
+## 2026-12-05 (Claude Code) — Walk-round: no silent misses (DEPLOYED 2026-12-05, hosting only; live chunk 0znd73gxevsp0.js on motorsurveyos-in.web.app and surveyos.in)
 - fix(walkround): asking Drive for the recordings retries once after 2 s; if it still fails, a toast that stays ("Couldn't get the walk-round recording from Drive." + Try again) instead of silently showing no recording. A failed ask no longer also says "No notes or documents found".
 - fix(walkround): an empty answer from Gemini (no transcript) is now an error with Read now, never cached and never marked applied as "nothing new". Unapplied empty cache entries are read again.
 - Files: `FromPhoneButton.tsx`, `RecordingReviewDialog.tsx`, `walkround-read.ts` + tests. test: documents/scan-import/claim 31 files / 264 tests passing; `tsc` clean. Not deployed, not pushed, not browser-tested. SurveyOS Scan impact: none (manifest and recordings unchanged).
