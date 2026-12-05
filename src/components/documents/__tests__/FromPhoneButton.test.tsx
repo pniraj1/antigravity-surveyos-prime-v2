@@ -10,6 +10,7 @@ import { saveDriveIndex } from '@/lib/drive';
 import * as directoryHandle from '@/lib/local-sync/directory-handle';
 import { toast } from 'sonner';
 import { recordingsFromDriveFolder } from '@/lib/scan-import/walkround-read';
+import { videosFromDriveFolder } from '@/lib/scan-import/videos';
 import { FromPhoneButton, scanResultMessage } from '../FromPhoneButton';
 
 vi.mock('sonner', () => ({
@@ -66,6 +67,10 @@ vi.mock('@/lib/scan-import/drive-source', () => ({
 vi.mock('@/lib/scan-import/walkround-read', async (orig) => ({
   ...(await orig<typeof import('@/lib/scan-import/walkround-read')>()),
   recordingsFromDriveFolder: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/lib/scan-import/videos', () => ({
+  videosFromDriveFolder: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/lib/scan-import/drive-notes', () => ({
@@ -320,6 +325,38 @@ describe('FromPhoneButton: walk-round recordings straight from the Drive folder'
     renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
     await actions.handleSelectFolder({ id: 'phone-6', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
     expect(recordingsFromDriveFolder).toHaveBeenCalledWith('phone-6');
+  });
+});
+
+describe('FromPhoneButton: site videos from the Drive folder', () => {
+  const vid = { name: 'Spot Video 1.mp4', kind: 'spot' as const, seconds: 5, takenAt: '', sound: true, driveId: 'v1' };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(false);
+    useClaimStore.setState({ currentClaim: { id: 'claim-123', vehicle: { registrationNumber: 'MH02CB1234' } } as any });
+  });
+
+  it('drive folder videos are saved on the claim', async () => {
+    vi.mocked(videosFromDriveFolder).mockResolvedValueOnce([vid]);
+    let actions: any = null;
+    renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+    await actions.handleSelectFolder({ id: 'phone-v1', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+    expect(videosFromDriveFolder).toHaveBeenCalledWith('phone-v1');
+    expect(useClaimStore.getState().currentClaim?.phoneVideos).toEqual([vid]);
+  });
+
+  it('video list failure says so with Try again', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(videosFromDriveFolder).mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+      let actions: any = null;
+      renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+      const done = actions.handleSelectFolder({ id: 'phone-v2', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+      await vi.advanceTimersByTimeAsync(2000);
+      await done;
+      expect(toast.error).toHaveBeenCalledWith("Couldn't get the video list from Drive.",
+        expect.objectContaining({ id: 'video-fetch', duration: Infinity }));
+    } finally { vi.useRealTimers(); }
   });
 });
 

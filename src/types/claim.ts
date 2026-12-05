@@ -77,6 +77,8 @@ export interface PolicyCheck {
   aiRead?: PolicyAiRead;
 }
 
+export interface PhoneVideo { name: string; kind: 'spot' | 'final' | 'ri'; seconds: number; takenAt: string; sound: boolean; driveId?: string }
+
 export interface ClaimData {
   /** Unique claim identifier */
   id: string;
@@ -231,6 +233,8 @@ export interface ClaimData {
   uploadSet?: UploadSet;
   /** Last SurveyOS Scan import: phone note values already decided, so a re-import never re-asks. */
   scanImport?: { at: string; decided: Record<string, string>; recordings?: Record<string, { readAt: string; name: string; result: Walkround; appliedAt?: string }> };
+  /** Site videos Scan has sent to the claim's Drive `Videos/` folder; listed from the manifest, played from Drive. */
+  phoneVideos?: PhoneVideo[];
   /** Scan's Drive claim id (manifest `claimId`); a different id on a later import is a conflict. */
   scanClaimId?: string;
   /** ISO time the surveyor marked the claim completed (synced to Scan as Done); undefined while open. */

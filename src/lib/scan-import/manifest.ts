@@ -33,6 +33,8 @@ export interface ScanManifest {
   /** Spot/valuation notes; typed and consumed by the notes importer. */
   notes?: unknown;
   chase?: ScanChase;
+  /** Sent site videos (never in `files`); read by videos.ts. */
+  videos?: unknown;
   claimId?: string;
 }
 

@@ -84,6 +84,11 @@ describe('planDriveImport', () => {
     expect(p.present.map((x) => x.id)).toEqual(['new']);
   });
 
+  it('videosAreNeverImportedAsDocuments', () => {
+    const p = planDriveImport(m, [{ name: 'Videos/Final Video 1.mp4', id: 'v' }, { name: 'RC.pdf', id: 'r' }]);
+    expect(p.present.map((x) => x.path)).toEqual(['RC.pdf']);
+  });
+
   it('everythingAbsentIsAlreadyImported', () => {
     expect(planDriveImport(m, [])).toEqual({ present: [], absent: ['RC.pdf', 'Final Photos/Final Photos 1.jpg', 'DL.pdf'] });
   });

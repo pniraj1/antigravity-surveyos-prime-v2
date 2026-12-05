@@ -25,6 +25,8 @@ import { backupOnlyNotes } from '@/lib/scan-import/backup-notes';
 import type { NormalizedNotesPayload } from '@/lib/scan-import/normalizer';
 import { findManifest, sameVehicle } from '@/lib/scan-import/manifest';
 import { attachDriveIds, attachZipBlobs, recordingsFromDriveFolder, recordingsFromManifest, unreadRecordings, type PhoneRecording } from '@/lib/scan-import/walkround-read';
+import { videosFromDriveFolder } from '@/lib/scan-import/videos';
+import type { PhoneVideo } from '@/types/claim';
 import { fetchNotesFromScanFolder, onePhoneFolderFor, type ScanDriveFolderItem } from '@/lib/scan-import/drive-notes';
 import { loadDriveIndexStrict, saveDriveIndex } from '@/lib/drive';
 import { importScanFiles, type ImportOptions, type ImportResult } from '@/lib/scan-import/import';
@@ -138,9 +140,28 @@ export function FromPhoneButton({
     });
     return null;
   };
+  // Site videos: listed from the manifest and played from Drive. Same quiet retry, then a message that stays with Try again.
+  const fetchVideos = async (claimId: string, get: () => Promise<PhoneVideo[]>): Promise<void> => {
+    const vids = await get()
+      .catch(() => new Promise((ok) => setTimeout(ok, RECORDINGS_RETRY_MS)).then(get))
+      .catch((e) => { console.warn('Could not read site videos from Drive:', e); return null; });
+    if (vids) {
+      const claim = useClaimStore.getState().currentClaim;
+      if (claim && claim.id === claimId && JSON.stringify(claim.phoneVideos ?? []) !== JSON.stringify(vids)) {
+        useClaimStore.getState().updateClaim({ phoneVideos: vids });
+      }
+      return;
+    }
+    toast.error("Couldn't get the video list from Drive.", {
+      id: 'video-fetch',
+      duration: Infinity,
+      action: { label: 'Try again', onClick: () => void fetchVideos(claimId, get) },
+    });
+  };
+  const fetchVideosFromDrive = (claimId: string, folderId: string) => fetchVideos(claimId, () => videosFromDriveFolder(folderId));
   // The phone folder's manifest alone (no local folder, no full import): Android Chrome, Firefox, Safari, or no access yet.
-  const queueFromDrive = (claimId: string, folderId: string): Promise<number | null> =>
-    fetchRecordings(claimId, () => recordingsFromDriveFolder(folderId));
+  const queueFromDrive = async (claimId: string, folderId: string): Promise<number | null> =>
+    (await Promise.all([fetchRecordings(claimId, () => recordingsFromDriveFolder(folderId)), fetchVideosFromDrive(claimId, folderId)]))[0];
 
   // Scans import asks
   const [scansVehicleAsk, setScansVehicleAsk] = useState<ScansVehicleAsk | null>(null);
@@ -259,7 +280,10 @@ export function FromPhoneButton({
         }, folderId);
         reportScans(result, claim.id, true, notesFound);
         if (result.status === 'done') {
-          await fetchRecordings(claim.id, () => attachDriveIds(recordingsFromManifest(manifest), folderId));
+          await Promise.all([
+            fetchRecordings(claim.id, () => attachDriveIds(recordingsFromManifest(manifest), folderId)),
+            fetchVideosFromDrive(claim.id, folderId),
+          ]);
         } else if (result.status === 'needs-permission') {
           await queueFromDrive(claim.id, folderId);
         }
