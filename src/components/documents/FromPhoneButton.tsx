@@ -34,6 +34,9 @@ import { PhoneFolderPickerDialog } from './PhoneFolderPickerDialog';
 import { PhoneNotesDialog } from './PhoneNotesDialog';
 import { RecordingReviewDialog } from './RecordingReviewDialog';
 
+/** Wait before asking Drive for the walk-round recordings a second time (most failures are a short network blip). */
+const RECORDINGS_RETRY_MS = 2000;
+
 export interface FromPhoneButtonProps {
   onAllowAccess?: () => void;
   className?: string;
@@ -121,12 +124,23 @@ export function FromPhoneButton({
     if (claimId && todo.length) setPendingRecordings({ claimId, recordings: todo });
     return todo.length;
   };
+  // Asking Drive for the recordings: one quiet retry for a network blip, then a message that stays with Try again.
+  // null = Drive could not be asked (the surveyor has been told), not "no recordings".
+  const fetchRecordings = async (claimId: string, get: () => Promise<PhoneRecording[]>): Promise<number | null> => {
+    const recs = await get()
+      .catch(() => new Promise((ok) => setTimeout(ok, RECORDINGS_RETRY_MS)).then(get))
+      .catch((e) => { console.warn('Could not read walk-round recordings from Drive:', e); return null; });
+    if (recs) return queueRecordings(claimId, recs);
+    toast.error("Couldn't get the walk-round recording from Drive.", {
+      id: 'walkround-fetch',
+      duration: Infinity,
+      action: { label: 'Try again', onClick: () => void fetchRecordings(claimId, get) },
+    });
+    return null;
+  };
   // The phone folder's manifest alone (no local folder, no full import): Android Chrome, Firefox, Safari, or no access yet.
-  const queueFromDrive = async (claimId: string, folderId: string): Promise<number> =>
-    queueRecordings(claimId, await recordingsFromDriveFolder(folderId).catch((e) => {
-      console.warn('Could not read walk-round recordings from Drive:', e);
-      return [];
-    }));
+  const queueFromDrive = (claimId: string, folderId: string): Promise<number | null> =>
+    fetchRecordings(claimId, () => recordingsFromDriveFolder(folderId));
 
   // Scans import asks
   const [scansVehicleAsk, setScansVehicleAsk] = useState<ScansVehicleAsk | null>(null);
@@ -245,7 +259,7 @@ export function FromPhoneButton({
         }, folderId);
         reportScans(result, claim.id, true, notesFound);
         if (result.status === 'done') {
-          queueRecordings(claim.id, await attachDriveIds(recordingsFromManifest(manifest), folderId).catch(() => []));
+          await fetchRecordings(claim.id, () => attachDriveIds(recordingsFromManifest(manifest), folderId));
         } else if (result.status === 'needs-permission') {
           await queueFromDrive(claim.id, folderId);
         }
@@ -381,7 +395,7 @@ export function FromPhoneButton({
         }
 
         await runDriveImport(folder.id, notesFound);
-      } else if (!(await queueFromDrive(claim.id, folder.id)) && !notesFound) {
+      } else if ((await queueFromDrive(claim.id, folder.id)) === 0 && !notesFound) {
         toast.info('No notes or documents found in this Drive folder.');
       }
     } catch (err) {

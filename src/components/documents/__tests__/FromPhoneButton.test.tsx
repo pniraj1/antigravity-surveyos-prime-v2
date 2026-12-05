@@ -276,6 +276,42 @@ describe('FromPhoneButton: walk-round recordings straight from the Drive folder'
     expect(toast.info).toHaveBeenCalledWith('No notes or documents found in this Drive folder.'); // nothing new was queued
   });
 
+  it('Drive fails once (network blip): asks again quietly, no error shown', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(false);
+      vi.mocked(recordingsFromDriveFolder).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([rec]);
+      let actions: any = null;
+      renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+      const done = actions.handleSelectFolder({ id: 'phone-7', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+      await vi.advanceTimersByTimeAsync(2000);
+      await done;
+      expect(recordingsFromDriveFolder).toHaveBeenCalledTimes(2);
+      expect(toast.error).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('Drive fails twice: says so with Try again, and never "nothing found"', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(false);
+      vi.mocked(recordingsFromDriveFolder).mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+      let actions: any = null;
+      renderToStaticMarkup(<FromPhoneButton getAction={(a) => { actions = a; }} />);
+      const done = actions.handleSelectFolder({ id: 'phone-8', name: 'MH02CB1234 - NIA', vehicle: 'MH02CB1234' });
+      await vi.advanceTimersByTimeAsync(2000);
+      await done;
+      expect(toast.error).toHaveBeenCalledWith("Couldn't get the walk-round recording from Drive.",
+        expect.objectContaining({ duration: Infinity, action: expect.objectContaining({ label: 'Try again' }) }));
+      expect(toast.info).not.toHaveBeenCalledWith('No notes or documents found in this Drive folder.');
+      // Try again asks Drive once more
+      vi.mocked(recordingsFromDriveFolder).mockResolvedValueOnce([]);
+      (vi.mocked(toast.error).mock.calls[0][1] as any).action.onClick();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(recordingsFromDriveFolder).toHaveBeenCalledTimes(3);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('needs-permission: still reads recordings from the phone folder', async () => {
     vi.mocked(claimFolderStore.isLocalFolderSupported).mockReturnValue(true);
     vi.mocked(claimFolderStore.getClaimFolderHandle).mockResolvedValue({} as any);

@@ -28,7 +28,9 @@ const NO_CHOICES: Choices = { picks: {}, merge: {}, pick: {} };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const cachedResult = (claimId: string, r: PhoneRecording) => {
   const c = useClaimStore.getState().currentClaim;
-  return c?.id === claimId ? c.scanImport?.recordings?.[r.sha256] : undefined;
+  const hit = c?.id === claimId ? c.scanImport?.recordings?.[r.sha256] : undefined;
+  // An applied one keeps no transcript (it moved to siteNotes); an unapplied empty one is a bad read: read it again.
+  return hit && (hit.appliedAt || hit.result?.transcript) ? hit : undefined;
 };
 const hasWork = (p: RecordingPlan, w: Walkround) =>
   !isEmptyNotesPlan(p.notes) || p.damage.add.length + p.damage.merge.length + p.damage.pick.length + p.unmapped.length > 0 || !!w.transcript;

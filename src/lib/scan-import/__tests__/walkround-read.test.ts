@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 const drive = vi.hoisted(() => ({ listTree: vi.fn(), download: vi.fn() }));
 vi.mock('../drive-source', () => drive);
+const ai = vi.hoisted(() => ({ callAIGateway: vi.fn(), AllProvidersBusyError: class extends Error { tried: string[] = []; } }));
+vi.mock('@/lib/ai/service', () => ai);
 import { createBlankClaim } from '@/types';
 import type { Walkround } from '../walkround';
 import { sha256 } from '../import';
-import { MAX_RECORDING_BYTES, assertReadable, assertWhole, attachZipBlobs, cacheRecording, recordingsFromDriveFolder, recordingsFromManifest, unreadRecordings, type PhoneRecording } from '../walkround-read';
+import { MAX_RECORDING_BYTES, NOTHING_HEARD, assertReadable, assertWhole, attachZipBlobs, cacheRecording, listenTo, recordingsFromDriveFolder, recordingsFromManifest, unreadRecordings, type PhoneRecording } from '../walkround-read';
 
 const blankSpot = createBlankClaim('spot', 'private');
 const emptyWalkround: Walkround = { transcript: '', fields: [], damageRows: [], partRows: [], unmapped: [] };
@@ -65,5 +67,14 @@ describe('walkround-read', () => {
     expect(() => assertReadable(MAX_RECORDING_BYTES)).not.toThrow();
     expect(MAX_RECORDING_BYTES).toBe(14_000_000);
     expect(Math.ceil(MAX_RECORDING_BYTES / 3) * 4).toBeLessThan(20_000_000);
+  });
+  it('an empty answer from Gemini is an error (never cached as "nothing new"); a real one is returned', async () => {
+    const blob = new Blob(['audio']);
+    const r = { ...rec(await sha256(blob), 1), blob };
+    vi.stubGlobal('FileReader', class { result = 'data:audio/mp4;base64,AA'; onload?: () => void; readAsDataURL() { this.onload?.(); } });
+    ai.callAIGateway.mockResolvedValueOnce(JSON.stringify(emptyWalkround));
+    await expect(listenTo(r)).rejects.toThrow(NOTHING_HEARD);
+    ai.callAIGateway.mockResolvedValueOnce(JSON.stringify({ ...emptyWalkround, transcript: 'front bumper cracked' }));
+    expect((await listenTo(r)).transcript).toBe('front bumper cracked');
   });
 });

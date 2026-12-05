@@ -86,8 +86,13 @@ export async function listenTo(rec: PhoneRecording): Promise<Walkround> {
     if ((e instanceof AllProvidersBusyError && e.tried.length === 0) || /No AI provider/i.test((e as Error)?.message ?? '')) throw new Error(NEEDS_KEY);
     throw e;
   }
-  return parseWalkround(raw);
+  const result = parseWalkround(raw);
+  // An empty answer is a bad read, not a silent recording: an error is never cached, so "Read now" or the next From Phone tries again.
+  if (!result.transcript) throw new Error(NOTHING_HEARD);
+  return result;
 }
+
+export const NOTHING_HEARD = 'Nothing was heard in this recording. Tap Read now to try again, or play it on the phone to check it has sound.';
 
 export function cacheRecording(claim: ClaimData, rec: PhoneRecording, result: Walkround, readAt: string): { scanImport: NonNullable<ClaimData['scanImport']> } {
   const prev = claim.scanImport;
