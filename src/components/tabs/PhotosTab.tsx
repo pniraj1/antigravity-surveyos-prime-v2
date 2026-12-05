@@ -21,6 +21,7 @@ import { DEFAULT_PHOTO_SHEET_OPTIONS } from '@/components/pdf/PhotoSheetDocument
 import { DocumentAnnexureSection } from '@/components/tabs/photos/DocumentAnnexureSection';
 import { usePhotoUpload } from '@/hooks/usePhotoUpload';
 import { PhonePhotosDialog } from '@/components/photos/PhonePhotosDialog';
+import { PhoneVideosCard } from '@/components/photos/PhoneVideosCard';
 import type { PhotoTag } from '@/types/documents';
 import dynamic from 'next/dynamic';
 
@@ -565,6 +566,7 @@ export function PhotosTab() {
               })}
             </div>
           )}
+          <PhoneVideosCard />
         </div>
       </div>
 
