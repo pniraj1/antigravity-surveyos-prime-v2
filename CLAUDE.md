@@ -19,6 +19,7 @@ SurveyOS Scan (sibling repo `../SurveyOS Scan`, native Android) is Prime's helpe
   - spot and valuation field labels (`SpotPrintReport.tsx`, `SpotTab.tsx`, `ValuationTab.tsx`, `valuation-report-builder.ts`)
   - claim paths, such as `spotDetails.*` and `valuationDetails.*`
   - the Scan manifest `_surveyos-scan.json` and its import
+  - the manifest `videos` key and the `Videos/` Drive folder (names `Spot|Final|RI Video N.mp4`)
 - **How to check:**
   - Run Scan's unit tests (`./gradlew :app:testDebugUnitTest` in Git Bash, `JAVA_HOME` = Android Studio jbr). Its drift tests read these Prime files and fail on renames.
   - Read `../SurveyOS Scan/docs/handover/` for the contract.

@@ -59,6 +59,7 @@ export default function PrivacyPage() {
                 'Insurance claim data you create within the platform (vehicle numbers, contact details, document names)',
                 'Documents you upload for AI extraction (RC books, driving licences, insurance policies)',
                 'Walk-round voice recordings you choose to read, and the transcript you apply to a claim (kept as Walk-round notes on that claim until you clear them)',
+                'Site videos filmed in SurveyOS Scan: the surveyor films them with the phone, Scan stamps them with time and place, and they sit in your own Google Drive. Prime only lists them and opens them on Google Drive. They are never read by AI and are not in the report, photo sheet, zip export or portal uploads',
                 'If you connect Gmail for Payment Reconciliation: payment-advice emails from the insurer senders you list (see section 8A)',
                 'Usage data (pages visited, features used) for product improvement',
               ].map((item) => (
