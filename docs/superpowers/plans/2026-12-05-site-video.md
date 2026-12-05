@@ -2,11 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Surveyors film short Spot / Final / RI videos in SurveyOS Scan, stamped with date, time and place like photos and editable until sent; Scan sends them to Drive on Wi-Fi (or now); Prime lists them and plays them from Drive.
+**Revised 2026-12-05 (owner):** videos are filmed with the phone's own camera app (configurable, like photos), with no length limit and sound kept by default. Tasks 1–3 are built and reviewed; Task 4 was first built with Scan's own CameraX screen (commit `63c3f29`, not reviewed) and is now a rework of that commit.
 
-**Architecture:** Scan films a clean video with CameraX and keeps the stamp as data in a new `videos` table. A separate `VideoSendWorker` makes the final file once (Media3 Transformer: stamp drawn per frame with the existing `stamped()` code, sound removed when off, 720p ~1.2 Mbps) and uploads it to `Videos/` in the claim's Drive folder. The Drive manifest gets an additive `videos` key; Prime reads it on From Phone, stores `claim.phoneVideos`, and shows a Videos card on the Photos tab.
+**Goal:** Surveyors film Spot / Final / RI videos with the phone's camera app from SurveyOS Scan, stamped with date, time and place like photos and editable until sent; Scan sends them to Drive on Wi-Fi (or now); Prime lists them and plays them from Drive.
 
-**Tech Stack:** Scan: Kotlin, Compose, Room, WorkManager, CameraX (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-video`, `camera-view`), Media3 (`media3-transformer`, `media3-effect`, `media3-exoplayer`, `media3-ui`), JUnit 4 (JVM only, no Robolectric). Prime: Next.js 16, TypeScript, Zustand, Vitest.
+**Architecture:** Scan opens the phone's camera app (`ACTION_VIDEO_CAPTURE`, same pattern as `capture/PhotoCapture.kt`) and keeps the stamp as data in a new `videos` table. A separate `VideoSendWorker` makes the final file once (Media3 Transformer: stamp drawn per frame with the existing `stamped()` code, sound removed when off, 720p ~1.2 Mbps) and uploads it to `Videos/` in the claim's Drive folder. The Drive manifest gets an additive `videos` key; Prime reads it on From Phone, stores `claim.phoneVideos`, and shows a Videos card on the Photos tab.
+
+**Tech Stack:** Scan: Kotlin, Compose, Room, WorkManager, the phone's camera app via intent (no CameraX), Media3 (`media3-transformer`, `media3-effect`, `media3-exoplayer`, `media3-ui`), JUnit 4 (JVM only, no Robolectric). Prime: Next.js 16, TypeScript, Zustand, Vitest.
 
 **Spec:** `docs/superpowers/specs/2026-12-05-site-video-design.md` (Prime repo).
 
@@ -14,21 +16,24 @@
 
 ## Global Constraints
 
-- Video size: clean copy filmed at 720p (HD, fall back to SD), target 3 Mbps; final file H.264 720p at 1,200,000 bps, AAC 64,000 bps only when sound is on.
-- Length: stop and save at 3:00 (`180_000` ms); warn (buzz + amber timer) at 2:30 (`150_000` ms).
-- Sound: off every time the video camera opens (never remembered). Can be turned off later only if the clip was filmed with sound.
-- Drive folder `Videos/` inside the claim's Drive folder; file names exactly `Spot Video N.mp4`, `Final Video N.mp4`, `RI Video N.mp4`; numbers never reused within a claim.
+- Filming: the phone's camera app via `MediaStore.ACTION_VIDEO_CAPTURE` with `EXTRA_OUTPUT` (FileProvider file). No `EXTRA_DURATION_LIMIT`, no `EXTRA_SIZE_LIMIT`: **no length limit**. No CameraX, no `CAMERA` permission.
+- Camera app is configurable and remembered: long-press **Video** chooses (`Prefs.videoCameraPackage`); default = `Prefs.cameraPackage` if it can film, else the phone's default; an uninstalled choice falls back the same way.
+- Surveyor settings stay: chosen camera app, photo stamp settings (used for videos), and each video's sound and send choices persist until changed.
+- Video size: the original is whatever the camera app films (often 1080p/4K) and stays on the phone; the final file is H.264 scaled to 720p at 1,200,000 bps, AAC 64,000 bps only when sound is kept.
+- Sound: camera app videos have sound (`hasSound = true`), kept by default (`soundOn = true`); the surveyor can switch it off later in Scan, and it is removed at send.
+- Stamp time = the moment Video was tapped, `TimeSource.CAMERA`; location/address from that tap's fix; a late fix fills in without counting as an edit.
+- Drive folder `Videos/` inside the claim's Drive folder; file names exactly `Spot Video N.mp4`, `Final Video N.mp4`, `RI Video N.mp4`; numbers counted **per kind** and never reused within a claim (trashed videos count).
 - Send choice per video: `Send on Wi-Fi` (default) · `Send now` · `Keep on phone only`. Wi-Fi = WorkManager `NetworkType.UNMETERED`; Send now = `NetworkType.CONNECTED`.
 - Videos go to Drive only when Drive mode is `DriveMode.FULL`; otherwise they wait and say so.
 - Manifest key (sent videos only, never in `files`, no sha256):
   `"videos":[{"path":"Videos/Final Video 1.mp4","kind":"final","seconds":74,"takenAt":"2026-12-05T11:05:00+05:30","sound":false}]`
 - No videos in the zip export, text backup, safe copy, photo sheet, report, portal sets or Prime downloads. No gallery videos.
-- minSdk 24 stays. New permission: `android.permission.CAMERA` only.
+- minSdk 24 stays. No new permission.
 - Plain words in all UI copy (owner is a surveyor). Every failure is shown, never a silent skip.
 
 ## Review Focus
 
-1. Filming cut short by a call, screen lock or leaving the app → what was filmed is saved as a video (Task 4 phone check).
+1. The camera app hands back nothing, an empty file, or a content URI instead of the file → empty/none says so and saves nothing; a URI is copied in and saved (Task 4 test `cameraResultRules`).
 2. Editing a video after it was sent → the same Drive file is replaced, Prime's link keeps working, no second file (Task 7 test `resendAfterEditReplacesSameFile`).
 3. A Wi-Fi video while on mobile data → nothing is sent until Wi-Fi or Send now (Task 1 test `workConstraintFollowsChoices`, Task 7 phone check).
 4. Drive mode not Full, or signed out → the video is not sent, not lost, and its line says why (Task 7 test `notFullModeWaitsWithReason`).
@@ -37,6 +42,8 @@
 ---
 
 ### Task 1: Scan video rules (pure Kotlin)
+
+> Built (`4debdfb`). The timer rules (`MAX_VIDEO_MS`, `WARN_VIDEO_MS`, `TimerState`, `timerState`) are removed in Task 4: there is no length limit.
 
 **Files:**
 - Create: `app/src/main/java/surveyos/scan/video/VideoRules.kt`
@@ -99,23 +106,34 @@
 - [ ] **Step 4: Run** — expect PASS, and the whole Scan suite still passes.
 - [ ] **Step 5: Commit** `feat(video): manifest videos key and Prime handover`.
 
-### Task 4: Scan video camera screen
+### Task 4: Scan Video button via the phone's camera app (rework of `63c3f29`)
+
+`63c3f29` built Scan's own CameraX screen. The owner switched to the phone's camera app. Rework it in **new commits on main** (no history rewrite).
 
 **Files:**
-- Modify: `gradle/libs.versions.toml` + `app/build.gradle.kts` (CameraX 1.4.x: core, camera2, lifecycle, video, view), `app/src/main/AndroidManifest.xml` (`CAMERA` permission; `<uses-feature android:name="android.hardware.camera" android:required="false"/>`), `ui/claim/ClaimTabs.kt` (`ClaimBar`: **Camera · Video · Gallery**, new `onVideo: () -> Unit`), `ui/claim/ClaimScreen.kt` (wire `onVideo`: same stamp prompts as Camera via `stampPromptFor`, start the location fix, then navigate), `Nav.kt` (route `video/{claimId}/{kind}`)
-- Create: `app/src/main/java/surveyos/scan/ui/video/VideoCameraScreen.kt`, `app/src/main/java/surveyos/scan/image/StampOverlay.kt`, `app/src/main/java/surveyos/scan/ui/video/SendChoiceSheet.kt`
+- Delete: `app/src/main/java/surveyos/scan/ui/video/VideoCameraScreen.kt`, `ui/video/VideoRecorder.kt` and any other CameraX-only file from `63c3f29`; the CameraX entries in `gradle/libs.versions.toml` + `app/build.gradle.kts`; the `CAMERA` permission and camera `<uses-feature>` in `AndroidManifest.xml`; the `video/{claimId}/{kind}` route in `Nav.kt`.
+- Modify: `video/VideoRules.kt` (remove `MAX_VIDEO_MS`, `WARN_VIDEO_MS`, `TimerState`, `timerState` and their tests in `VideoRulesTest.kt`); `data/Dao.kt` + `data/Videos.kt` (`usedNumbers(claimId, kind)` per kind; `fillStamp`); `settings/Prefs.kt` (`videoCameraPackage: String?`); `capture/CameraApps.kt` (list/choose apps for an action, reused for video); `ui/claim/ClaimTabs.kt` (`ClaimBar`: Video keeps `onVideo`, adds `onVideoHold`); `ui/claim/ClaimScreen.kt` (wire Video through the photo stamp prompts + `StampSession`, then the camera app).
+- Keep from `63c3f29`: the Video button, `image/StampOverlay.kt`, `ui/video/SendChoiceSheet.kt`, the new-video save path (`NewVideo` + `Videos.add`) and its tests, adapted below.
+- Create: `app/src/main/java/surveyos/scan/capture/VideoCapture.kt`
+- Test: `app/src/test/java/surveyos/scan/capture/VideoCaptureTest.kt`, `app/src/test/java/surveyos/scan/data/VideoEditTest.kt` (extend), `VideoRulesTest.kt` (trim)
 
 **Interfaces:**
-- Consumes: Task 1 (`timerState`, `MAX_VIDEO_MS`, `VideoKind`, `nextVideoNumber`, `stampTimeAt`), Task 2 (`Videos.add`, `Videos.setChoice`, `usedNumbers`), `StampSession` (the fix for this tap), `Prefs.photoStampFor(true)`, `stampSpecFor`.
-- Produces: `fun stampOverlay(width: Int, height: Int, spec: StampSpec): Bitmap` — a transparent ARGB_8888 bitmap with `stamped(bitmap, spec.copy(document = false))` drawn on it (reused by Tasks 5 and 6). `@Composable fun SendChoiceSheet(onChoice: (SendChoice) -> Unit)` with the three buttons in Global Constraints order, `Send on Wi-Fi` first.
+- Consumes: Task 2 (`Videos.add`, `setChoice`, `dir(claimId)`), Task 1 (`VideoKind`, `SendChoice`, `nextVideoNumber`), `StampSession`, `stampPromptFor`, `Prefs.photoStampFor(true)`, `PhotoCapture.kt` (pattern to copy).
+- Produces:
+  - `sealed interface CameraResult { object Cancelled; object NoFile; data class Written(val file: File); data class Uri(val uri: android.net.Uri) }` and `fun cameraResult(resultOk: Boolean, fileLength: Long, dataUri: String?, ownAuthority: String): CameraResult` (pure rules, same as `PhotoCapture`'s `when`: not OK → Cancelled; length > 0 → Written; a `content://` URI not from `ownAuthority` → Uri; else NoFile).
+  - `fun chooseCameraApp(saved: String?, photoPkg: String?, canFilm: (String) -> Boolean): String?` — `saved` if it can film, else `photoPkg` if it can film, else null (phone default).
+  - `@Composable fun rememberVideoCapture(claimId: String, onCaptured: (File) -> Unit, onCancelled: () -> Unit): VideoCapture` with `camera()` (uses `chooseCameraApp`) and `cameraWith(pkg: String?)`; writes into `Videos.dir(claimId)/<uuid>.mp4`; a `Uri` result is copied into that folder; `NoFile` shows the toast `"That camera app didn't hand back a video. Try again, or long-press Video to choose another camera app."`.
+  - `suspend fun Videos.usedNumbers(claimId: String, kind: VideoKind): List<Int>` (trashed rows count).
+  - `fun withLateFix(v: VideoEntity, lat: Double?, lng: Double?, accuracyM: Float?, address: String?): VideoEntity` — fills empty location/address only, **does not** change `editVersion`; `suspend fun Videos.fillStamp(id: String, ...)` uses it.
 
-Screen behaviour (from the spec): back camera preview; `QualitySelector` HD with fallback SD; `Recorder` target bitrate 3_000_000; stamp overlay drawn over the preview each second; round record button; timer `0:42 / 3:00`, amber + one vibration at WARN, auto-stop at STOP; **Sound** switch default off (audio enabled on the recording only when on; ask `RECORD_AUDIO` if not granted); screen kept on while filming; `ON_STOP` lifecycle → stop and save. On save: write to `Videos.dir(claimId)/<uuid>.mp4`, insert `VideoEntity` (`number = nextVideoNumber(usedNumbers)`, stamp fields from the session's fix, `hasSound = soundOn = switch`, `sendChoice = NONE`), then show `SendChoiceSheet`; the choice calls `Videos.setChoice` (Task 7 adds the worker booking to this handler). First Video tap asks `CAMERA`; refused → the same settings prompt style as location.
+Behaviour: tap Video → photo stamp prompts → `StampSession` fix started → `startedAt` = tap time → camera app opens (no duration/size extras). On `Written`: `seconds` from `MediaMetadataRetriever`, save `VideoEntity` (`number = nextVideoNumber(usedNumbers(claimId, kind))`, `timeSource = CAMERA`, `hasSound = true`, `soundOn = true`, `sendChoice = NONE`, stamp style from `photoStampFor(true)` or null), then `SendChoiceSheet` → `Videos.setChoice` (Task 7 adds worker booking). Late fix → `fillStamp`. Long-press Video → camera app chooser for `ACTION_VIDEO_CAPTURE` → `Prefs.videoCameraPackage`. An uninstalled saved app is cleared (as photos do).
 
-- [ ] **Step 1: Add dependencies and permission; build** `./gradlew :app:assembleDebug` — expect BUILD SUCCESSFUL.
-- [ ] **Step 2: Implement** `StampOverlay.kt`, `VideoCameraScreen.kt`, `SendChoiceSheet.kt`, the bar button and route.
-- [ ] **Step 3: Run** `./gradlew :app:testDebugUnitTest` — expect all pass (ClaimBar changes must not break existing UI tests).
-- [ ] **Step 4: Phone check (owner's phone, debug build)** — (a) Video opens with sound off; (b) stamp shows date, time ticking, place; (c) 2:30 buzz + amber, 3:00 stops and saves; (d) **lock the screen at 0:20 → a 0:20 video is saved**; (e) incoming call while filming → saved; (f) sheet appears and the choice sticks; (g) 1 min clean file is about 22 MB.
-- [ ] **Step 5: Commit** `feat(video): Scan video camera screen`.
+- [ ] **Step 1: Write the failing tests** — `VideoCaptureTest.cameraResultRules` (not OK → Cancelled; OK + length 10 → Written; OK + length 0 + `content://other/x` → Uri; OK + length 0 + own authority URI → NoFile; OK + length 0 + null → NoFile); `chooseCameraAppFallsBack` (saved films → saved; saved can't film, photo can → photo; neither → null; saved null → photo); `VideoEditTest.lateFixIsNotAnEdit` (`withLateFix(v.copy(editVersion = 2, lat = null), 18.5, 73.8, 10f, "Pune")` → lat 18.5, address "Pune", `editVersion == 2`; an existing lat is kept); `VideoRulesTest` no longer references the timer.
+- [ ] **Step 2: Run** `./gradlew :app:testDebugUnitTest --tests "surveyos.scan.capture.VideoCaptureTest" --tests "surveyos.scan.data.VideoEditTest" --tests "surveyos.scan.video.VideoRulesTest"` — expect FAIL.
+- [ ] **Step 3: Implement** the rework (deletions, `VideoCapture.kt`, per-kind numbers, `fillStamp`, pref, chooser, wiring).
+- [ ] **Step 4: Run** `./gradlew :app:assembleDebug` and `./gradlew :app:testDebugUnitTest` — expect BUILD SUCCESSFUL, all pass; `grep -ri camerax app/build.gradle.kts gradle/libs.versions.toml` and `grep CAMERA app/src/main/AndroidManifest.xml` find nothing.
+- [ ] **Step 5: Phone check (owner's phone, debug build)** — (a) Video opens the phone camera app; (b) a 5 min video comes back and is saved with the right length (no limit); (c) long-press Video lists camera apps; the pick is remembered after closing Scan; (d) photo Camera still uses its own choice; (e) cancel in the camera app saves nothing; (f) a Final video after two Spot videos is "Final Video 1"; (g) the send sheet appears and the choice sticks.
+- [ ] **Step 6: Commit** `refactor(video): film with the phone's camera app` (and any small follow-up commits).
 
 ### Task 5: Scan video player and edits
 
@@ -127,7 +145,7 @@ Screen behaviour (from the spec): back camera preview; `QualitySelector` HD with
 - Consumes: Task 2 (`Videos.flow`, `edit`, `setChoice`, `trash`, `stampInfo`, `needsSend`), Task 4 (`stampOverlay`, `SendChoiceSheet`), `StampTimeRow` (photos' time row, takes the video's `takenAt`). Worker booking after an edit or choice change is added by Task 7.
 - Produces: `@Composable fun VideoLine(v: VideoEntity, onOpen: () -> Unit)` — tile in the kind's grid: first frame, play mark, `m:ss`, and one status word: `Not sending` / `Waiting for Wi-Fi` / `Sending…` / `On Drive` / `Changed since sent · will send again` / `Couldn't prepare this video · Try again` (from `lastError`).
 
-Player: ExoPlayer, stamp overlay (via `stampOverlay`, time = `stampTimeAt(editedAt ?: startedAt, positionUs)`) drawn over the video in step with playback. Edits under the player: time row, stamp style (same choices as photos), **Sound off** switch shown only when `hasSound`, send choice, Delete (confirm: "Delete this video? It is not on Drive yet, so this is the only copy." when `driveFileId == null`, plain confirm otherwise). Time, style and sound go through `Videos.edit` (bumps the version); send choice through `setChoice`.
+Player: ExoPlayer, stamp overlay (via `stampOverlay`, time = `stampTimeAt(editedAt ?: startedAt, positionUs)`) drawn over the video in step with playback. Edits under the player: time row, stamp style (same choices as photos), **Sound** switch (on by default for camera app videos; shown only when `hasSound`; the choice is kept on the video), send choice, Delete (confirm: "Delete this video? It is not on Drive yet, so this is the only copy." when `driveFileId == null`, plain confirm otherwise). Time, style and sound go through `Videos.edit` (bumps the version); send choice through `setChoice`.
 
 - [ ] **Step 1: Implement** the tile, player and edits.
 - [ ] **Step 2: Run** `./gradlew :app:testDebugUnitTest` — expect all pass.
@@ -142,9 +160,9 @@ Player: ExoPlayer, stamp overlay (via `stampOverlay`, time = `stampTimeAt(edited
 
 **Interfaces:**
 - Consumes: Task 2 `VideoEntity.stampInfo()`, Task 1 `stampSecond`, `stampTimeAt`, Task 4 `stampOverlay`, `stampSpecFor`, `StampStyle.parse`.
-- Produces: `suspend fun makeFinalVideo(context: Context, v: VideoEntity, clean: File, out: File)` — throws `IOException` with a plain message on failure; deletes `out` on failure.
+- Produces: `suspend fun makeFinalVideo(context: Context, v: VideoEntity, original: File, out: File)` — throws `IOException` with a plain message on failure; deletes `out` on failure.
 
-Approach: Media3 `Transformer` on `MediaItem.fromUri(clean)`; `EditedMediaItem.Builder(...).setRemoveAudio(!(v.hasSound && v.soundOn))`; effects `Presentation.createForHeight(720)` + `OverlayEffect(listOf(BitmapOverlay))` whose `getBitmap(presentationTimeUs)` returns a bitmap cached per `stampSecond` (redraw only when the second changes); video encoder H.264 at 1_200_000 bps (`VideoEncoderSettings`), audio AAC 64_000 bps. Unstamped video (`stamp == null`) skips the overlay. Run on `Dispatchers.Main` as Transformer requires a Looper; await completion via `Transformer.Listener`.
+Approach: Media3 `Transformer` on `MediaItem.fromUri(original)` (the camera app's file: often 1080p/4K, may carry a rotation; portrait must stay portrait); `EditedMediaItem.Builder(...).setRemoveAudio(!(v.hasSound && v.soundOn))`; effects `Presentation.createForHeight(720)` + `OverlayEffect(listOf(BitmapOverlay))` whose `getBitmap(presentationTimeUs)` returns a bitmap cached per `stampSecond` (redraw only when the second changes); video encoder H.264 at 1_200_000 bps (`VideoEncoderSettings`), audio AAC 64_000 bps. Unstamped video (`stamp == null`) skips the overlay. Run on `Dispatchers.Main` as Transformer requires a Looper; await completion via `Transformer.Listener`.
 
 - [ ] **Step 1: Implement** `FinalVideo.kt`.
 - [ ] **Step 2: Build and run** `./gradlew :app:testDebugUnitTest` — expect all pass.
@@ -220,7 +238,7 @@ Card: title `Videos (from phone · not printed)`; groups `Spot` / `Final` / `RI`
 
 **Files:**
 - Modify (Prime): `src/app/privacy/page.tsx`, `public/scan-privacy.html` (videos: filmed by the surveyor, stamped with time and place, sound off unless chosen, kept in the surveyor's own Drive, never read by AI); `CLAUDE.md` coupling list (+ manifest `videos` key and `Videos/` folder); `SurveyOS-Antigravity-Prime-V2-KnowledgeBase/Changelog.md` (entry: both apps, tests, measured send time from Task 6, NOT DEPLOYED)
-- Modify (Scan): its `CLAUDE.md` coupling list (same two items); `docs/release/` Play notes: Data safety → "Photos and videos: Videos — collected, stored in the user's own Google Drive, not shared"; `CAMERA` permission reason
+- Modify (Scan): its `CLAUDE.md` coupling list (same two items); `docs/release/` Play notes: Data safety → "Photos and videos: Videos — collected, stored in the user's own Google Drive, not shared"
 - Test: Prime `src/app/privacy/__tests__/*` if a test pins the page text (update), else none.
 
 - [ ] **Step 1: Edit** the pages and lists.
