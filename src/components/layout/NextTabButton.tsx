@@ -3,7 +3,7 @@
 import { useClaimStore } from '@/stores/claim-store';
 import { useUIStore } from '@/stores/ui-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { useProfileStore } from '@/stores/profile-store';
+import { useRights } from '@/hooks/useRights';
 import { getNextClaimTab, getTabLabel } from '@/lib/onboarding/tab-help';
 import { shouldHideFees } from '@/components/layout/sidebar';
 
@@ -13,12 +13,11 @@ export function NextTabButton() {
   const setActiveTab = useUIStore((s) => s.setActiveTab);
   const surveyType = useClaimStore((s) => s.currentClaim?.surveyType);
   const isTeamMember = useAuthStore((s) => s.isTeamMember);
-  const teamAffiliation = useAuthStore((s) => s.teamAffiliation);
-  const profileHide = useProfileStore((s) => s.profile.hideEarningsFromTeam);
+  const rights = useRights();
 
   const next = getNextClaimTab(activeTab, surveyType);
   if (!next) return null;
-  const hideEarnings = teamAffiliation ? teamAffiliation.hideEarnings : profileHide;
+  const hideEarnings = !rights.seesEarnings;
   if (next === 'fees' && shouldHideFees(isTeamMember, hideEarnings)) return null;
 
   return (

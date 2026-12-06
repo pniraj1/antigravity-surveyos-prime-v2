@@ -1,6 +1,17 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+// SSR render reads zustand's initial state, so derive rights from the live store instead.
+vi.mock('@/hooks/useRights', async () => {
+  const { effectiveRights } = await import('@/lib/rights/rights');
+  const { useAuthStore } = await import('@/stores/auth-store');
+  const { useProfileStore } = await import('@/stores/profile-store');
+  return { useRights: () => effectiveRights({
+    isTeamMember: useAuthStore.getState().isTeamMember,
+    member: useAuthStore.getState().teamAffiliation,
+    ceiling: useProfileStore.getState().profile.allowedModules,
+  }) };
+});
 import { NAV_ITEMS, shouldHideFees, Sidebar } from '../sidebar';
 import { TabPlaceholder } from '../Dashboard';
 import { PaymentReconciliationTab } from '../../tabs/PaymentReconciliationTab';

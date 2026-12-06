@@ -13,6 +13,8 @@ vi.mock('@/lib/invoices/repo', async () => ({
   ...(await vi.importActual<object>('@/lib/invoices/repo')), ...m,
 }));
 vi.mock('@/lib/numbering/counter', () => ({ readCounter: m.readCounter, setNextNumber: m.setNextNumber }));
+const rightsMock = vi.hoisted(() => ({ value: { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true } }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => rightsMock.value }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: toastError, success: vi.fn() } }));
@@ -43,6 +45,7 @@ const watching = (list: unknown[]) => m.watchClaimInvoices.mockImplementation((_
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rightsMock.value = { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true };
   useAuthStore.setState({ activeWorkspaceUid: 'ownerA', user: { email: 'staff@x.com' } as never });
   m.getRememberedBillTo.mockResolvedValue(null);
   m.rememberBillTo.mockResolvedValue(undefined);
@@ -82,6 +85,27 @@ describe('InvoicePanel', () => {
     await click(button('Assign invoice number'));
     expect(confirm).toHaveBeenCalledWith('This claim already has DIS/26-27/834. Assign another?');
     expect(m.issueInvoice).not.toHaveBeenCalled();
+  });
+
+  it('canAssignInvoice false: no Assign button, note shown', () => {
+    rightsMock.value = { ...rightsMock.value, canAssignInvoice: false };
+    render();
+    expect(button('Assign invoice number')).toBeUndefined();
+    expect(container.textContent).toContain("You can't assign invoice numbers. Ask the firm owner.");
+  });
+
+  it('canCancelInvoice false: no Cancel button on an issued invoice', () => {
+    watching([liveInv]);
+    rightsMock.value = { ...rightsMock.value, canCancelInvoice: false };
+    render();
+    expect(container.textContent).toContain('DIS/26-27/834');
+    expect(button('Cancel')).toBeUndefined();
+  });
+
+  it('without the invoicing module the panel renders nothing', () => {
+    rightsMock.value = { ...rightsMock.value, modules: ['motor'] };
+    render();
+    expect(container.innerHTML).toBe('');
   });
 
   it('cancel with prompt null does nothing', async () => {

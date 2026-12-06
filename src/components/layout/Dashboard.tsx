@@ -9,6 +9,7 @@ import { getClaim, saveClaim } from '@/lib/storage/indexeddb';
 import { openClaim } from '@/lib/claims/open-claim';
 import { deleteClaimEverywhere } from '@/lib/firebase/sync';
 import { useAuthStore } from '@/stores/auth-store';
+import { useRights } from '@/hooks/useRights';
 import { toast } from 'sonner';
 import {
   Plus,
@@ -70,9 +71,9 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
   const claimsList = (typeof useClaimStore?.getState === 'function' ? useClaimStore.getState().claimsList : null) ?? storeClaimsList ?? [];
   const auth = useAuthStore();
   const isTeamMember = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().isTeamMember : auth.isTeamMember;
-  const teamAffiliation = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().teamAffiliation : auth.teamAffiliation;
   const profile = (typeof useProfileStore?.getState === 'function' ? useProfileStore.getState().profile : null) ?? useProfileStore().profile;
-  const hideEarnings = teamAffiliation ? teamAffiliation.hideEarnings : profile.hideEarningsFromTeam;
+  const rights = useRights();
+  const hideEarnings = !rights.seesEarnings;
 
   // The sidebar folder button raises this flag; bring the claims table into view.
   useEffect(() => {
@@ -430,9 +431,9 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
 export function TabPlaceholder({ tab }: { tab: string }) {
   const auth = useAuthStore();
   const isTeamMember = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().isTeamMember : auth.isTeamMember;
-  const teamAffiliation = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().teamAffiliation : auth.teamAffiliation;
   const profile = (typeof useProfileStore?.getState === 'function' ? useProfileStore.getState().profile : null) ?? useProfileStore().profile;
-  const hideEarnings = teamAffiliation ? teamAffiliation.hideEarnings : profile.hideEarningsFromTeam;
+  const rights = useRights();
+  const hideEarnings = !rights.seesEarnings;
 
   if (tab === 'documents')   return <DocumentsTab />;
   if (tab === 'review')      return <ReviewTab />;
@@ -460,7 +461,7 @@ export function TabPlaceholder({ tab }: { tab: string }) {
     return <PaymentReconciliationTab />;
   }
   if (tab === 'invoices') {
-    if (shouldHideFees(isTeamMember, hideEarnings)) {
+    if (shouldHideFees(isTeamMember, hideEarnings) || !rights.modules.includes('invoicing')) {
       return (
         <div className="flex flex-col items-center justify-center p-16 text-center">
           <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-4">

@@ -8,6 +8,7 @@ import { calculateSubscriptionState, getDaysRemaining } from '@/lib/subscription
 import { PaymentSubmissionForm } from '@/components/subscription/PaymentSubmissionForm';
 import { UPI_ID, REFERRALS_ENABLED } from '@/lib/subscription/plans';
 import { useAuthStore } from '@/stores/auth-store';
+import { useRights } from '@/hooks/useRights';
 import {
   CreditCard, Calendar, Gift, Copy, CheckCircle2,
   RefreshCw, Clock, BadgeCheck, Hourglass, XCircle, Info,
@@ -32,11 +33,10 @@ export function SubscriptionSection({
 }) {
   const auth = useAuthStore();
   const isTeamMember = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().isTeamMember : auth.isTeamMember;
-  const teamAffiliation = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().teamAffiliation : auth.teamAffiliation;
 
   const isAssistant = isTeamMember;
-  const hideEarnings = teamAffiliation ? teamAffiliation.hideEarnings : profile.hideEarningsFromTeam;
-  if (isAssistant && hideEarnings) {
+  const rights = useRights();
+  if (isAssistant && !rights.seesEarnings) {
     return null; // completely hidden from team assistants when privacy is enabled
   }
 

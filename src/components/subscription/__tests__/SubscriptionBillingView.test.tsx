@@ -1,6 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+// SSR render reads zustand's initial state, so derive rights from the live store instead.
+vi.mock('@/hooks/useRights', async () => {
+  const { effectiveRights } = await import('@/lib/rights/rights');
+  const { useAuthStore } = await import('@/stores/auth-store');
+  const { useProfileStore } = await import('@/stores/profile-store');
+  return { useRights: () => effectiveRights({
+    isTeamMember: useAuthStore.getState().isTeamMember,
+    member: useAuthStore.getState().teamAffiliation,
+    ceiling: useProfileStore.getState().profile.allowedModules,
+  }) };
+});
 import { SubscriptionSection } from '@/components/profile/SubscriptionSection';
 import { ProfileTab } from '@/components/tabs/ProfileTab';
 import { useAuthStore } from '@/stores/auth-store';
@@ -86,24 +97,6 @@ describe('SubscriptionBillingView & Privacy Gates', () => {
       );
 
       // Should be completely empty
-      expect(html).toBe('');
-    });
-
-    it('hides completely when user is a team member and teamAffiliation is null, falling back to profile.hideEarningsFromTeam = true', () => {
-      useAuthStore.setState({
-        isTeamMember: true,
-        teamAffiliation: null,
-      });
-
-      const profileWithHide: SurveyorProfile = {
-        ...baseProfile,
-        hideEarningsFromTeam: true,
-      };
-
-      const html = renderToStaticMarkup(
-        <SubscriptionSection uid="user-assistant" profile={profileWithHide} initialPayments={[]} />
-      );
-
       expect(html).toBe('');
     });
 

@@ -46,6 +46,7 @@ import { cn } from '@/lib/utils';
 import { claimProgress, tabMarks } from '@/lib/claims/progress';
 import { SidebarClaimProgress } from './SidebarClaimProgress';
 import { DepartmentSwitch } from '@/components/non-motor/DepartmentSwitch';
+import { useRights } from '@/hooks/useRights';
 
 export interface NavItem {
   id: AppTab;
@@ -124,9 +125,9 @@ export function Sidebar() {
   const { currentClaim } = useClaimStore();
   const { user, isAuthenticated } = useAuthStore();
   const isTeamMember = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().isTeamMember : false;
-  const teamAffiliation = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().teamAffiliation : null;
 
-  const hideEarnings = teamAffiliation ? teamAffiliation.hideEarnings : profile.hideEarningsFromTeam;
+  const rights = useRights();
+  const hideEarnings = !rights.seesEarnings;
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -308,6 +309,7 @@ export function Sidebar() {
             const items = NAV_ITEMS.filter((item) => {
               if (item.group !== group) return false;
               if ((item.id === 'fees' || item.id === 'payment-reconciliation' || item.id === 'invoices') && shouldHideFees(isTeamMember, hideEarnings)) return false;
+              if (item.id === 'invoices' && !rights.modules.includes('invoicing')) return false;
               return isNavItemVisible(item.id, currentClaim?.surveyType);
             });
 

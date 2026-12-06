@@ -2,6 +2,7 @@
 
 import { useProfileStore } from '@/stores/profile-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { useRights } from '@/hooks/useRights';
 import { useUIStore } from '@/stores/ui-store';
 import { linkGoogleDrive } from '@/lib/drive';
 import { compressImage } from '@/lib/photos/compress-image';
@@ -249,11 +250,10 @@ export function ProfileTab() {
   const auth = useAuthStore();
   const user = auth.user;
   const isTeamMember = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().isTeamMember : auth.isTeamMember;
-  const teamAffiliation = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().teamAffiliation : auth.teamAffiliation;
   const isAdminUser = profile.isAdmin;
   const isAssistant = isTeamMember;
-  const hideEarnings = teamAffiliation ? teamAffiliation.hideEarnings : profile.hideEarningsFromTeam;
-  const hideFinancialDetails = isAssistant && hideEarnings;
+  const rights = useRights();
+  const hideFinancialDetails = isAssistant && !rights.seesEarnings;
 
   const isNameLocked = !isAdminUser; // Only admins can rename
 

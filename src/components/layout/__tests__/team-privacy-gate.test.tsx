@@ -1,6 +1,17 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+// SSR render reads zustand's initial state, so derive rights from the live store instead.
+vi.mock('@/hooks/useRights', async () => {
+  const { effectiveRights } = await import('@/lib/rights/rights');
+  const { useAuthStore } = await import('@/stores/auth-store');
+  const { useProfileStore } = await import('@/stores/profile-store');
+  return { useRights: () => effectiveRights({
+    isTeamMember: useAuthStore.getState().isTeamMember,
+    member: useAuthStore.getState().teamAffiliation,
+    ceiling: useProfileStore.getState().profile.allowedModules,
+  }) };
+});
 import { shouldHideFees, Sidebar } from '../sidebar';
 import { TabPlaceholder, DashboardContent } from '../Dashboard';
 import { useAuthStore } from '@/stores/auth-store';
@@ -119,23 +130,25 @@ describe('team-privacy-gate', () => {
       expect(html).toContain('Survey Fees Bill');
     });
 
-    it('falls back to profile.hideEarningsFromTeam when teamAffiliation is null', () => {
+    it('staff with seesEarnings false: no Fees, Payment Reconciliation or Invoices', () => {
       useAuthStore.setState({
         isTeamMember: true,
-        teamAffiliation: null,
+        teamAffiliation: {
+          firmOwnerUid: 'owner-1', firmName: 'ABC', firmLicence: 'L', hideEarnings: false,
+          seesEarnings: false, ownerEmail: 'o@example.com',
+        } as never,
       });
-      useProfileStore.setState({
-        profile: { ...DEFAULT_PROFILE, hideEarningsFromTeam: true },
-      });
-
-      let html = renderToStaticMarkup(<Sidebar />);
+      const html = renderToStaticMarkup(<Sidebar />);
       expect(html).not.toContain('Survey Fees Bill');
+      expect(html).not.toContain('Payment Reconciliation');
+      expect(html).not.toContain('Invoices');
+    });
 
-      useProfileStore.setState({
-        profile: { ...DEFAULT_PROFILE, hideEarningsFromTeam: false },
-      });
-      html = renderToStaticMarkup(<Sidebar />);
-      expect(html).toContain('Survey Fees Bill');
+    it('owner sees Invoices; owner with ceiling without invoicing does not', () => {
+      useAuthStore.setState({ isTeamMember: false, teamAffiliation: null });
+      expect(renderToStaticMarkup(<Sidebar />)).toContain('Invoices');
+      useProfileStore.setState({ profile: { ...DEFAULT_PROFILE, allowedModules: ['motor'] } });
+      expect(renderToStaticMarkup(<Sidebar />)).not.toContain('Invoices');
     });
   });
 

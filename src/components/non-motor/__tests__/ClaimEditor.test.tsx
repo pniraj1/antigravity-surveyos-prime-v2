@@ -17,6 +17,8 @@ const m = vi.hoisted(() => ({
   refresh: vi.fn(),
   print: vi.fn(),
 }));
+const rightsMock = vi.hoisted(() => ({ value: { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true } }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => rightsMock.value }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
@@ -57,6 +59,7 @@ const OTHER = '27AAACI7573H1Z5'; // Maharashtra
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rightsMock.value = { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true };
   m.order.length = 0;
   m.live = null;
   const c = newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 });
@@ -69,6 +72,12 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('ClaimEditor invoice wiring', () => {
+  it('hides the Fee bill view without seesEarnings', async () => {
+    rightsMock.value = { ...rightsMock.value, seesEarnings: false };
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+    expect(button('Report')).toBeTruthy();
+    expect(button('Fee bill')).toBeUndefined();
+  });
   it('same-state GSTIN sets CGST+SGST', async () => {
     (window as unknown as { __g: string }).__g = SAME;
     await mount(); await click(byTid('gstin'));

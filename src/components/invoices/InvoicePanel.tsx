@@ -5,6 +5,7 @@ import { Hash, Loader2, ReceiptText } from 'lucide-react';
 import { toast } from 'sonner';
 import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/auth-store';
+import { useRights } from '@/hooks/useRights';
 import { useClaimInvoices } from '@/hooks/useClaimInvoices';
 import { assignErrorMessage, assignInvoice } from '@/lib/invoices/assign-invoice';
 import { cancelInvoice, getRememberedBillTo, rememberBillTo, setInvoiceDate } from '@/lib/invoices/repo';
@@ -36,6 +37,7 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
   const firmUid = useAuthStore(s => s.activeWorkspaceUid);
   const email = useAuthStore(s => s.user?.email) ?? '';
   const { invoices, live, error } = useClaimInvoices(claimId);
+  const rights = useRights();
   const [form, setForm] = useState<Form>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -116,6 +118,8 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
 
   const gstinBad = !!billTo.gstin.trim() && !gstinLooksValid(billTo.gstin);
 
+  if (!rights.modules.includes('invoicing')) return null;
+
   return (
     <section aria-label="Invoice" className="overflow-hidden rounded-2xl border border-border bg-card">
       <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3" style={{ background: 'var(--color-neutral-50)' }}>
@@ -158,6 +162,8 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
               <button type="button" onClick={() => setForm(null)} disabled={busy} className={GHOST} style={{ minHeight: 44 }}>Cancel</button>
             </div>
           </div>
+        ) : !rights.canAssignInvoice ? (
+          <p className="text-sm text-[var(--color-neutral-600)]">You can&apos;t assign invoice numbers. Ask the firm owner.</p>
         ) : (
           <button type="button" onClick={start} disabled={busy} className={`${BTN} flex cursor-pointer items-center gap-2 transition-opacity duration-200 disabled:cursor-not-allowed`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy ? 0.5 : 1 }}>
             {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Hash size={14} aria-hidden />}
@@ -182,7 +188,7 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${cancelled ? 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]' : 'bg-[var(--color-status-success)]/10 text-[var(--color-status-success)]'}`}>
                       {cancelled ? 'Cancelled' : 'Issued'}
                     </span>
-                    {!cancelled && (
+                    {!cancelled && rights.canCancelInvoice && (
                       <button type="button" onClick={() => cancel(inv)} className={`${GHOST} text-xs`} style={{ minHeight: 36 }}>Cancel</button>
                     )}
                   </li>
