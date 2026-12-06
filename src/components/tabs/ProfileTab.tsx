@@ -17,6 +17,7 @@ import {
 import { ConnectSyncDialog } from '@/components/sync-bridge/ConnectSyncDialog';
 import { FeeScheduleSection } from '@/components/profile/FeeScheduleSection';
 import { DepartmentsSection } from '@/components/profile/DepartmentsSection';
+import { NumberSeriesSection } from '@/components/profile/NumberSeriesSection';
 import { DriveCleanupSection } from '@/components/profile/DriveCleanupSection';
 import { StorageCleanerSection } from '@/components/profile/StorageCleanerSection';
 import { SubscriptionSection } from '@/components/profile/SubscriptionSection';
@@ -487,6 +488,7 @@ export function ProfileTab() {
 
         {/* ── Departments (non-motor) ───────────────────── */}
         <DepartmentsSection />
+        <NumberSeriesSection />
 
         {/* ── AI Config ─────────────────────────────────── */}
         <div className="rounded-2xl overflow-hidden bg-card border border-border">

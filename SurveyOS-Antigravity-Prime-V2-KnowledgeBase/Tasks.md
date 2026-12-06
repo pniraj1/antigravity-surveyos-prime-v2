@@ -1,3 +1,8 @@
+## Done: Shared report-number counter, Piece 1 (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-12-06-shared-number-counter-piece-1.md` · **Spec:** `docs/superpowers/specs/2026-12-06-shared-numbers-and-invoices-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-shared-number-counter.md` · Commits `af296ea75`, `e48bed06c`, `8e6af9f8b`, `afe5e3f2c` + Profile "Next number" card.
+- Open: owner try-out of Profile -> Next number and a new report; deploy (hosting; check the Firestore rules allow `counters/{series}` for team members); Pieces 2-3 (invoice series, rights) not started.
+- Prime <-> Scan coupling: none.
+
 ## Done: Non-motor Plan 1 — foundation + Marine (2026-11-22, Claude Code) — DEPLOYED 2026-11-22 (hosting only, live chunk 05xx0coz0~zeo.js), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-11-22-non-motor-plan-1-marine.md` · **Spec:** `docs/superpowers/specs/2026-11-22-non-motor-departments-design.md` · **Plan:** `docs/superpowers/plans/2026-11-22-non-motor-plan-1-foundation-marine.md` · Commits `834a1b0c`..`15cddc9f`.
 - Marine workspace at `/w/marine/` (turn on in Profile → Departments): claim list, report page edited in print shape, print, fee bill (GIPSA / Marine per visit).
