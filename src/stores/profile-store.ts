@@ -5,19 +5,13 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { SurveyorProfile, SurveyType } from '@/types';
+import type { SurveyorProfile } from '@/types';
 import { incrementReportNo } from '@/lib/numbering/next-number';
 
 interface ProfileState {
   profile: SurveyorProfile;
   updateProfile: (updates: Partial<SurveyorProfile>) => void;
   getInitials: () => string;
-  /** Sequentially allocates and returns the next spot report number: SPO/YYYY/NNN */
-  getNextSpotNumber: () => string;
-  /** Sequentially allocates and returns the next final survey report number: FIN/YYYY/NNN */
-  getNextFinalNumber: () => string;
-  /** Convenience wrapper — picks the right allocator by survey type */
-  getNextReportNumber: (surveyType: SurveyType) => string;
   /**
    * Wipes all profile data on logout.
    * Called by resetAllState() in src/lib/auth/resetAllState.ts.
@@ -129,90 +123,6 @@ export const useProfileStore = create<ProfileState>()(
             .substring(0, 2)
             .toUpperCase() || 'SP'
         );
-      },
-
-      getNextSpotNumber: () => {
-        const { profile } = get();
-
-        // Pattern-following: continue whatever format the surveyor last used
-        // (auto-issued or manually edited on the Details tab).
-        const followed = profile.lastSpotReportNo
-          ? incrementReportNo(profile.lastSpotReportNo)
-          : null;
-        if (followed) {
-          set((state) => ({
-            profile: { ...state.profile, lastSpotReportNo: followed },
-          }));
-          return followed;
-        }
-
-        // Default scheme: SPO/YYYY/NNN
-        const currentYear = new Date().getFullYear();
-        let seq = profile.spotSequence || 1;
-        let year = profile.reportYear || currentYear;
-
-        // Reset sequence if year changed
-        if (year !== currentYear) {
-          seq = 1;
-          year = currentYear;
-        }
-
-        const formattedSeq = seq.toString().padStart(3, '0');
-        const reportNo = `SPO/${year}/${formattedSeq}`;
-
-        set((state) => ({
-          profile: {
-            ...state.profile,
-            spotSequence: seq + 1,
-            reportYear: year,
-            lastSpotReportNo: reportNo,
-          },
-        }));
-
-        return reportNo;
-      },
-
-      getNextFinalNumber: () => {
-        const { profile } = get();
-
-        const followed = profile.lastFinalReportNo
-          ? incrementReportNo(profile.lastFinalReportNo)
-          : null;
-        if (followed) {
-          set((state) => ({
-            profile: { ...state.profile, lastFinalReportNo: followed },
-          }));
-          return followed;
-        }
-
-        const currentYear = new Date().getFullYear();
-        let seq = profile.finalSequence || 1;
-        let year = profile.reportYear || currentYear;
-
-        // Reset sequence if year changed
-        if (year !== currentYear) {
-          seq = 1;
-          year = currentYear;
-        }
-
-        const formattedSeq = seq.toString().padStart(3, '0');
-        const reportNo = `FIN/${year}/${formattedSeq}`;
-
-        set((state) => ({
-          profile: {
-            ...state.profile,
-            finalSequence: seq + 1,
-            reportYear: year,
-            lastFinalReportNo: reportNo,
-          },
-        }));
-
-        return reportNo;
-      },
-
-      getNextReportNumber: (surveyType) => {
-        if (surveyType === 'spot') return get().getNextSpotNumber();
-        return get().getNextFinalNumber();
       },
 
       resetProfile: () => {

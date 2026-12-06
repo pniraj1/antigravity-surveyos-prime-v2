@@ -24,8 +24,6 @@ vi.mock('@/stores/claim-store', () => {
 vi.mock('@/stores/profile-store', () => ({
   useProfileStore: (selector?: any) => {
     const p = {
-      getNextSpotNumber: () => 'SPOT-001',
-      getNextFinalNumber: () => 'FINAL-001',
       updateProfile: vi.fn(),
       profile: {},
     };

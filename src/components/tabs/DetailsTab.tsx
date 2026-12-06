@@ -20,11 +20,11 @@ import { ingestDocument } from '@/lib/documents/ingest';
 import { storeFiles } from '@/components/evidence/DocumentEvidenceViewer';
 import type { DocType } from '@/types/documents';
 import { useClaimStore } from '@/stores/claim-store';
-import { useProfileStore } from '@/stores/profile-store';
 import type { VehicleType } from '@/types';
 import { Sparkles, Loader2, Hash, Wand2, PanelRightOpen, PanelRightClose, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { assignReportNo } from '@/lib/numbering/assign-report-no';
 import { SpotTab } from '@/components/tabs/SpotTab';
 import { InlineEvidencePanel } from '@/components/evidence/InlineEvidencePanel';
 import { EvidencePanelSlot } from '@/components/evidence/EvidencePanelSlot';
@@ -56,8 +56,6 @@ export function DetailsTab() {
   const currentClaim = useClaimStore(s => s.currentClaim);
   const updateClaim = useClaimStore(s => s.updateClaim);
   const updateSpotDetails = useClaimStore(s => s.updateSpotDetails);
-  const getNextSpotNumber = useProfileStore(s => s.getNextSpotNumber);
-  const getNextFinalNumber = useProfileStore(s => s.getNextFinalNumber);
   const { isProcessing, progress, reviewData, triggerExtraction, confirmApply, cancelReview } = useAIExtraction();
 
   // Evidence panel open/closed + width (px) — persisted in localStorage
@@ -347,26 +345,16 @@ export function DetailsTab() {
                     updateSpotDetails({ reportNo: e.target.value });
                   }
                 }}
-                onBlur={e => {
-                  // Remember the edited format so the next report continues the
-                  // surveyor's series (e.g. "spot-257-2026/2027" → "spot-258-…")
-                  const v = e.target.value.trim();
-                  if (!v) return;
-                  useProfileStore.getState().updateProfile(
-                    currentClaim.surveyType === 'spot'
-                      ? { lastSpotReportNo: v }
-                      : { lastFinalReportNo: v }
-                  );
-                }}
                 placeholder="Auto-assigned on creation — edit if needed"
                 className="w-full bg-transparent text-lg font-medium tracking-wide focus:outline-none placeholder:font-normal placeholder:text-sm text-foreground caret-primary"
               />
             </div>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (currentClaim.reportNo && !confirm('Overwrite existing report number?')) return;
-                const next = currentClaim.surveyType === 'spot' ? getNextSpotNumber() : getNextFinalNumber();
+                const next = await assignReportNo(currentClaim.surveyType);
+                if (!next) return;
                 updateClaim({ reportNo: next });
                 if (currentClaim.surveyType === 'spot') {
                   const today = new Date().toISOString().split('T')[0];

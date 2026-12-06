@@ -32,8 +32,9 @@ vi.mock('@/lib/storage/claim-folder-store', () => ({ askForClaimFolder: (...a: u
 
 vi.mock('@/lib/navigation/viewport', () => ({ isNarrowViewport: () => false }));
 
+vi.mock('@/lib/numbering/assign-report-no', () => ({ assignReportNo: async () => 'R-1' }));
 vi.mock('@/stores/profile-store', () => ({
-  useProfileStore: { getState: () => ({ getNextReportNumber: () => 'R-1' }) },
+  useProfileStore: { getState: () => ({}) },
 }));
 
 vi.mock('@/stores/claim-store', () => {

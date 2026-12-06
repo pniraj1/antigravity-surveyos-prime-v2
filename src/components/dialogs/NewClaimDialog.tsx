@@ -2,7 +2,7 @@
 
 import { useUIStore } from '@/stores/ui-store';
 import { useClaimStore } from '@/stores/claim-store';
-import { useProfileStore } from '@/stores/profile-store';
+import { assignReportNo } from '@/lib/numbering/assign-report-no';
 import { getAllClaims, getClaim, saveClaim } from '@/lib/storage/indexeddb';
 import { normalizeVehicleNumber } from '@/lib/utils/vehicle';
 import { claimLandingTab } from '@/lib/claims/landing-tab';
@@ -289,7 +289,7 @@ export function NewClaimDialog() {
     if (!vehicleNo.trim()) return;
     if (dupState === 'duplicate' && !confirmed) return;
 
-    const reportNo = useProfileStore.getState().getNextReportNumber(surveyType);
+    const reportNo = (await assignReportNo(surveyType)) ?? '';
     newClaim(surveyType, vehicleType);
     useClaimStore.getState().updateVehicle({ registrationNumber: vehicleNo.toUpperCase() });
     useClaimStore.getState().updateClaim({ reportNo });
