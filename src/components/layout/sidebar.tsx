@@ -9,6 +9,7 @@ import { isNavItemVisible } from '@/lib/navigation/visible-nav';
 import {
   LayoutDashboard,
   Banknote,
+  ReceiptText,
   FileText,
   ScanSearch,
   ClipboardList,
@@ -71,6 +72,7 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'main',
     requiresClaim: false,
   },
+  { id: 'invoices', label: 'Invoices', icon: <ReceiptText size={17} />, group: 'main', requiresClaim: false },
   { id: 'documents', label: 'Documents', icon: <FileText size={17} />, group: 'claim', requiresClaim: true },
   { id: 'review', label: 'AI Review', icon: <ScanSearch size={17} />, group: 'claim', requiresClaim: true },
   { id: 'details', label: 'Claim Details', icon: <ClipboardList size={17} />, group: 'claim', requiresClaim: true },
@@ -305,7 +307,7 @@ export function Sidebar() {
           {groups.map((group) => {
             const items = NAV_ITEMS.filter((item) => {
               if (item.group !== group) return false;
-              if ((item.id === 'fees' || item.id === 'payment-reconciliation') && shouldHideFees(isTeamMember, hideEarnings)) return false;
+              if ((item.id === 'fees' || item.id === 'payment-reconciliation' || item.id === 'invoices') && shouldHideFees(isTeamMember, hideEarnings)) return false;
               return isNavItemVisible(item.id, currentClaim?.surveyType);
             });
 

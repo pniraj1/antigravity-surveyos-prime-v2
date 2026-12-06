@@ -85,6 +85,12 @@ export const TAB_HELP: Record<AppTab, TabHelpInfo> = {
     tip: 'Upload bank statements or insurer payout advices to automatically match payments against outstanding fee bills.',
     isClaimTab: false,
   },
+  invoices: {
+    title: 'Invoices',
+    what: 'Every fee bill number you have issued, by financial year.',
+    tip: 'Filter by month or status, then Download Excel for your GSTR-1 style register. Cancelled invoices stay listed but are left out of the totals.',
+    isClaimTab: false,
+  },
   profile: {
     title: 'Profile',
     what: 'Your surveyor credentials, IRDAI licence, signature, stamp, bank particulars, and AI key.',

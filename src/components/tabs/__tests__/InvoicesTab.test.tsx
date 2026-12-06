@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { useAuthStore } from '@/stores/auth-store';
+import type { InvoiceDoc } from '@/types/invoice';
+
+const m = vi.hoisted(() => ({ watch: vi.fn(), download: vi.fn() }));
+vi.mock('@/lib/firebase/config', () => ({ db: {} }));
+vi.mock('@/lib/invoices/repo', () => ({ watchInvoicesInRange: (...a: unknown[]) => m.watch(...a) }));
+vi.mock('@/lib/invoices/register-xlsx', async (orig) => ({ ...(await orig<object>()), downloadInvoiceRegister: (...a: unknown[]) => m.download(...a) }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+
+import { InvoicesTab } from '../InvoicesTab';
+
+const mk = (number: string, date: string, total: number, status: 'issued' | 'cancelled'): InvoiceDoc => ({
+  id: number, number, numberKey: number, date, claimId: 'c', claimKind: 'nonMotor', claimLabel: 'L', insurer: 'ICICI',
+  billTo: { office: 'o', address: 'a', gstin: '27AAACI7904G1ZN' }, taxable: total, cgst: 0, sgst: 0, igst: 0, total, status, issuedBy: 'e', history: [],
+});
+const inv834 = mk('DIS/26-27/834', '2026-10-30', 32635, 'issued');
+const inv835 = mk('DIS/26-27/835', '2026-10-31', 1000, 'cancelled');
+const inv9 = mk('DIS/26-27/9', '2026-11-02', 500, 'issued');
+
+let root: Root; let el: HTMLElement;
+const render = async () => { await act(async () => { root.render(<InvoicesTab />); }); };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-05T06:00:00Z'));
+  m.watch.mockReset(); m.download.mockReset(); m.download.mockResolvedValue(undefined);
+  m.watch.mockImplementation((_d, _u, _f, _t, cb) => { cb([inv835, inv9, inv834]); return () => {}; });
+  useAuthStore.setState({ activeWorkspaceUid: 'firm1' } as never);
+  el = document.createElement('div'); document.body.appendChild(el); root = createRoot(el);
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterEach(() => { act(() => root.unmount()); el.remove(); vi.useRealTimers(); });
+
+const select = async (id: string, value: string) => {
+  const s = el.querySelector(`[data-testid="${id}"]`) as HTMLSelectElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(s, value);
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+};
+
+describe('InvoicesTab', () => {
+  it('totals leave cancelled out and strike them through', async () => {
+    await render();
+    expect(el.querySelector('[data-testid="total-total"]')!.textContent).toContain('33,135');
+    const row = [...el.querySelectorAll('tr')].find((r) => r.textContent!.includes('DIS/26-27/835'))!;
+    expect(row.className).toContain('line-through');
+  });
+  it('sorts by number, numeric-aware', async () => {
+    await render();
+    const nums = [...el.querySelectorAll('tbody tr')].map((r) => r.querySelector('td')!.textContent);
+    expect(nums).toEqual(['DIS/26-27/9', 'DIS/26-27/834', 'DIS/26-27/835']);
+  });
+  it('month filter', async () => {
+    await render();
+    await select('month-select', '10');
+    expect(el.textContent).toContain('DIS/26-27/834');
+    expect(el.textContent).not.toContain('DIS/26-27/9');
+  });
+  it('status filter', async () => {
+    await render();
+    await select('status-select', 'cancelled');
+    expect(el.textContent).not.toContain('DIS/26-27/834');
+    expect(el.textContent).toContain('DIS/26-27/835');
+  });
+  it('shows a message when signed out', async () => {
+    useAuthStore.setState({ activeWorkspaceUid: null } as never);
+    await render();
+    expect(el.textContent).toContain('Sign in');
+  });
+  it('load failure shows Retry that re-subscribes', async () => {
+    m.watch.mockImplementation((_d, _u, _f, _t, _cb, onErr) => { onErr(new Error('x')); return () => {}; });
+    await render();
+    expect(el.textContent).toContain('Invoices could not be loaded');
+    const calls = m.watch.mock.calls.length;
+    await act(async () => { (el.querySelector('[data-testid="retry"]') as HTMLElement).click(); });
+    expect(m.watch.mock.calls.length).toBeGreaterThan(calls);
+  });
+  it('Download Excel passes the visible rows and FY label', async () => {
+    await render();
+    await act(async () => { (el.querySelector('[data-testid="download"]') as HTMLElement).click(); });
+    expect(m.download).toHaveBeenCalledWith(expect.any(Array), '2026-27');
+    expect(m.download.mock.calls[0][0]).toHaveLength(3);
+  });
+});

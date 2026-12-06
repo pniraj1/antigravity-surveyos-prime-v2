@@ -11,6 +11,7 @@ import type { ScanDriveFolderItem } from '@/lib/scan-import/drive-notes';
 export type AppTab =
   | 'dashboard'
   | 'payment-reconciliation'
+  | 'invoices'
   | 'documents'
   | 'review'
   | 'details'

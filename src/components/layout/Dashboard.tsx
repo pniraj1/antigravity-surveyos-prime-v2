@@ -60,6 +60,7 @@ const RecoveredClaimsView = dynamicImport(() => import('@/components/tabs/Recove
 const ReinspectionTab  = dynamicImport(() => import('@/components/tabs/ReinspectionTab').then(m  => ({ default: m.ReinspectionTab  })), { ssr: false });
 const ValuationTab        = dynamicImport(() => import('@/components/tabs/ValuationTab').then(m        => ({ default: m.ValuationTab        })), { ssr: false });
 const InsuredReportTab    = dynamicImport(() => import('@/components/tabs/InsuredReportTab').then(m    => ({ default: m.InsuredReportTab    })), { ssr: false });
+const InvoicesTab = dynamicImport(() => import('@/components/tabs/InvoicesTab').then(m => ({ default: m.InvoicesTab })), { ssr: false });
 const PaymentReconciliationTab = dynamicImport(() => import('@/components/tabs/PaymentReconciliationTab').then(m => ({ default: m.PaymentReconciliationTab })), { ssr: false });
 
 // ─── Dashboard Tab Content ──────────────────────────────
@@ -457,6 +458,22 @@ export function TabPlaceholder({ tab }: { tab: string }) {
       );
     }
     return <PaymentReconciliationTab />;
+  }
+  if (tab === 'invoices') {
+    if (shouldHideFees(isTeamMember, hideEarnings)) {
+      return (
+        <div className="flex flex-col items-center justify-center p-16 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-4">
+            <Lock size={24} />
+          </div>
+          <h3 className="text-base font-medium text-foreground">Access Restricted</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mt-1.5 leading-relaxed">
+            Invoices are restricted to the primary surveyor.
+          </p>
+        </div>
+      );
+    }
+    return <InvoicesTab />;
   }
   if (tab === 'fees') {
     if (shouldHideFees(isTeamMember, hideEarnings)) {

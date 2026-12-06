@@ -1,3 +1,8 @@
+## Done: Invoices, Piece 2 (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-12-06-invoices-piece-2.md` · **Spec:** `docs/superpowers/specs/2026-12-06-shared-numbers-and-invoices-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-invoices.md`.
+- Open: owner try-out (assign on a motor and a non-motor bill, cancel, Invoices screen, Excel); deploy needs hosting AND `firestore:rules` on project surveyos-v2-antigravity-in; Piece 3 (rights) needs a plan.
+- Prime <-> Scan coupling: none.
+
 ## Done: Shared report-number counter, Piece 1 (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-06-shared-number-counter-piece-1.md` · **Spec:** `docs/superpowers/specs/2026-12-06-shared-numbers-and-invoices-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-shared-number-counter.md` · Commits `af296ea75`, `e48bed06c`, `8e6af9f8b`, `afe5e3f2c` + Profile "Next number" card.
 - Open: owner try-out of Profile -> Next number and a new report; deploy (hosting only; staff writes to `counters/*` already verified on the emulator under the existing catch-all rule); Pieces 2-3 (invoice series, rights) not started.
