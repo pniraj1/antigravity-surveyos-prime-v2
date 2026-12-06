@@ -1,5 +1,6 @@
 import type { FeeSchedule } from '@/lib/config/fee-schedule';
 import { computeProfessionalFee } from '@/lib/calculations/professional-fee';
+import type { InvoiceAmounts } from '@/types/invoice';
 import type { Department, FeeBillInput } from '@/types/non-motor';
 
 export interface NonMotorFeeSchedule extends FeeSchedule {
@@ -80,4 +81,12 @@ export function buildFeeBill(
         ];
   const total = subTotal + taxLines.reduce((s, l) => s + l.amount, 0);
   return { lines, subTotal, taxLines, total };
+}
+
+/** The tax figures exactly as printed on the bill (already rounded). */
+export function nonMotorInvoiceAmounts(bill: FeeBill, gst: FeeBillInput['gst']): InvoiceAmounts {
+  const tax = (prefix: string) => bill.taxLines.find((l) => l.label.startsWith(prefix))?.amount ?? 0;
+  return gst === 'igst'
+    ? { taxable: bill.subTotal, cgst: 0, sgst: 0, igst: tax('IGST'), total: bill.total }
+    : { taxable: bill.subTotal, cgst: tax('CGST'), sgst: tax('SGST'), igst: 0, total: bill.total };
 }

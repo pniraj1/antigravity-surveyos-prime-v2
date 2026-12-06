@@ -13,26 +13,15 @@
 
 import type { ClaimData } from '@/types/claim';
 import type { SurveyorProfile } from '@/types/vehicle';
+import type { InvoiceAmounts } from '@/types/invoice';
 
 import { formatDateDMY, formatSurveyDateTime, fa, numberToWords, getSurveyorHeader, getSigBlock } from './report-utils';
 import { buildPrintShell, footerFromProfile, openPrintWindow } from './print-shell';
 import { saveReportToClaimFolder, spotFeeBillFileName } from './auto-file-report';
 import { promptForPrintedPdf } from '@/lib/documents/print-followup';
 
-// ─── Main Fee Bill HTML Builder ───────────────────────────────────────────────
-
-export function buildSpotFeeBillHTML(
-  claim: ClaimData,
-  profile: SurveyorProfile,
-): string {
-  const fb       = claim.feeBill  || ({} as any);
-  const vehicle  = claim.vehicle  || ({} as any);
-  const policy   = claim.policy   || ({} as any);
-  const accident = claim.accident || ({} as any);
-  const spot     = claim.spotDetails || ({} as any);
-  const val      = claim.valuationDetails || ({} as any);
-
-  // ── Charge calculations ──────────────────────────────────────────────────
+/** Every figure of the motor fee bill, computed once for the printed bill and the invoice. */
+function motorFeeFigures(fb: any) {
   const profFee   = parseFloat(String(fb.professionalFee  || 0)) || 0;
   const riFee     = parseFloat(String(fb.riFee             || 0)) || 0;
   const legacyTravel = parseFloat(String(fb.travelExpenses || 0)) || 0;
@@ -54,6 +43,42 @@ export function buildSpotFeeBillHTML(
   const includeGST = !!fb.includeGST;
   const gstAmt    = includeGST ? subTotal * 0.18 : 0;
   const grand     = subTotal + gstAmt;
+  return {
+    profFee, riFee, distanceKm, ratePerKm, tollChg, tollNote, travellingChg, hasNewTravel,
+    legacyTravel, travel, photosCnt, photoRate, includeGST, photos, postal, haltage, travelNote, subTotal, gstAmt, grand,
+  };
+}
+
+export function motorFeeTotals(claim: ClaimData): { subTotal: number; gst: number; total: number } {
+  const f = motorFeeFigures(claim.feeBill || {});
+  return { subTotal: f.subTotal, gst: f.gstAmt, total: f.grand };
+}
+
+/** Motor GST is a single 18% figure; the invoice record stores it as two halves that add up to it. */
+export function motorInvoiceAmounts(claim: ClaimData): InvoiceAmounts {
+  const { subTotal, gst, total } = motorFeeTotals(claim);
+  const cgst = Math.round(gst / 2);
+  return { taxable: subTotal, cgst, sgst: gst - cgst, igst: 0, total };
+}
+
+// ─── Main Fee Bill HTML Builder ───────────────────────────────────────────────
+
+export function buildSpotFeeBillHTML(
+  claim: ClaimData,
+  profile: SurveyorProfile,
+): string {
+  const fb       = claim.feeBill  || ({} as any);
+  const vehicle  = claim.vehicle  || ({} as any);
+  const policy   = claim.policy   || ({} as any);
+  const accident = claim.accident || ({} as any);
+  const spot     = claim.spotDetails || ({} as any);
+  const val      = claim.valuationDetails || ({} as any);
+
+  // ── Charge calculations ──────────────────────────────────────────────────
+  const {
+    profFee, riFee, distanceKm, ratePerKm, tollChg, tollNote, travellingChg, hasNewTravel,
+    legacyTravel, travel, photosCnt, photoRate, includeGST, photos, postal, haltage, travelNote, subTotal, gstAmt, grand,
+  } = motorFeeFigures(fb);
 
   // ── Date fields ──────────────────────────────────────────────────────────
   // For spot surveys, use spot-specific dates; fall back to accident/report dates
