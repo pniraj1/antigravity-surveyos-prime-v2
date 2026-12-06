@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { ScanDriveFolderItem } from '@/lib/scan-import/drive-notes';
+import type { Place } from '@/lib/navigation/places';
 
 export type AppTab =
   | 'dashboard'
@@ -54,6 +55,8 @@ interface UIState {
   isHelpDialogOpen: boolean;
   /** A non-motor claim has unsaved edits. Not persisted. */
   nonMotorDirty: boolean;
+  /** Where the surveyor last chose to work; the app lands there. Persisted. */
+  lastPlace: Place;
 
   // ─── Connection Status ──────────────────────────────
   isOnline: boolean;
@@ -84,6 +87,7 @@ interface UIState {
   setClaimsListOpen: (open: boolean) => void;
   setHelpDialogOpen: (open: boolean) => void;
   setNonMotorDirty: (v: boolean) => void;
+  setLastPlace: (p: Place) => void;
   setOnline: (online: boolean) => void;
   setDriveConnected: (connected: boolean, email?: string) => void;
   setSaveStatus: (status: UIState['saveStatus']) => void;
@@ -109,6 +113,7 @@ export const useUIStore = create<UIState>()(
       isClaimsListOpen: false,
       isHelpDialogOpen: false,
       nonMotorDirty: false,
+      lastPlace: 'all',
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
       isDriveConnected: false,
       driveEmail: '',
@@ -140,6 +145,8 @@ export const useUIStore = create<UIState>()(
 
       setNonMotorDirty: (v) => set({ nonMotorDirty: v }),
 
+      setLastPlace: (p) => set({ lastPlace: p }),
+
       setOnline: (online) => set({ isOnline: online }),
 
       setDriveConnected: (connected, email = '') => {
@@ -168,6 +175,7 @@ export const useUIStore = create<UIState>()(
         currentClaimId: state.currentClaimId,
         isDriveConnected: state.isDriveConnected,
         driveEmail: state.driveEmail,
+        lastPlace: state.lastPlace,
       }),
     }
   )

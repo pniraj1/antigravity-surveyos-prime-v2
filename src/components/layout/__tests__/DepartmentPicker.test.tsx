@@ -11,6 +11,7 @@ vi.mock('next/link', () => ({
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useProfileStore } from '@/stores/profile-store';
+import { useUIStore } from '@/stores/ui-store';
 import { DepartmentPicker } from '../DepartmentPicker';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,6 +25,7 @@ const button = () => container.querySelector('button') as HTMLButtonElement;
 
 beforeEach(() => {
   rights.modules = ['motor', 'marine'];
+  useUIStore.setState({ lastPlace: 'motor' });
   useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -49,10 +51,26 @@ describe('DepartmentPicker', () => {
     await act(async () => { button().click(); });
     expect(button().getAttribute('aria-expanded')).toBe('true');
     const links = Array.from(container.querySelectorAll('a'));
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/', '/w/marine/']);
-    expect(links[0].getAttribute('aria-current')).toBe('page');
-    expect(links[1].getAttribute('aria-current')).toBeNull();
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/', '/', '/w/marine/']);
+    expect(links.map((a) => a.textContent)).toEqual(['All departments', 'Motor', 'Marine']);
+    expect(links[0].getAttribute('aria-current')).toBeNull();
+    expect(links[1].getAttribute('aria-current')).toBe('page');
+    expect(links[2].getAttribute('aria-current')).toBeNull();
     expect(container.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('choosing Marine stores it as the last place', async () => {
+    await render();
+    await act(async () => { button().click(); });
+    const marine = container.querySelectorAll('a')[2];
+    await act(async () => { marine.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+    expect(useUIStore.getState().lastPlace).toBe('marine');
+  });
+
+  it('on / the button shows All departments when that is the stored place', async () => {
+    useUIStore.setState({ lastPlace: 'all' });
+    await render();
+    expect(button().textContent).toContain('All departments');
   });
 
   it('Escape closes the list and focuses the button', async () => {
@@ -70,7 +88,7 @@ describe('DepartmentPicker', () => {
   it('onBeforeLeave returning false prevents navigation', async () => {
     await render(() => false);
     await act(async () => { button().click(); });
-    const link = container.querySelectorAll('a')[1];
+    const link = container.querySelectorAll('a')[2];
     const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
     await act(async () => { link.dispatchEvent(ev); });
     expect(ev.defaultPrevented).toBe(true);

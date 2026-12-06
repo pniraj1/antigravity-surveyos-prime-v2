@@ -10,6 +10,9 @@ import { openClaim } from '@/lib/claims/open-claim';
 import { deleteClaimEverywhere } from '@/lib/firebase/sync';
 import { useAuthStore } from '@/stores/auth-store';
 import { useRights } from '@/hooks/useRights';
+import { useLandOnLastPlace } from '@/hooks/useLandOnLastPlace';
+import { availableDepartments } from '@/lib/non-motor/departments';
+import { OtherDepartmentsList } from '@/components/dashboard/OtherDepartmentsList';
 import { toast } from 'sonner';
 import {
   Plus,
@@ -74,6 +77,10 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
   const profile = (typeof useProfileStore?.getState === 'function' ? useProfileStore.getState().profile : null) ?? useProfileStore().profile;
   const rights = useRights();
   const hideEarnings = !rights.seesEarnings;
+  useLandOnLastPlace();
+  const lastPlace = useUIStore((s) => s.lastPlace);
+  const workspaceUid = useAuthStore((s) => s.activeWorkspaceUid);
+  const otherDepartments = availableDepartments(profile.enabledDepartments, rights.modules);
 
   // The sidebar folder button raises this flag; bring the claims table into view.
   useEffect(() => {
@@ -305,6 +312,13 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
             onArchive={(id, vehicleNo) => setArchiveTarget({ id, vehicleNo })}
             onDelete={(id, vehicleNo) => { setDeleteTarget({ id, vehicleNo }); setDeleteConfirmText(''); }}
           />
+
+          {lastPlace === 'all' && workspaceUid && otherDepartments.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-3 text-sm font-medium text-[var(--color-neutral-900)]">Other departments</h2>
+              <OtherDepartmentsList uid={workspaceUid} departments={otherDepartments} />
+            </section>
+          )}
         </div>
       </div>
 

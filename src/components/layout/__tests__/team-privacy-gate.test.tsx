@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 // SSR render reads zustand's initial state, so derive rights from the live store instead.
 vi.mock('@/hooks/useRights', async () => {
   const { effectiveRights } = await import('@/lib/rights/rights');

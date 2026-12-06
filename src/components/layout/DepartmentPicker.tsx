@@ -26,15 +26,19 @@ interface DepartmentPickerProps {
 export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerProps) {
   const enabled = useProfileStore((s) => s.profile.enabledDepartments);
   const collapsed = useUIStore((s) => s.sidebarCollapsed);
+  const lastPlace = useUIStore((s) => s.lastPlace);
+  const setLastPlace = useUIStore((s) => s.setLastPlace);
   const { modules } = useRights();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
 
-  const places = placesFor(modules, enabled);
+  const places = placesFor(modules, enabled, { withAll: true });
   if (places.length < 2) return null;
+  // On / the sidebar passes 'motor'; the stored choice says whether that is Motor or All departments.
+  const shown: Place = current === 'motor' && lastPlace === 'all' ? 'all' : current;
 
-  const CurrentIcon = placeIcon(current);
+  const CurrentIcon = placeIcon(shown);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !open) return;
     setOpen(false);
@@ -48,8 +52,8 @@ export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerPro
         type="button"
         aria-expanded={open}
         aria-controls={listId}
-        aria-label={collapsed ? `Department: ${placeLabel(current)}` : undefined}
-        title={collapsed ? placeLabel(current) : undefined}
+        aria-label={collapsed ? `Department: ${placeLabel(shown)}` : undefined}
+        title={collapsed ? placeLabel(shown) : undefined}
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'flex items-center gap-2 w-full min-h-9 rounded-md px-2.5 text-sm transition-colors',
@@ -60,14 +64,14 @@ export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerPro
         <CurrentIcon size={15} className="text-primary shrink-0" />
         {!collapsed && (
           <>
-            <span className="flex-1 truncate text-left font-medium">{placeLabel(current)}</span>
+            <span className="flex-1 truncate text-left font-medium">{placeLabel(shown)}</span>
             <ChevronDown size={14} className={cn('shrink-0 text-[var(--color-neutral-400)]', open && 'rotate-180')} />
           </>
         )}
       </button>
       <ul id={listId} hidden={!open} className="mt-1 flex flex-col gap-0.5">
         {places.map((p) => {
-          const active = p === current;
+          const active = p === shown;
           const Icon = placeIcon(p);
           return (
             <li key={p}>
@@ -81,6 +85,7 @@ export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerPro
                     e.preventDefault();
                     return;
                   }
+                  setLastPlace(p);
                   setOpen(false);
                 }}
                 className={cn(
