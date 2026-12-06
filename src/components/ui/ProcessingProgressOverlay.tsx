@@ -157,7 +157,7 @@ export function ProcessingProgressOverlay() {
           title="Cancel extraction"
           aria-label="Cancel extraction"
           style={{
-            background: 'var(--color-neutral-800)',
+            background: 'var(--color-neutral-600)',
             border: 'none',
             borderRadius: '6px',
             padding: '4px 6px',
@@ -195,13 +195,13 @@ export function ProcessingProgressOverlay() {
           style={{
             marginTop: '12px',
             paddingTop: '10px',
-            borderTop: '1px solid var(--color-neutral-700)',
-            color: 'var(--color-neutral-300)',
+            borderTop: '1px solid var(--color-neutral-600)',
+            color: 'var(--color-neutral-200)',
             fontSize: '12px',
             lineHeight: 1.5,
           }}
         >
-          <div style={{ color: 'var(--color-neutral-500)', fontSize: '10px', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '4px' }}>
+          <div style={{ color: 'var(--color-neutral-400)', fontSize: '10px', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '4px' }}>
             While you wait
           </div>
           {tip}
@@ -212,7 +212,7 @@ export function ProcessingProgressOverlay() {
           choice. Never auto-cancels: killing a nearly-finished job the surveyor
           did not choose to kill is worse than a slow one. */}
       {escalated && (
-        <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--color-neutral-700)' }}>
+        <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--color-neutral-600)' }}>
           <div style={{ color: 'var(--color-neutral-200)', fontSize: '12px', lineHeight: 1.5, marginBottom: '8px' }}>
             This is taking longer than usual
             {job.pagesTotal > 0 ? ` — page ${job.pagesDone} of ${job.pagesTotal}, ` : ' — '}

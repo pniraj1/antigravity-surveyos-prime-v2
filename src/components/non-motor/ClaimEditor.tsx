@@ -67,7 +67,7 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
             {saveState === 'error' && <> <button className="underline" onClick={retry}>Retry</button></>}
           </p>
           {claim && (
-            <div role="group" aria-label="View" className="flex overflow-hidden rounded border border-[var(--color-neutral-300)] text-sm">
+            <div role="group" aria-label="View" className="flex overflow-hidden rounded border border-[var(--color-neutral-200)] text-sm">
               {([['report', 'Report', FileText], ['fee', 'Fee bill', Receipt]] as const).map(([v, label, Icon]) => (
                 <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
                   className={`inline-flex items-center gap-1 px-3 py-1 ${view === v ? 'bg-primary text-white' : ''}`}>
@@ -78,7 +78,7 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
           )}
           {claim && (
             <button type="button" onClick={() => print(claim)}
-              className="inline-flex items-center gap-1 rounded border border-[var(--color-neutral-300)] px-3 py-1 text-sm">
+              className="inline-flex items-center gap-1 rounded border border-[var(--color-neutral-200)] px-3 py-1 text-sm">
               <Printer size={16} aria-hidden="true" /> Print
             </button>
           )}

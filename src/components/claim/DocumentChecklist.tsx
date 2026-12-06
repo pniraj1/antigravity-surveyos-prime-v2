@@ -17,7 +17,7 @@ const DV_DOCS = [
 const STATUSES = [
   { value: 'YES', color: 'var(--color-status-success)' },
   { value: 'NO', color: 'var(--color-status-danger)' },
-  { value: 'N.A.', color: 'var(--color-neutral-500)' },
+  { value: 'N.A.', color: 'var(--color-neutral-600)' },
 ];
 
 export function DocumentChecklist() {
@@ -61,7 +61,7 @@ export function DocumentChecklist() {
                             className="px-2.5 py-1 text-[10px] font-semibold transition-colors border-r border-input last:border-r-0"
                             style={active
                               ? { background: s.color, color: '#fff' }
-                              : { background: 'transparent', color: 'var(--color-neutral-500)' }}
+                              : { background: 'transparent', color: 'var(--color-neutral-600)' }}
                           >
                             {s.value}
                           </button>

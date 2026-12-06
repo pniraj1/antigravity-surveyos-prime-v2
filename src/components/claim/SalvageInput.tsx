@@ -57,7 +57,7 @@ export function SalvageInput({ value, onChange, basis, note, id = 'salvage-value
             <button
               type="button"
               onClick={() => onChange(low)}
-              className="px-1.5 py-0.5 text-[10px] font-medium rounded border border-[var(--color-neutral-300)] bg-white text-muted-foreground hover:border-[var(--color-status-danger)] hover:text-[var(--color-status-danger)] transition-colors"
+              className="px-1.5 py-0.5 text-[10px] font-medium rounded border border-[var(--color-neutral-400)] bg-white text-muted-foreground hover:border-[var(--color-status-danger)] hover:text-[var(--color-status-danger)] transition-colors"
               title={`Apply 5% of the allowed metal basis (${formatCurrency(low)})`}
             >
               5%
@@ -65,7 +65,7 @@ export function SalvageInput({ value, onChange, basis, note, id = 'salvage-value
             <button
               type="button"
               onClick={() => onChange(high)}
-              className="px-1.5 py-0.5 text-[10px] font-medium rounded border border-[var(--color-neutral-300)] bg-white text-muted-foreground hover:border-[var(--color-status-danger)] hover:text-[var(--color-status-danger)] transition-colors"
+              className="px-1.5 py-0.5 text-[10px] font-medium rounded border border-[var(--color-neutral-400)] bg-white text-muted-foreground hover:border-[var(--color-status-danger)] hover:text-[var(--color-status-danger)] transition-colors"
               title={`Apply 10% of the allowed metal basis (${formatCurrency(high)})`}
             >
               10%

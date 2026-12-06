@@ -5,8 +5,8 @@ import { toNumber } from '@/lib/non-motor/money-chain';
 // Shared look: inputs are flat cells with a hairline border (Word/Excel feel).
 export const cellInput =
   'w-full min-h-9 border border-[var(--color-neutral-200)] bg-white px-2 py-1 text-sm text-[var(--color-neutral-900)] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30';
-export const th = 'border border-[var(--color-neutral-300)] bg-[var(--color-neutral-100)] px-2 py-1 text-left text-xs font-semibold';
-export const td = 'border border-[var(--color-neutral-300)] px-2 py-1 align-top text-sm';
+export const th = 'border border-[var(--color-neutral-400)] bg-[var(--color-neutral-100)] px-2 py-1 text-left text-xs font-semibold';
+export const td = 'border border-[var(--color-neutral-400)] px-2 py-1 align-top text-sm';
 export const moneyCls = 'text-right tabular-nums whitespace-nowrap';
 export const reasonNeeded = 'text-xs font-medium text-[var(--color-status-danger)]';
 

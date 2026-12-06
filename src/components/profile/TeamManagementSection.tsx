@@ -253,7 +253,7 @@ export function TeamManagementSection({
 
         {/* Status Badge */}
         {maxSeats === 0 ? (
-          <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wide bg-[var(--color-neutral-200)] text-[var(--color-neutral-700)]">
+          <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wide bg-[var(--color-neutral-200)] text-[var(--color-neutral-600)]">
             <Lock size={10} /> Solo Account (0 Seats)
           </span>
         ) : isLimitReached ? (

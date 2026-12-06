@@ -39,7 +39,7 @@ export function ProviderHealthBadge() {
       title={`${shortModel} · ${label}`}
     >
       <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: dot }} />
-      <span style={{ color: 'var(--color-neutral-700)' }}>{shortModel}</span>
+      <span style={{ color: 'var(--color-neutral-600)' }}>{shortModel}</span>
       <span style={{ color: 'var(--color-neutral-400)' }}>·</span>
       <span style={{ color: dot }}>{label}</span>
     </div>
@@ -112,7 +112,7 @@ export function ModelSelector() {
           color: 'var(--color-neutral-600)',
         }}
       >
-        <span style={{ color: activeId ? accentColor : 'var(--color-neutral-700)' }}>{active.label}</span>
+        <span style={{ color: activeId ? accentColor : 'var(--color-neutral-600)' }}>{active.label}</span>
         <ChevronDown size={10} style={{ opacity: 0.6, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
       </button>
 
