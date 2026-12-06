@@ -115,6 +115,26 @@ devices (owner + assistant, or phone + laptop) can hand out the same number.
   IGST, total, status, cancel reason. Where it sits in
   navigation is left to the builder, following `ui-refactor-guardrails` (don't disturb `AppTab` IDs).
 
+#### Piece 2 addendum — fee bill layout from Diligent's bills (owner, 2026-12-06)
+
+Diligent's 20 bills share one layout. The non-motor fee bill (`FeeBillPage.tsx`) already has the same
+fee lines; it gains the top half:
+- Title "Professional Fee Bill Cum Advance Receipt".
+- **Invoice To:** insurer office name, address, GSTIN (`billTo: { office, address, gstin }` on the claim).
+  The firm remembers the last bill-to used per insurer and offers it on the next claim of that insurer
+  (one settings doc, not an office list).
+- **Insured** block: the claim's insured name/address (header "Insured") and a contact person field.
+- Invoice No + Date of Issue (DRAFT until assigned), Date of Loss, Date of Survey, Claim No, Policy No.
+- IGST vs CGST+SGST is set from the bill-to GSTIN's first two digits vs the firm's GSTIN when the GSTIN
+  is entered; the select can still change it.
+- Bank details add branch and MICR (new optional profile fields).
+- Motor fee bill: only the Invoice No row, invoice date, and bill-to address/GSTIN under "To".
+- The invoice record stores the whole `billTo` (not only the GSTIN), so a reprint has the address.
+- Rules: the `invoices` rules land in Piece 2 (owner + team, active subscription; no delete; number and
+  claim never change; a cancelled invoice stays cancelled). Piece 3 adds the per-staff rights on top.
+- Known gap until Piece 3: staff with "hide earnings" on cannot open the motor Fees tab, so cannot
+  assign motor invoices.
+
 ### Piece 3 — rights
 
 - **Platform admin ceiling:** new admin-only profile field `allowedModules`
