@@ -28,12 +28,16 @@ export function MemberRights({ email, ceiling }: MemberRightsProps) {
   const [member, setMember] = useState<TeamRights | null>(null);
   const busy = useRef(false);
   const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false);
   const path = email.trim().toLowerCase();
 
   const load = useCallback(async () => {
     setFailed(false);
+    setMissing(false);
     try {
       const snap = await getDoc(doc(db, 'team_members', path));
+      // Rules only let an owner create a member record with firmOwnerUid, so a legacy member with none can't be edited here.
+      setMissing(!snap.exists());
       setMember(snap.exists() ? (snap.data() as TeamRights) : {});
     } catch {
       setFailed(true);
@@ -67,13 +71,18 @@ export function MemberRights({ email, ceiling }: MemberRightsProps) {
       </div>
     );
   }
+  if (missing) {
+    return <div className="mt-2 text-[11px] text-muted-foreground">No rights record for this member. Remove and re-add them to set rights.</div>;
+  }
   if (!member) return <div className="mt-2 text-[11px] text-muted-foreground">Loading rights…</div>;
 
   const rights = effectiveRights({ isTeamMember: true, ceiling, member });
   const noInvoicing = !rights.modules.includes('invoicing');
   const offered = ALL_MODULES.filter((m) => !ceiling || ceiling.includes(m));
+  // Hide, never delete: keep saved modules that are outside the current ceiling.
+  const saved = member.modules ?? rights.modules;
   const toggleModule = (m: AppModule) =>
-    save({ modules: offered.filter((x) => (x === m ? !rights.modules.includes(m) : rights.modules.includes(x))) });
+    save({ modules: ALL_MODULES.filter((x) => (x === m ? !rights.modules.includes(m) : saved.includes(x))) });
 
   return (
     <div className="mt-2 space-y-1">

@@ -27,7 +27,7 @@ function WorkspaceInner({ dept }: { dept: Department }) {
   const { modules } = useRights();
   const info = DEPARTMENTS[dept];
   const allowed = availableDepartments(enabled, modules).includes(dept);
-  const outsidePlan = !!enabled?.includes(dept) && !modules.includes(dept);
+  const outsidePlan = info.available && !modules.includes(dept);
 
   useEffect(() => {
     if (!loading && !isAuthenticated) router.replace('/');

@@ -112,6 +112,7 @@ export function TeamManagementSection({
   const [error, setError] = useState('');
 
   const authUser = useAuthStore((s) => s.user);
+  const isTeamMember = useAuthStore((s) => s.isTeamMember);
   const currentProfile = useProfileStore((s) => s.profile);
   const effectiveOwnerUid = ownerUid || authUser?.uid || '';
   const effectiveProfile = profile || currentProfile;
@@ -351,7 +352,7 @@ export function TeamManagementSection({
                         <Trash2 size={13} />
                       </button>
                       </div>
-                      <MemberRights email={email} ceiling={effectiveProfile?.allowedModules} />
+                      {!isTeamMember && <MemberRights email={email} ceiling={effectiveProfile?.allowedModules} />}
                     </div>
                   ))}
                 </div>

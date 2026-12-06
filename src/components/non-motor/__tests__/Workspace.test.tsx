@@ -132,4 +132,11 @@ describe('Workspace rights', () => {
     expect(container.textContent).toContain('Marine is not part of your plan.');
     expect(list).not.toHaveBeenCalled();
   });
+
+  it('outside the plan and never turned on: not part of your plan', async () => {
+    rights.modules = ['motor'];
+    useProfileStore.getState().updateProfile({ enabledDepartments: [] });
+    await render();
+    expect(container.textContent).toContain('Marine is not part of your plan.');
+  });
 });

@@ -116,4 +116,19 @@ describe('MemberRights', () => {
     await act(async () => { retry.click(); });
     expect(sw('Cancel invoices')).toBeTruthy();
   });
+
+  it('keeps saved modules that are outside the current ceiling', async () => {
+    getDoc.mockResolvedValue(snap({ modules: ['fire', 'invoicing'] }));
+    await mount(['invoicing']);
+    const box = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { box.click(); });
+    expect(setDoc).toHaveBeenCalledWith(expect.anything(), { modules: ['fire'] }, { merge: true });
+  });
+
+  it('member with no rights record: honest message, no switches', async () => {
+    getDoc.mockResolvedValue({ exists: () => false, data: () => undefined });
+    await mount();
+    expect(container.textContent).toContain('No rights record');
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+  });
 });

@@ -410,14 +410,6 @@ export function FirmTeamSeatsCard({
           />
         </div>
 
-        {/* Privacy Status Badge */}
-        <div className="mb-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted/60 text-muted-foreground border border-border">
-            <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-            <span>Fee bills &amp; earnings hidden from team</span>
-          </div>
-        </div>
-
         {/* Roster of registered assistant emails */}
         <div>
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">

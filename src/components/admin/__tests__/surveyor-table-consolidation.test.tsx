@@ -263,7 +263,6 @@ describe('Surveyor Registry Table 6-Column Consolidation & Bento Drawer', () => 
       // Card 2: Firm Team & Seats
       expect(html).toContain('Firm Team &amp; Seats');
       expect(html).toContain('Allowed Team Seats:');
-      expect(html).toContain('Fee bills &amp; earnings hidden from team');
       expect(html).toContain('Registered Assistants (2)');
       expect(html).toContain('assist1@surveyos.test');
       expect(html).toContain('assist2@surveyos.test');

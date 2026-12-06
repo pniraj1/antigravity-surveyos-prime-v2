@@ -6,6 +6,7 @@ import {
   addTeamMember,
   validateAndAddTeamEmail,
 } from '../TeamManagementSection';
+import { useAuthStore } from '@/stores/auth-store';
 
 describe('TeamManagementSection Component', () => {
   it('1. When maxTeamSeats is 0, shows "Solo Account (0 Seats)" and disables adding assistants', () => {
@@ -109,5 +110,21 @@ describe('TeamManagementSection Component', () => {
   it('5. has no firm-wide earnings toggle', () => {
     const html = renderToStaticMarkup(<TeamManagementSection maxSeats={2} teamEmails={[]} />);
     expect(html).not.toContain('Hide Fee Bills');
+  });
+
+  it('rights editor shows for the owner but not for a team member viewer', () => {
+    const render = () => renderToStaticMarkup(
+      <TeamManagementSection maxSeats={2} teamEmails={['a@gmail.com']} onUpdateTeamEmails={vi.fn()} />
+    );
+    // renderToStaticMarkup reads zustand's initial (server) snapshot, so set that.
+    const initial = useAuthStore.getInitialState() as { isTeamMember: boolean };
+    initial.isTeamMember = false;
+    expect(render()).toContain('Loading rights');
+    initial.isTeamMember = true;
+    try {
+      expect(render()).not.toContain('Loading rights');
+    } finally {
+      initial.isTeamMember = false;
+    }
   });
 });
