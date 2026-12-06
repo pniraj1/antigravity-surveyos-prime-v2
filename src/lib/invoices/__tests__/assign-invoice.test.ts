@@ -51,7 +51,7 @@ describe('assignInvoice', () => {
     expect(toast.error).toHaveBeenCalledWith('Needs a connection to assign the invoice number');
   });
   it('duplicate-number -> its toast and onDuplicate, never the connection toast', async () => {
-    vi.mocked(issueInvoice).mockRejectedValue(Object.assign(new Error('Invoice number DIS/26-27/873 is already used'), { code: 'duplicate-number' }));
+    vi.mocked(issueInvoice).mockRejectedValue(Object.assign(new Error('Invoice number DIS/26-27/873 is already used'), { code: 'duplicate-number', number: 'DIS/26-27/873' }));
     const onDup = vi.fn();
     expect(await assignInvoice(draft, onDup)).toBeNull();
     expect(onDup).toHaveBeenCalled();

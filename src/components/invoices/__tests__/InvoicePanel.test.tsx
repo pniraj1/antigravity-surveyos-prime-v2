@@ -52,7 +52,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
 
 describe('InvoicePanel', () => {
   it('first invoice asks for the number and shows the preview', async () => {
@@ -77,9 +77,7 @@ describe('InvoicePanel', () => {
 
   it('asks before a second invoice on the same claim', async () => {
     watching([liveInv]);
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
-    window.confirm = confirm;
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render();
     await click(button('Assign invoice number'));
     expect(confirm).toHaveBeenCalledWith('This claim already has DIS/26-27/834. Assign another?');
@@ -88,7 +86,7 @@ describe('InvoicePanel', () => {
 
   it('cancel with prompt null does nothing', async () => {
     watching([liveInv]);
-    window.prompt = vi.fn(() => null);
+    vi.spyOn(window, 'prompt').mockReturnValue(null);
     render();
     await click(button('Cancel'));
     expect(m.cancelInvoice).not.toHaveBeenCalled();
@@ -96,7 +94,7 @@ describe('InvoicePanel', () => {
 
   it('cancel with a reason calls cancelInvoice', async () => {
     watching([liveInv]);
-    window.prompt = vi.fn(() => 'wrong party');
+    vi.spyOn(window, 'prompt').mockReturnValue('wrong party');
     render();
     await click(button('Cancel'));
     expect(m.cancelInvoice).toHaveBeenCalledWith({}, 'ownerA', liveInv, 'staff@x.com', 'wrong party');
@@ -110,7 +108,7 @@ describe('InvoicePanel', () => {
 
   it('duplicate number opens the form with the toast', async () => {
     m.readCounter.mockResolvedValue({ next: 'DIS/26-27/873' });
-    m.issueInvoice.mockRejectedValue(Object.assign(new Error('Invoice number DIS/26-27/873 is already used'), { code: 'duplicate-number' }));
+    m.issueInvoice.mockRejectedValue(Object.assign(new Error('Invoice number DIS/26-27/873 is already used'), { code: 'duplicate-number', number: 'DIS/26-27/873' }));
     render();
     await click(button('Assign invoice number'));
     expect(toastError).toHaveBeenCalledWith('DIS/26-27/873 is already used — enter a later invoice number');
@@ -137,6 +135,40 @@ describe('InvoicePanel', () => {
     render();
     await click(button('Assign invoice number'));
     expect(m.issueInvoice).toHaveBeenCalledTimes(1);
-    expect(toastError).toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalledWith('Invoice assigned, but the Invoice To could not be saved for next time');
+  });
+
+  it('denied counter read shows the denied toast', async () => {
+    m.readCounter.mockRejectedValue(Object.assign(new Error('x'), { code: 'permission-denied' }));
+    render();
+    await click(button('Assign invoice number'));
+    expect(toastError).toHaveBeenCalledWith('Not allowed to assign the invoice number — check your subscription or team access');
+  });
+
+  it('double click on Assign issues once', async () => {
+    let release!: (v: unknown) => void;
+    m.readCounter.mockReturnValue(new Promise(r => { release = r; }));
+    render();
+    const b = button('Assign invoice number');
+    await act(async () => { b.click(); b.click(); });
+    await act(async () => { release({ next: 'x' }); });
+    await flush();
+    expect(m.readCounter).toHaveBeenCalledTimes(1);
+    expect(m.issueInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it('double Confirm sets and issues once', async () => {
+    m.readCounter.mockResolvedValue(undefined);
+    let release!: (v?: unknown) => void;
+    m.setNextNumber.mockReturnValue(new Promise(r => { release = r; }));
+    render();
+    await click(button('Assign invoice number'));
+    type(container.querySelector('input[aria-label="Invoice number"]')!, 'DIS/26-27/873');
+    const c = button('Confirm');
+    await act(async () => { c.click(); c.click(); });
+    await act(async () => { release(); });
+    await flush();
+    expect(m.setNextNumber).toHaveBeenCalledTimes(1);
+    expect(m.issueInvoice).toHaveBeenCalledTimes(1);
   });
 });

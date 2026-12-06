@@ -6,9 +6,10 @@ import { toast } from 'sonner';
 import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useClaimInvoices } from '@/hooks/useClaimInvoices';
-import { assignInvoice } from '@/lib/invoices/assign-invoice';
+import { assignErrorMessage, assignInvoice } from '@/lib/invoices/assign-invoice';
 import { cancelInvoice, getRememberedBillTo, rememberBillTo, setInvoiceDate } from '@/lib/invoices/repo';
 import { gstinLooksValid, guessNewFyNumber, invoicePrompt, todayIST } from '@/lib/invoices/invoice-rules';
+import { formatRupees } from '@/lib/non-motor/money-chain';
 import { readCounter, setNextNumber } from '@/lib/numbering/counter';
 import { incrementReportNo } from '@/lib/numbering/next-number';
 import type { BillTo, InvoiceAmounts, InvoiceDoc } from '@/types/invoice';
@@ -70,7 +71,7 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
     if (live && !window.confirm(`This claim already has ${live.number}. Assign another?`)) return;
     let counter;
     try { counter = await readCounter(db, firmUid, 'invoice'); }
-    catch { toast.error('Needs a connection to assign the invoice number'); return; }
+    catch (e) { toast.error(assignErrorMessage(e)); return; }
     const ask = invoicePrompt(counter, todayIST());
     if (ask === 'first') setForm({ title: 'First invoice number?', value: '' });
     else if (ask === 'new-fy') setForm({ title: 'New financial year — first invoice number?', value: counter?.last ? guessNewFyNumber(counter.last) : '' });
@@ -81,7 +82,7 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
     const value = form?.value.trim();
     if (!firmUid || !value) return;
     try { await setNextNumber(db, firmUid, 'invoice', value); }
-    catch { toast.error('Needs a connection to assign the invoice number'); return; }
+    catch (e) { toast.error(assignErrorMessage(e)); return; }
     setForm(null);
     await issue();
   });
@@ -140,7 +141,7 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
           <div key={inv.id} className="flex flex-wrap items-center gap-3 text-sm" style={inv.status === 'cancelled' ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>
             <span className="font-medium">{inv.number}</span>
             <input type="date" aria-label={`Date of ${inv.number}`} value={inv.date} onChange={e => changeDate(inv, e.target.value)} disabled={inv.status === 'cancelled'} className="rounded border border-border bg-card px-2 text-sm" />
-            <span>{inv.total}</span>
+            <span>₹{formatRupees(inv.total)}</span>
             <span className="text-xs text-muted-foreground">{inv.status}</span>
             {inv.status === 'issued' && (
               <button type="button" onClick={() => cancel(inv)} className="rounded-lg border border-border px-3 text-xs text-foreground" style={{ minHeight: 32 }}>Cancel</button>

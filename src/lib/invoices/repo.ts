@@ -30,7 +30,7 @@ export async function issueInvoice(db: Firestore, firmUid: string, draft: Invoic
     const numberKey = invoiceNumberKey(number);
     const markerRef = doc(db, 'users', firmUid, 'invoiceNumbers', numberKey);
     if ((await tx.get(markerRef)).exists()) {
-      throw Object.assign(new Error(`Invoice number ${number} is already used`), { code: 'duplicate-number' });
+      throw Object.assign(new Error(`Invoice number ${number} is already used`), { code: 'duplicate-number', number });
     }
     created = {
       ...draft,

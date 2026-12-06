@@ -5,6 +5,14 @@ import { issueInvoice } from './repo';
 import { todayIST } from './invoice-rules';
 import type { InvoiceDoc, InvoiceDraft } from '@/types/invoice';
 
+/** One code -> message mapping for every step of assigning a number. */
+export function assignErrorMessage(e: unknown): string {
+  const { code, number } = (e ?? {}) as { code?: string; number?: string };
+  if (code === 'duplicate-number') return `${number ?? 'That number'} is already used — enter a later invoice number`;
+  if (code === 'permission-denied') return 'Not allowed to assign the invoice number — check your subscription or team access';
+  return 'Needs a connection to assign the invoice number';
+}
+
 /** Takes the next invoice number and records the invoice. Null (with a toast) if it can't. */
 export async function assignInvoice(
   draft: Omit<InvoiceDraft, 'issuedBy' | 'date'>,
@@ -22,18 +30,8 @@ export async function assignInvoice(
   try {
     return await issueInvoice(db, firmUid, { ...draft, issuedBy: user?.email ?? '', date: todayIST() });
   } catch (e) {
-    const code = (e as { code?: string })?.code;
-    if (code === 'duplicate-number') {
-      const used = /Invoice number (.+) is already used/.exec((e as Error).message)?.[1] ?? 'That number';
-      toast.error(`${used} is already used — enter a later invoice number`);
-      onDuplicate?.();
-    } else {
-      toast.error(
-        code === 'permission-denied'
-          ? 'Not allowed to assign the invoice number — check your subscription or team access'
-          : 'Needs a connection to assign the invoice number',
-      );
-    }
+    toast.error(assignErrorMessage(e));
+    if ((e as { code?: string })?.code === 'duplicate-number') onDuplicate?.();
     return null;
   }
 }
