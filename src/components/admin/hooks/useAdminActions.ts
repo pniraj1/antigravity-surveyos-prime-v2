@@ -9,6 +9,7 @@ import {
   updateDoc,
   setDoc,
   deleteDoc,
+  deleteField,
   writeBatch,
   Timestamp,
   serverTimestamp,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/email/sendEmail';
 import { generateReferralCode, addDaysToDate } from '@/lib/subscription/status';
 import { verifyPayment, recordManualPayment } from '@/lib/firebase/payments';
+import type { AppModule } from '@/lib/rights/rights';
 import type { NewSignup, SurveyorAdminProfile } from '../types';
 import type { PaymentRecord } from '@/types/payment';
 import { REFERRAL_TRIAL_BONUS_DAYS, REFERRALS_ENABLED } from '@/lib/subscription/plans';
@@ -48,6 +50,7 @@ interface UseAdminActionsReturn {
   handleExtendSubscription: (uid: string, days: number) => Promise<void>;
   handleDeleteAccount: (uid: string, onDone: () => void) => Promise<void>;
   handleUpdateTeamSeats: (surveyorId: string, seats: number) => Promise<void>;
+  handleUpdateAllowedModules: (surveyorId: string, modules: AppModule[] | null) => Promise<void>;
   handleVerify: (payment: PaymentRecord, duration: number, adminNotes?: string) => Promise<void>;
   handleRecordManualPayment: (
     userUid: string,
@@ -321,6 +324,26 @@ export function useAdminActions({
     }
   }, [setSurveyors]);
 
+  const handleUpdateAllowedModules = useCallback(async (surveyorId: string, modules: AppModule[] | null) => {
+    setProcessingId(surveyorId);
+    try {
+      const currentRef = doc(db, 'users', surveyorId, 'profile', 'current');
+      await updateDoc(currentRef, {
+        allowedModules: modules === null ? deleteField() : modules,
+        updatedAt: serverTimestamp(),
+      });
+      setSurveyors(prev =>
+        prev.map(s => (s.id === surveyorId ? { ...s, allowedModules: modules ?? undefined } : s))
+      );
+      toast.success(modules === null ? 'All modules allowed' : 'Updated allowed modules');
+    } catch (error) {
+      console.error('Error updating allowed modules:', error);
+      toast.error('Failed to update modules');
+    } finally {
+      setProcessingId(null);
+    }
+  }, [setSurveyors]);
+
   const handleVerify = useCallback(async (
     payment: PaymentRecord,
     duration: number,
@@ -389,6 +412,7 @@ export function useAdminActions({
     handleExtendSubscription,
     handleDeleteAccount,
     handleUpdateTeamSeats,
+    handleUpdateAllowedModules,
     handleVerify,
     handleRecordManualPayment,
   };

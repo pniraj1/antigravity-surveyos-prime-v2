@@ -82,6 +82,7 @@ export function useAdminData(isAuthorized: boolean): UseAdminDataReturn {
           onboarding: data.onboarding || undefined,
           syncConnectedAt: data.syncConnectedAt ?? null,
           maxTeamSeats: typeof data.maxTeamSeats === 'number' ? data.maxTeamSeats : 0,
+          allowedModules: Array.isArray(data.allowedModules) ? data.allowedModules : undefined,
           teamEmails: Array.isArray(data.teamEmails) ? data.teamEmails : [],
         });
       });

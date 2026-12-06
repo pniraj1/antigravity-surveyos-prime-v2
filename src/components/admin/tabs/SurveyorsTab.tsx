@@ -9,6 +9,8 @@ import {
 import { toast } from 'sonner';
 import { getDaysRemaining } from '@/lib/subscription/status';
 import type { SurveyorAdminProfile, SurveyorFilter } from '../types';
+import type { AppModule } from '@/lib/rights/rights';
+import { AllowedModulesControl } from '../AllowedModulesControl';
 import type { PaymentRecord } from '@/types/payment';
 import { SurveyorAIKeys } from '../SurveyorAIKeys';
 import { getSurveyorOnboardingProgress } from '@/lib/onboarding/admin-progress';
@@ -97,6 +99,7 @@ export interface SurveyorsTabProps {
   onExtend: (uid: string, days: number) => void;
   onDeleteAccount: (surveyor: SurveyorAdminProfile) => void;
   onUpdateTeamSeats?: (surveyorId: string, seats: number) => Promise<void> | void;
+  onUpdateAllowedModules?: (surveyorId: string, modules: AppModule[] | null) => Promise<void> | void;
   onViewWorkspace?: (surveyor: SurveyorAdminProfile) => void;
   getClaimCountFn?: (uid: string) => Promise<number>;
   initialClaimsCountMap?: Record<string, number | 'loading' | 'error'>;
@@ -359,10 +362,12 @@ export function FirmTeamSeatsCard({
   surveyor,
   isProcessing,
   onUpdateTeamSeats,
+  onUpdateAllowedModules,
 }: {
   surveyor: SurveyorAdminProfile;
   isProcessing: boolean;
   onUpdateTeamSeats?: (surveyorId: string, seats: number) => Promise<void> | void;
+  onUpdateAllowedModules?: (surveyorId: string, modules: AppModule[] | null) => Promise<void> | void;
 }) {
   const teamEmails = surveyor.teamEmails || [];
   const maxSeats = surveyor.maxTeamSeats || 0;
@@ -395,6 +400,14 @@ export function FirmTeamSeatsCard({
               onUpdateTeamSeats={onUpdateTeamSeats}
             />
           </div>
+        </div>
+        <div className="mb-4">
+          <div className="text-xs font-medium text-foreground mb-1">Allowed Modules:</div>
+          <AllowedModulesControl
+            value={surveyor.allowedModules}
+            disabled={isProcessing}
+            onChange={(m) => onUpdateAllowedModules?.(surveyor.id, m)}
+          />
         </div>
 
         {/* Privacy Status Badge */}
@@ -581,6 +594,7 @@ export function SurveyorsTab({
   onExtend,
   onDeleteAccount,
   onUpdateTeamSeats,
+  onUpdateAllowedModules,
   onViewWorkspace,
   getClaimCountFn,
   initialClaimsCountMap,
@@ -954,6 +968,7 @@ export function SurveyorsTab({
                               surveyor={surveyor}
                               isProcessing={isProcessing}
                               onUpdateTeamSeats={onUpdateTeamSeats}
+                              onUpdateAllowedModules={onUpdateAllowedModules}
                             />
 
                             {/* Card 3: Subscription & Payment Ledger */}

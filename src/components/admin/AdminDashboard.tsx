@@ -100,6 +100,7 @@ export function AdminDashboard({
     handleExtendSubscription,
     handleDeleteAccount,
     handleUpdateTeamSeats,
+    handleUpdateAllowedModules,
     handleVerify,
     handleRecordManualPayment,
   } = useAdminActions({
@@ -363,6 +364,7 @@ export function AdminDashboard({
               onExtend={handleExtendSubscription}
               onDeleteAccount={(surveyor) => setDeleteModal({ surveyor })}
               onUpdateTeamSeats={handleUpdateTeamSeats}
+              onUpdateAllowedModules={handleUpdateAllowedModules}
             />
           )}
 

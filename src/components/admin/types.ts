@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
+import type { AppModule } from '@/lib/rights/rights';
 import type { PaymentRecord } from '@/types/payment';
 
 export interface SurveyorAdminProfile {
@@ -34,6 +35,7 @@ export interface SurveyorAdminProfile {
   };
   syncConnectedAt?: string | null;
   maxTeamSeats?: number;
+  allowedModules?: AppModule[];
   teamEmails?: string[];
 }
 
