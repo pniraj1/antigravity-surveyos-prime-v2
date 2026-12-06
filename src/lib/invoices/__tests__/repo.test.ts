@@ -21,3 +21,12 @@ describe('invoice repo helpers', () => {
     expect(latestLive(l as InvoiceDoc[])?.number).toBe('DIS/26-27/99');
   });
 });
+
+describe('remembered bill-to with a blank insurer', () => {
+  it('is a no-op and never touches Firestore', async () => {
+    const { getRememberedBillTo, rememberBillTo } = await import('../repo');
+    const db = {} as never; // would throw if used
+    expect(await getRememberedBillTo(db, 'f', '  ')).toBeNull();
+    await expect(rememberBillTo(db, 'f', '', inv.billTo)).resolves.toBeUndefined();
+  });
+});

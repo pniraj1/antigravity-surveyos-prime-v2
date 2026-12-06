@@ -231,12 +231,15 @@ service cloud.firestore {
       match /invoices/{invoiceId} {
         allow read: if isAdmin() || (isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)));
         allow create: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
-          hasOwnerActiveAccess(userId) && request.resource.data.status == 'issued';
+          hasOwnerActiveAccess(userId) && request.resource.data.status == 'issued' &&
+          // only in the transaction that took this number from the counter
+          getAfter(/databases/$(database)/documents/users/$(userId)/counters/invoice).data.last == request.resource.data.number;
         allow update: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
           hasOwnerActiveAccess(userId) &&
           request.resource.data.number == resource.data.number &&
           request.resource.data.claimId == resource.data.claimId &&
-          !(resource.data.status == 'cancelled' && request.resource.data.status == 'issued');
+          request.resource.data.status in ['issued', 'cancelled'] &&
+          (resource.data.status != 'cancelled' || request.resource.data.status == 'cancelled');
         allow delete: if false;
       }
 
@@ -252,15 +255,15 @@ service cloud.firestore {
           isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
           collectionId != 'profile' && collectionId != 'payments' && collectionId != 'invoices'
         );
-        allow write: if isAdmin() || (
+        allow write: if collectionId != 'invoices' && (isAdmin() || (
           isSignedIn() &&
-          collectionId != 'profile' && collectionId != 'payments' && collectionId != 'invoices' &&
+          collectionId != 'profile' && collectionId != 'payments' &&
           (
             (request.auth.uid == userId && collectionId == 'session') ||
             (collectionId == 'claim_presence' && (request.auth.uid == userId || isTeamMember(userId))) ||
             ((request.auth.uid == userId || isTeamMember(userId)) && hasOwnerActiveAccess(userId))
           )
-        );
+        ));
       }
     }
 

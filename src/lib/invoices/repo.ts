@@ -105,10 +105,12 @@ const billToRef = (db: Firestore, firmUid: string) => doc(db, 'users', firmUid, 
 const billToKey = (insurer: string) => insurer.trim().toLowerCase();
 
 export async function getRememberedBillTo(db: Firestore, firmUid: string, insurer: string): Promise<BillTo | null> {
+  if (!billToKey(insurer)) return null;
   const snap = await getDoc(billToRef(db, firmUid));
   return ((snap.data() ?? {}) as Record<string, BillTo>)[billToKey(insurer)] ?? null;
 }
 
 export async function rememberBillTo(db: Firestore, firmUid: string, insurer: string, billTo: BillTo): Promise<void> {
+  if (!billToKey(insurer)) return; // Firestore rejects an empty map key
   await setDoc(billToRef(db, firmUid), { [billToKey(insurer)]: billTo }, { merge: true });
 }

@@ -3,7 +3,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import assert from 'node:assert/strict';
-import { deleteDoc, doc, updateDoc, getDocs, collection } from 'firebase/firestore';
+import { setDoc, deleteDoc, doc, updateDoc, getDocs, collection, deleteField } from 'firebase/firestore';
 import { setNextNumber } from '../src/lib/numbering/counter';
 import { issueInvoice, cancelInvoice } from '../src/lib/invoices/repo';
 
@@ -19,6 +19,7 @@ function dbAs(name: string, uid: string, email: string) {
 
 const ownerDb = dbAs('owner', 'ownerA', 'owner@a.com');
 const staffDb = dbAs('staff', 'staffUid', 'staff@x.com');
+const adminDb = dbAs('admin', 'adminUid', 'admin@x.com');
 const strangerDb = dbAs('stranger', 'otherUid', 'other@x.com');
 
 const draft = (claimId: string) => ({
@@ -43,6 +44,16 @@ async function main() {
   );
   assert.ok(seed.ok, `seed failed: ${seed.status}`);
 
+  const seedAdmin = await fetch(
+    `http://${HOST}:${PORT}/v1/projects/${PROJECT}/databases/(default)/documents/users/adminUid/profile/current`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { isAdmin: { booleanValue: true } } }),
+    },
+  );
+  assert.ok(seedAdmin.ok, `admin seed failed: ${seedAdmin.status}`);
+
   await setNextNumber(ownerDb, 'ownerA', 'invoice', 'DIS/26-27/873');
   const [a, b] = await Promise.all([issueInvoice(ownerDb, 'ownerA', draft('c1')), issueInvoice(staffDb, 'ownerA', draft('c2'))]);
   assert.deepEqual([a.number, b.number].sort(), ['DIS/26-27/873', 'DIS/26-27/874']);
@@ -52,6 +63,15 @@ async function main() {
   await assert.rejects(updateDoc(doc(ownerDb, 'users/ownerA/invoices', a.id), { status: 'issued' })); // stays cancelled
   await assert.rejects(issueInvoice(strangerDb, 'ownerA', draft('c3'))); // not on the team
   await assert.rejects(getDocs(collection(strangerDb, 'users/ownerA/invoices')));
+  const ref = doc(ownerDb, 'users/ownerA/invoices', b.id);
+  await assert.rejects(deleteDoc(doc(adminDb, 'users/ownerA/invoices', b.id))); // admin can't delete either
+  await assert.rejects(updateDoc(doc(adminDb, 'users/ownerA/invoices', b.id), { number: 'X' })); // nor renumber
+  await assert.rejects(updateDoc(doc(ownerDb, 'users/ownerA/invoices', a.id), { status: 'x' })); // cancelled -> x
+  await assert.rejects(updateDoc(ref, { status: 'x' })); // junk status
+  await assert.rejects(updateDoc(ref, { status: deleteField() })); // status removed
+  const { id: _i, ...rest } = b;
+  await assert.rejects(setDoc(doc(ownerDb, 'users/ownerA/invoices', 'made-up'), { ...rest, number: 'DIS/26-27/999' })); // no counter take
+  await assert.rejects(setDoc(doc(ownerDb, 'users/ownerA/invoices', 'made-up2'), { ...rest, number: 'DIS/26-27/874', status: 'cancelled' })); // not issued
   console.log('all invoice checks passed');
 }
 
