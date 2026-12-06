@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { effectiveRights, ALL_MODULES } from '../rights';
 
 describe('effectiveRights', () => {
+  it('staff with no member doc see no earnings', () => {
+    expect(effectiveRights({ isTeamMember: true, member: null }).seesEarnings).toBe(false);
+  });
   it('owner without ceiling gets everything', () => {
     expect(effectiveRights({ isTeamMember: false })).toEqual({ modules: ALL_MODULES, canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true });
   });

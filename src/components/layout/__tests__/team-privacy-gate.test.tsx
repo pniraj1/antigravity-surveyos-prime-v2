@@ -130,6 +130,11 @@ describe('team-privacy-gate', () => {
       expect(html).toContain('Survey Fees Bill');
     });
 
+    it('team member with null teamAffiliation sees no Survey Fees Bill (fails closed)', () => {
+      useAuthStore.setState({ isTeamMember: true, teamAffiliation: null });
+      expect(renderToStaticMarkup(<Sidebar />)).not.toContain('Survey Fees Bill');
+    });
+
     it('staff with seesEarnings false: no Fees, Payment Reconciliation or Invoices', () => {
       useAuthStore.setState({
         isTeamMember: true,
@@ -153,6 +158,14 @@ describe('team-privacy-gate', () => {
   });
 
   describe('TabPlaceholder Access Restricted Gate', () => {
+    it('invoices route without the invoicing module says it is not part of the plan', () => {
+      useAuthStore.setState({ isTeamMember: false, teamAffiliation: null });
+      useProfileStore.setState({ profile: { ...DEFAULT_PROFILE, allowedModules: ['motor'] } });
+      const html = renderToStaticMarkup(<TabPlaceholder tab="invoices" />);
+      expect(html).toContain('Invoicing is not part of your plan.');
+      expect(html).not.toContain('primary surveyor');
+    });
+
     it('renders Access Restricted card when tab="fees" and shouldHideFees is true', () => {
       useAuthStore.setState({
         isTeamMember: true,

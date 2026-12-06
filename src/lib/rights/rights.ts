@@ -27,6 +27,7 @@ export function effectiveRights(a: { isTeamMember: boolean; ceiling?: AppModule[
     modules,
     canAssignInvoice,
     canCancelInvoice: invoicing && (m.canCancelInvoice ?? m.canAssignInvoice ?? true),
-    seesEarnings: a.isTeamMember ? m.seesEarnings ?? !m.hideEarnings : true,
+    // Staff with no member doc see no earnings (fail closed); every other staff default stays open.
+    seesEarnings: a.isTeamMember ? (a.member ? m.seesEarnings ?? !m.hideEarnings : false) : true,
   };
 }

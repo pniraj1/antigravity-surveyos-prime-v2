@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   order: [] as string[],
   refresh: vi.fn(),
   print: vi.fn(),
+  printReport: vi.fn(),
 }));
 const rightsMock = vi.hoisted(() => ({ value: { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true } }));
 vi.mock('@/hooks/useRights', () => ({ useRights: () => rightsMock.value }));
@@ -29,7 +30,7 @@ vi.mock('@/hooks/useNonMotorClaim', () => ({
 vi.mock('@/hooks/useClaimInvoices', () => ({ useClaimInvoices: () => ({ invoices: [], live: m.live, error: false }) }));
 vi.mock('@/lib/invoices/repo', () => ({ refreshInvoiceOnPrint: (...a: unknown[]) => { m.order.push('refresh'); return m.refresh(...a); } }));
 vi.mock('@/lib/non-motor/print-fee-bill', () => ({ printFeeBill: (...a: unknown[]) => { m.order.push('print'); m.print(...a); } }));
-vi.mock('@/lib/non-motor/print-report', () => ({ printReport: vi.fn() }));
+vi.mock('@/lib/non-motor/print-report', () => ({ printReport: (...a: unknown[]) => m.printReport(...a) }));
 vi.mock('@/components/invoices/InvoicePanel', () => ({
   InvoicePanel: ({ billTo, onBillTo }: { billTo: { office: string; address: string; gstin: string }; onBillTo: (b: unknown) => void }) => (
     <>
@@ -72,6 +73,14 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('ClaimEditor invoice wiring', () => {
+  it('without seesEarnings, printing prints the report, not the fee bill', async () => {
+    await mount();
+    rightsMock.value = { ...rightsMock.value, seesEarnings: false };
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+    await click(button('Print'));
+    expect(m.printReport).toHaveBeenCalled();
+    expect(m.print).not.toHaveBeenCalled();
+  });
   it('hides the Fee bill view without seesEarnings', async () => {
     rightsMock.value = { ...rightsMock.value, seesEarnings: false };
     await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });

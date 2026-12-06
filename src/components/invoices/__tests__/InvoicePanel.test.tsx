@@ -103,6 +103,9 @@ describe('InvoicePanel', () => {
   });
 
   it('without the invoicing module the panel renders nothing', () => {
+    render();
+    expect(container.querySelector('section')).not.toBeNull();
+    act(() => root.unmount()); root = createRoot(container);
     rightsMock.value = { ...rightsMock.value, modules: ['motor'] };
     render();
     expect(container.innerHTML).toBe('');

@@ -100,6 +100,14 @@ describe('SubscriptionBillingView & Privacy Gates', () => {
       expect(html).toBe('');
     });
 
+    it('hides completely when user is a team member and teamAffiliation is null (fails closed)', () => {
+      useAuthStore.setState({ isTeamMember: true, teamAffiliation: null });
+      const html = renderToStaticMarkup(
+        <SubscriptionSection uid="user-assistant" profile={baseProfile} initialPayments={[]} />
+      );
+      expect(html).toBe('');
+    });
+
     it('renders normally when user is firm owner (isTeamMember = false) even if hideEarningsFromTeam is true', () => {
       useAuthStore.setState({
         isTeamMember: false,

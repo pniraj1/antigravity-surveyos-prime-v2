@@ -461,7 +461,8 @@ export function TabPlaceholder({ tab }: { tab: string }) {
     return <PaymentReconciliationTab />;
   }
   if (tab === 'invoices') {
-    if (shouldHideFees(isTeamMember, hideEarnings) || !rights.modules.includes('invoicing')) {
+    const noInvoicing = !rights.modules.includes('invoicing');
+    if (noInvoicing || shouldHideFees(isTeamMember, hideEarnings)) {
       return (
         <div className="flex flex-col items-center justify-center p-16 text-center">
           <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-4">
@@ -469,7 +470,7 @@ export function TabPlaceholder({ tab }: { tab: string }) {
           </div>
           <h3 className="text-base font-medium text-foreground">Access Restricted</h3>
           <p className="text-xs text-muted-foreground max-w-sm mt-1.5 leading-relaxed">
-            Invoices are restricted to the primary surveyor.
+            {noInvoicing ? 'Invoicing is not part of your plan.' : 'Invoices are restricted to the primary surveyor.'}
           </p>
         </div>
       );
