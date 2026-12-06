@@ -24,3 +24,13 @@ describe('DEPARTMENTS', () => {
     expect(DEPARTMENTS.marine.label).toBe('Marine');
   });
 });
+
+describe('availableDepartments with modules', () => {
+  it('also filters by the rights modules', () => {
+    expect(availableDepartments(['fire', 'marine'], ['marine', 'invoicing'])).toEqual(['marine']);
+    expect(availableDepartments(['marine'], ['fire'])).toEqual([]);
+  });
+  it('omitting modules keeps today behaviour', () => {
+    expect(availableDepartments(['marine'])).toEqual(['marine']);
+  });
+});

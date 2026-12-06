@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
+import { useRights } from '@/hooks/useRights';
 import { useProfileStore } from '@/stores/profile-store';
 import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
 import { listNonMotorClaims } from '@/lib/non-motor/repo';
@@ -23,8 +24,10 @@ function WorkspaceInner({ dept }: { dept: Department }) {
   const [claims, setClaims] = useState<NonMotorClaim[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);
+  const { modules } = useRights();
   const info = DEPARTMENTS[dept];
-  const allowed = availableDepartments(enabled).includes(dept);
+  const allowed = availableDepartments(enabled, modules).includes(dept);
+  const outsidePlan = !!enabled?.includes(dept) && !modules.includes(dept);
 
   useEffect(() => {
     if (!loading && !isAuthenticated) router.replace('/');
@@ -45,7 +48,7 @@ function WorkspaceInner({ dept }: { dept: Department }) {
     return (
       <div className="mx-auto max-w-md space-y-3 p-8 text-center">
         <p className="text-sm text-[var(--color-neutral-900)]">
-          {info.available ? `Turn ${info.label} on in Profile to use this workspace.` : `${info.label} is coming soon.`}
+          {outsidePlan ? `${info.label} is not part of your plan.` : info.available ? `Turn ${info.label} on in Profile to use this workspace.` : `${info.label} is coming soon.`}
         </p>
         <Link href="/" className="text-sm text-primary underline">Back to Motor</Link>
       </div>

@@ -30,6 +30,7 @@ vi.mock('@/lib/drive/scan-status-sync', () => ({ phoneScansFolder: vi.fn() }));
 const askForClaimFolder = vi.fn();
 vi.mock('@/lib/storage/claim-folder-store', () => ({ askForClaimFolder: (...a: unknown[]) => askForClaimFolder(...a) }));
 
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: ['motor'] }) }));
 vi.mock('@/lib/navigation/viewport', () => ({ isNarrowViewport: () => false }));
 
 const assignReportNo = vi.fn(async () => 'R-1');

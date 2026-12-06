@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Car } from 'lucide-react';
 import { useProfileStore } from '@/stores/profile-store';
+import { useRights } from '@/hooks/useRights';
 import { useUIStore } from '@/stores/ui-store';
 import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
 import { cn } from '@/lib/utils';
@@ -12,11 +13,12 @@ import type { Department } from '@/types/non-motor';
 export function DepartmentSwitch({ current }: { current: 'motor' | Department }) {
   const enabled = useProfileStore((s) => s.profile.enabledDepartments);
   const collapsed = useUIStore((s) => s.sidebarCollapsed);
-  const depts = availableDepartments(enabled);
+  const { modules } = useRights();
+  const depts = availableDepartments(enabled, modules);
   if (depts.length === 0) return null;
 
   const items = [
-    { id: 'motor', href: '/', label: 'Motor', Icon: Car },
+    ...(modules.includes('motor') ? [{ id: 'motor' as const, href: '/', label: 'Motor', Icon: Car }] : []),
     ...depts.map((d) => ({ id: d, href: `/w/${d}/`, label: DEPARTMENTS[d].label, Icon: DEPARTMENTS[d].icon })),
   ];
 

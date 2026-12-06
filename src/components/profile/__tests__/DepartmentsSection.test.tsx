@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+const rights = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[] }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rights.modules }) }));
+
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useProfileStore } from '@/stores/profile-store';
@@ -14,6 +17,7 @@ const sw = (name: string) =>
 const enabled = () => useProfileStore.getState().profile.enabledDepartments;
 
 beforeEach(async () => {
+  rights.modules = ['motor', 'marine'];
   useProfileStore.getState().updateProfile({ enabledDepartments: undefined });
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -40,5 +44,17 @@ describe('DepartmentsSection', () => {
     expect(sw('Marine').getAttribute('aria-checked')).toBe('true');
     await act(async () => { sw('Marine').click(); });
     expect(enabled()).toEqual([]);
+  });
+});
+
+describe('DepartmentsSection rights', () => {
+  it('Marine outside rights: off, disabled, Not in your plan, enabledDepartments untouched', async () => {
+    rights.modules = ['motor'];
+    useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
+    await act(async () => { root.render(<DepartmentsSection />); });
+    expect(sw('Marine').disabled).toBe(true);
+    expect(sw('Marine').getAttribute('aria-checked')).toBe('false');
+    expect(container.textContent).toContain('Not in your plan');
+    expect(enabled()).toEqual(['marine']);
   });
 });

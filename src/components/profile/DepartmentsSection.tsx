@@ -1,6 +1,7 @@
 'use client';
 
 import { Layers } from 'lucide-react';
+import { useRights } from '@/hooks/useRights';
 import { useProfileStore } from '@/stores/profile-store';
 import { DEPARTMENTS } from '@/lib/non-motor/departments';
 import type { Department } from '@/types/non-motor';
@@ -9,6 +10,7 @@ const ORDER = Object.keys(DEPARTMENTS) as Department[];
 
 export function DepartmentsSection() {
   const { profile, updateProfile } = useProfileStore();
+  const { modules } = useRights();
   const enabled = profile.enabledDepartments ?? [];
 
   const toggle = (d: Department) =>
@@ -22,13 +24,15 @@ export function DepartmentsSection() {
       </div>
       <div className="p-5 space-y-2">
         {ORDER.map(d => {
-          const { label, icon: Icon, available } = DEPARTMENTS[d];
-          const on = enabled.includes(d);
+          const { label, icon: Icon, available: offered } = DEPARTMENTS[d];
+          const inPlan = modules.includes(d);
+          const available = offered && inPlan;
+          const on = enabled.includes(d) && inPlan;
           return (
             <div key={d} className="flex items-center gap-3 px-3 rounded-xl" style={{ minHeight: 44, opacity: available ? 1 : 0.5 }}>
               <Icon size={16} className="text-primary" />
               <span className="text-sm text-foreground">{label}</span>
-              {!available && <span className="text-[10px] text-muted-foreground">Coming soon</span>}
+              {!offered ? <span className="text-[10px] text-muted-foreground">Coming soon</span> : !inPlan && <span className="text-[10px] text-muted-foreground">Not in your plan</span>}
               <button
                 type="button" role="switch" aria-checked={on} aria-label={label}
                 disabled={!available} onClick={() => toggle(d)}

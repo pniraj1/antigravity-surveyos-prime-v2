@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+const rights = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[] }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rights.modules }) }));
+
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useProfileStore } from '@/stores/profile-store';
@@ -14,6 +17,7 @@ const render = async () => {
 };
 
 beforeEach(() => {
+  rights.modules = ['motor', 'marine'];
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -35,5 +39,20 @@ describe('DepartmentSwitch', () => {
     expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['Motor', 'Marine']);
     expect(links[0].getAttribute('aria-current')).toBe('page');
     expect(links[1].getAttribute('aria-current')).toBeNull();
+  });
+});
+
+describe('DepartmentSwitch rights', () => {
+  it('no motor right: Motor link is omitted, the one department still shows', async () => {
+    rights.modules = ['marine'];
+    useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
+    await render();
+    expect(Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('aria-label'))).toEqual(['Marine']);
+  });
+  it('department outside rights is not linked', async () => {
+    rights.modules = ['motor'];
+    useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
+    await render();
+    expect(container.innerHTML).toBe('');
   });
 });

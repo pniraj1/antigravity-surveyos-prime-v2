@@ -1,3 +1,8 @@
+## Done: Staff rights, Piece 3 (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED (needs hosting AND firestore:rules on -in), NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-12-06-staff-rights-piece-3.md` · **Plan:** `docs/superpowers/plans/2026-12-06-rights.md` · Commits `88ea9044e`..`be218eeb2` + Task 7.
+- Open: deploy hosting + firestore:rules; owner try-out (admin ceiling, Team section rights, staff sign-in sees only allowed departments/invoices/earnings); undeployed with it: invoice restyle `be091587e`, theme greys `58c943802`, non-motor claims in the firm workspace `0448e0d32`.
+- Prime <-> Scan coupling: none.
+
 ## Done: Invoices, Piece 2 (2026-12-06, Claude Code) — DEPLOYED 2026-12-06 (hosting + firestore:rules, -in), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-06-invoices-piece-2.md` · **Spec:** `docs/superpowers/specs/2026-12-06-shared-numbers-and-invoices-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-invoices.md`.
 - Open: owner try-out (assign on a motor and a non-motor bill, cancel, Invoices screen, Excel); deployed 2026-12-06 (last commit `20d8b5ac7`); Piece 3 (rights) needs a plan.

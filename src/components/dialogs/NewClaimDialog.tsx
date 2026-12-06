@@ -1,5 +1,6 @@
 'use client';
 
+import { useRights } from '@/hooks/useRights';
 import { useUIStore } from '@/stores/ui-store';
 import { useClaimStore } from '@/stores/claim-store';
 import { assignReportNo } from '@/lib/numbering/assign-report-no';
@@ -147,6 +148,7 @@ function ArchiveFirstScreen({
 export function NewClaimDialog() {
   const { isNewClaimDialogOpen, setNewClaimDialogOpen, setActiveTab, setPendingPhoneFolder } = useUIStore();
   const { newClaim } = useClaimStore();
+  const { modules } = useRights();
 
   const [vehicleNo, setVehicleNo]   = useState('');
   const [surveyType, setSurveyType] = useState<'spot' | 'final' | 'valuation'>('final');
@@ -265,6 +267,19 @@ export function NewClaimDialog() {
   }, [vehicleNo]);
 
   if (!isNewClaimDialogOpen) return null;
+
+  if (!modules.includes('motor')) {
+    return (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <Card className="w-full max-w-md shadow-2xl">
+          <CardContent className="space-y-4 pt-6">
+            <p className="text-sm">Motor is not part of your plan.</p>
+            <button type="button" className="text-sm underline" onClick={() => setNewClaimDialogOpen(false)}>Close</button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   // Show archive-first screen if at limit
   if (limitReached) {

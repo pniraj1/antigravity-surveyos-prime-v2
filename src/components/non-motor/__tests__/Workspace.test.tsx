@@ -3,6 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+const rights = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[] }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rights.modules }) }));
 const search = vi.hoisted(() => ({ q: '' }));
 const replace = vi.fn();
 const push = vi.fn();
@@ -38,6 +40,7 @@ const signIn = () => useAuthStore.setState({ user: { uid: 'u1' } as never, activ
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rights.modules = ['motor', 'marine'];
   search.q = '';
   useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
   signIn();
@@ -119,5 +122,14 @@ describe('Workspace', () => {
     search.q = '';
     await render();
     expect(list).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Workspace rights', () => {
+  it('enabled but outside rights: not part of your plan, no list call', async () => {
+    rights.modules = ['motor'];
+    await render();
+    expect(container.textContent).toContain('Marine is not part of your plan.');
+    expect(list).not.toHaveBeenCalled();
   });
 });
