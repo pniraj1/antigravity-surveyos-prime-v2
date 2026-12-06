@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { useUIStore } from '@/stores/ui-store';
 import { Button } from '@/components/ui/button';
 import { NewNonMotorClaimDialog } from '@/components/non-motor/NewNonMotorClaimDialog';
 import { useAuthStore } from '@/stores/auth-store';
@@ -48,8 +50,18 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const claimId = params?.get('claim') ?? null;
   const view = params?.get('view') === 'fee' ? 'fee' : 'report';
 
+  const closeDrawer = () => useUIStore.getState().setSidebarMobileOpen(false);
+  const startClaim = () => {
+    if (!uid) {
+      toast.error('Sign in to start a claim');
+      return;
+    }
+    closeDrawer();
+    setCreating(true);
+  };
   const go = (item: NavItem) => {
     if (!confirmLeave()) return;
+    closeDrawer();
     router.push(item.id === 'dashboard' ? '/' : `/?tab=${item.id}`);
   };
   const views = [
@@ -78,7 +90,7 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   return (
     <>
       <div className={cn('flex gap-2 px-4 py-4 border-b border-[var(--color-neutral-100)]', collapsed && 'flex-col items-center')}>
-        <Button onClick={() => setCreating(true)} title="New claim" className="flex-1 justify-center gap-2">
+        <Button onClick={startClaim} title="New claim" className="flex-1 justify-center gap-2">
           <Plus size={14} />
           {!collapsed && 'New claim'}
         </Button>
@@ -92,7 +104,10 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
               {views.map((v) => (
                 <button
                   key={v.id}
-                  onClick={() => router.replace(`/w/${dept}/?claim=${claimId}&view=${v.id}`)}
+                  onClick={() => {
+                    closeDrawer();
+                    router.replace(`/w/${dept}/?claim=${claimId}&view=${v.id}`);
+                  }}
                   aria-current={view === v.id ? 'page' : undefined}
                   className={itemClass(view === v.id, false)}
                 >

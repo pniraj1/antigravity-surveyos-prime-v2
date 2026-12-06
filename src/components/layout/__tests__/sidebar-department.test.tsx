@@ -16,6 +16,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/hooks/useRights', () => ({
   useRights: () => ({ modules: rights.modules, seesEarnings: rights.seesEarnings, invoicing: true }),
 }));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { error: toastError, warning: vi.fn(), success: vi.fn() } }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>{children}</a>
@@ -27,6 +29,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Sidebar } from '../sidebar';
 import { useUIStore } from '@/stores/ui-store';
 import { useClaimStore } from '@/stores/claim-store';
+import { useAuthStore } from '@/stores/auth-store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -45,6 +48,9 @@ const has = (text: string) =>
 
 beforeEach(() => {
   nav.push.mockClear();
+  toastError.mockClear();
+  useUIStore.getState().setSidebarMobileOpen(true);
+  useAuthStore.setState({ activeWorkspaceUid: null } as never);
   nav.replace.mockClear();
   nav.search = '';
   rights.seesEarnings = true;
@@ -116,5 +122,25 @@ describe('Sidebar in a department', () => {
   it('has no This claim group without ?claim', async () => {
     await render('marine');
     expect(has('Report')).toBe(false);
+  });
+
+  it('closes the mobile drawer on department navigation', async () => {
+    await render('marine');
+    await click('Invoices');
+    expect(useUIStore.getState().sidebarMobileOpen).toBe(false);
+  });
+
+  it('closes the drawer when switching Report / Fee bill', async () => {
+    nav.search = 'claim=c1';
+    await render('marine');
+    await click('Fee bill');
+    expect(useUIStore.getState().sidebarMobileOpen).toBe(false);
+  });
+
+  it('New claim without a workspace says why and opens no dialog', async () => {
+    await render('marine');
+    await click('New claim');
+    expect(toastError).toHaveBeenCalledWith('Sign in to start a claim');
+    expect(document.body.querySelector('form')).toBeNull();
   });
 });
