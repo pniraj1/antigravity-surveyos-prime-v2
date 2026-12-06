@@ -2,7 +2,7 @@
 
 import { ALL_MODULES, type AppModule } from '@/lib/rights/rights';
 
-const LABELS: Record<AppModule, string> = {
+export const MODULE_LABELS: Record<AppModule, string> = {
   motor: 'Motor',
   engineering: 'Engineering',
   fire: 'Fire',
@@ -36,7 +36,7 @@ export function AllowedModulesControl({ value, onChange, disabled }: AllowedModu
             disabled={disabled}
             onChange={() => toggle(m)}
           />
-          {LABELS[m]}
+          {MODULE_LABELS[m]}
         </label>
       ))}
       <button

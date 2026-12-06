@@ -5,12 +5,13 @@ import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useProfileStore } from '@/stores/profile-store';
+import { MemberRights } from './MemberRights';
+import type { AppModule } from '@/lib/rights/rights';
 import { logger } from '@/lib/utils/logger';
 import {
   Users,
   UserPlus,
   Trash2,
-  EyeOff,
   ShieldAlert,
   CheckCircle2,
   User,
@@ -22,7 +23,6 @@ import {
 export interface TeamManagementSectionProps {
   maxSeats?: number;
   teamEmails?: string[];
-  hideEarnings?: boolean;
   ownerEmail?: string;
   ownerUid?: string;
   profile?: {
@@ -30,12 +30,11 @@ export interface TeamManagementSectionProps {
     irdaiLicence?: string;
     licenceNumber?: string;
     hideEarningsFromTeam?: boolean;
+    allowedModules?: AppModule[];
     email?: string;
   };
   onUpdateTeam?: (emails: string[]) => void;
   onUpdateTeamEmails?: (emails: string[]) => void;
-  onUpdateHideEarnings?: (hide: boolean) => void;
-  onToggleHideEarnings?: (hide: boolean) => void;
 }
 
 export function validateAndAddTeamEmail({
@@ -100,28 +99,14 @@ export function addTeamMember(
   return result;
 }
 
-export function toggleHideEarnings(
-  current: boolean = false,
-  onUpdate?: (hide: boolean) => void
-): boolean {
-  const next = !current;
-  if (onUpdate) {
-    onUpdate(next);
-  }
-  return next;
-}
-
 export function TeamManagementSection({
   maxSeats = 0,
   teamEmails = [],
-  hideEarnings = true,
   ownerEmail,
   ownerUid,
   profile,
   onUpdateTeam,
   onUpdateTeamEmails,
-  onUpdateHideEarnings,
-  onToggleHideEarnings,
 }: TeamManagementSectionProps) {
   const [emailInput, setEmailInput] = useState('');
   const [error, setError] = useState('');
@@ -137,11 +122,6 @@ export function TeamManagementSection({
   const notifyTeamUpdate = (emails: string[]) => {
     onUpdateTeam?.(emails);
     onUpdateTeamEmails?.(emails);
-  };
-
-  const notifyHideEarningsUpdate = (hide: boolean) => {
-    onUpdateHideEarnings?.(hide);
-    onToggleHideEarnings?.(hide);
   };
 
   const handleAdd = async (e: React.FormEvent) => {
@@ -211,28 +191,6 @@ export function TeamManagementSection({
     } catch (err) {
       logger.error('[TeamManagementSection] Failed to delete team member from cloud (non-fatal):', err);
     }
-  };
-
-  const handleToggleEarnings = () => {
-    toggleHideEarnings(hideEarnings, async (val) => {
-      notifyHideEarningsUpdate(val);
-      try {
-        if (effectiveOwnerUid && db && teamEmails.length > 0) {
-          await Promise.all(
-            teamEmails.map((em) => {
-              const ref = doc(db, 'team_members', em.trim().toLowerCase());
-              return setDoc(ref, { hideEarnings: val }, { merge: true });
-            })
-          );
-        }
-        if (effectiveOwnerUid && db) {
-          const profileRef = doc(db, 'users', effectiveOwnerUid, 'profile', 'current');
-          await setDoc(profileRef, { hideEarningsFromTeam: val }, { merge: true });
-        }
-      } catch (err) {
-        logger.error('[TeamManagementSection] Failed to sync hideEarnings to team_members:', err);
-      }
-    });
   };
 
   return (
@@ -373,10 +331,8 @@ export function TeamManagementSection({
               ) : (
                 <div className="divide-y divide-border rounded-xl border border-border overflow-hidden bg-[var(--color-neutral-50)]">
                   {teamEmails.map((email) => (
-                    <div
-                      key={email}
-                      className="flex items-center justify-between px-3.5 py-2.5"
-                    >
+                    <div key={email} className="px-3.5 py-2.5">
+                      <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold">
                           <User size={13} />
@@ -394,6 +350,8 @@ export function TeamManagementSection({
                       >
                         <Trash2 size={13} />
                       </button>
+                      </div>
+                      <MemberRights email={email} ceiling={effectiveProfile?.allowedModules} />
                     </div>
                   ))}
                 </div>
@@ -401,41 +359,6 @@ export function TeamManagementSection({
             </div>
           </>
         )}
-
-        {/* Privacy Toggle: Hide Fee Bills & Professional Earnings */}
-        <div className="pt-4 border-t border-border">
-          <div className="flex items-start justify-between gap-4 p-3.5 rounded-xl border border-border bg-[var(--color-neutral-50)]">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-white dark:bg-neutral-800 shadow-sm text-primary mt-0.5">
-                <EyeOff size={16} />
-              </div>
-              <div>
-                <div className="text-xs font-medium text-foreground">
-                  Hide Fee Bills &amp; Professional Earnings
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  When enabled, team members cannot view your fee bills, professional earnings, or
-                  bank details. Recommended when collaborating with assistants.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={hideEarnings}
-              onClick={handleToggleEarnings}
-              className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                hideEarnings ? 'bg-primary' : 'bg-[var(--color-neutral-400)]'
-              }`}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
-                  hideEarnings ? 'translate-x-4' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

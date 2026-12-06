@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   TeamManagementSection,
   addTeamMember,
-  toggleHideEarnings,
   validateAndAddTeamEmail,
 } from '../TeamManagementSection';
 
@@ -15,7 +14,6 @@ describe('TeamManagementSection Component', () => {
       <TeamManagementSection
         maxSeats={0}
         teamEmails={[]}
-        hideEarnings={true}
         onUpdateTeamEmails={onUpdateTeamEmails}
       />
     );
@@ -37,7 +35,6 @@ describe('TeamManagementSection Component', () => {
       <TeamManagementSection
         maxSeats={2}
         teamEmails={['assistant1@gmail.com']}
-        hideEarnings={false}
         onUpdateTeamEmails={onUpdateTeamEmails}
       />
     );
@@ -67,7 +64,6 @@ describe('TeamManagementSection Component', () => {
       <TeamManagementSection
         maxSeats={2}
         teamEmails={['assistant1@gmail.com', 'assistant2@gmail.com']}
-        hideEarnings={true}
         onUpdateTeamEmails={onUpdateTeamEmails}
       />
     );
@@ -110,27 +106,8 @@ describe('TeamManagementSection Component', () => {
     expect(ownerResult.error).toMatch(/owner email/i);
   });
 
-  it('5. Toggling "Hide Fee Bills & Professional Earnings" calls onToggleHideEarnings', () => {
-    const onToggleHideEarnings = vi.fn();
-    const html = renderToStaticMarkup(
-      <TeamManagementSection
-        maxSeats={2}
-        teamEmails={[]}
-        hideEarnings={true}
-        onToggleHideEarnings={onToggleHideEarnings}
-      />
-    );
-
-    expect(html).toContain('Hide Fee Bills &amp; Professional Earnings');
-
-    // Toggle from true to false
-    const nextVal1 = toggleHideEarnings(true, onToggleHideEarnings);
-    expect(nextVal1).toBe(false);
-    expect(onToggleHideEarnings).toHaveBeenCalledWith(false);
-
-    // Toggle from false to true
-    const nextVal2 = toggleHideEarnings(false, onToggleHideEarnings);
-    expect(nextVal2).toBe(true);
-    expect(onToggleHideEarnings).toHaveBeenCalledWith(true);
+  it('5. has no firm-wide earnings toggle', () => {
+    const html = renderToStaticMarkup(<TeamManagementSection maxSeats={2} teamEmails={[]} />);
+    expect(html).not.toContain('Hide Fee Bills');
   });
 });
