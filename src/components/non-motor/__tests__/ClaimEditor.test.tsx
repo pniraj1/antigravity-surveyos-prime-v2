@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { toast } from 'sonner';
+import { useProfileStore } from '@/stores/profile-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { newClaimFromTemplate } from '@/lib/non-motor/templates';
+import type { NonMotorClaim } from '@/types/non-motor';
+import type { InvoiceDoc } from '@/types/invoice';
+
+const m = vi.hoisted(() => ({
+  claim: null as unknown as NonMotorClaim,
+  setClaim: vi.fn(),
+  live: null as unknown as InvoiceDoc | null,
+  order: [] as string[],
+  refresh: vi.fn(),
+  print: vi.fn(),
+}));
+vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@/lib/firebase/config', () => ({ db: {} }));
+vi.mock('@/hooks/useNonMotorClaim', () => ({
+  useNonMotorClaim: () => ({ claim: m.claim, loading: false, loadError: false, reload: vi.fn(), setClaim: m.setClaim,
+    saveState: 'idle', retry: vi.fn(), isDirty: false, waitingForConnection: false }),
+}));
+vi.mock('@/hooks/useClaimInvoices', () => ({ useClaimInvoices: () => ({ invoices: [], live: m.live, error: false }) }));
+vi.mock('@/lib/invoices/repo', () => ({ refreshInvoiceOnPrint: (...a: unknown[]) => { m.order.push('refresh'); return m.refresh(...a); } }));
+vi.mock('@/lib/non-motor/print-fee-bill', () => ({ printFeeBill: (...a: unknown[]) => { m.order.push('print'); m.print(...a); } }));
+vi.mock('@/lib/non-motor/print-report', () => ({ printReport: vi.fn() }));
+vi.mock('@/components/invoices/InvoicePanel', () => ({
+  InvoicePanel: ({ billTo, onBillTo }: { billTo: { office: string; address: string; gstin: string }; onBillTo: (b: unknown) => void }) => (
+    <>
+      <button data-testid="gstin" onClick={() => onBillTo({ ...billTo, gstin: (window as unknown as { __g: string }).__g })} />
+      <button data-testid="office" onClick={() => onBillTo({ ...billTo, office: 'New Office' })} />
+    </>
+  ),
+}));
+
+import { ClaimEditor } from '../ClaimEditor';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+const click = async (el: Element) => { await act(async () => { (el as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })); }); };
+const byTid = (t: string) => container.querySelector(`[data-testid="${t}"]`)!;
+const button = (text: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(text))!;
+const mount = async () => {
+  await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+  await click(button('Fee bill'));
+};
+
+const FIRM = '24AAACI7573H1ZI'; // Gujarat
+const SAME = '24AAACI7573H1ZI';
+const OTHER = '27AAACI7573H1Z5'; // Maharashtra
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.order.length = 0;
+  m.live = null;
+  const c = newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 });
+  m.claim = { ...c, fee: { ...c.fee, gst: 'none' }, billTo: { office: 'O', address: '', gstin: '' } };
+  m.refresh.mockResolvedValue(undefined);
+  useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, gstNumber: FIRM } });
+  useAuthStore.setState({ user: { uid: 'u1', email: 'a@b.c' } as never, activeWorkspaceUid: 'firm1' } as never);
+  container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
+});
+afterEach(() => { act(() => root.unmount()); container.remove(); });
+
+describe('ClaimEditor invoice wiring', () => {
+  it('same-state GSTIN sets CGST+SGST', async () => {
+    (window as unknown as { __g: string }).__g = SAME;
+    await mount(); await click(byTid('gstin'));
+    expect(m.setClaim.mock.calls[0][0].fee.gst).toBe('cgst-sgst');
+  });
+  it('other-state GSTIN sets IGST', async () => {
+    (window as unknown as { __g: string }).__g = OTHER;
+    await mount(); await click(byTid('gstin'));
+    expect(m.setClaim.mock.calls[0][0].fee.gst).toBe('igst');
+  });
+  it('bill-to change without a GSTIN change leaves GST alone', async () => {
+    await mount(); await click(byTid('office'));
+    const next = m.setClaim.mock.calls[0][0] as NonMotorClaim;
+    expect(next.fee.gst).toBe('none');
+    expect(next.billTo?.office).toBe('New Office');
+  });
+  it('prints first, then refreshes the invoice record', async () => {
+    m.live = { id: 'i1', number: 'N/1', date: '2026-10-28', status: 'issued' } as InvoiceDoc;
+    await mount(); await click(button('Print'));
+    expect(m.order).toEqual(['print', 'refresh']);
+    expect(m.print.mock.calls[0][2]).toBe(m.live);
+  });
+  it('a failed refresh toasts and the bill was still printed', async () => {
+    m.live = { id: 'i1', number: 'N/1', date: '2026-10-28', status: 'issued' } as InvoiceDoc;
+    m.refresh.mockRejectedValue(new Error('x'));
+    await mount(); await click(button('Print'));
+    expect(m.print).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Invoice record not updated — printed anyway');
+  });
+  it('prints without a live invoice and does not refresh', async () => {
+    await mount(); await click(button('Print'));
+    expect(m.print).toHaveBeenCalled();
+    expect(m.refresh).not.toHaveBeenCalled();
+  });
+});

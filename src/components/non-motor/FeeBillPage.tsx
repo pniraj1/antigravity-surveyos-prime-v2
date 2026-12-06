@@ -66,14 +66,13 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBill
         <div className="mb-3 grid grid-cols-2 gap-4 text-sm">
           <div>
             <strong>Invoice To</strong>
-            <p>{billTo.office}</p>
-            {billTo.address.split(/\r?\n/).map((l, i) => <p key={i}>{l}</p>)}
+            {[billTo.office, ...billTo.address.split(/\r?\n/)].filter((l) => l.trim()).map((l, i) => <p key={i}>{l}</p>)}
             {billTo.gstin && <p>GST – {billTo.gstin}</p>}
           </div>
           <div>
             <strong>Insured</strong>
             <p>{insured}</p>
-            {claim.insuredContact && <p>Contact Person: {claim.insuredContact}</p>}
+            {!edit && claim.insuredContact && <p>Contact Person: {claim.insuredContact}</p>}
             {edit && (
               <input aria-label="Insured contact person" placeholder="Contact person" className={cellInput}
                 value={claim.insuredContact ?? ''} onChange={(e) => onChange?.({ ...claim, insuredContact: e.target.value })} />

@@ -47,16 +47,13 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
     setClaim({ ...c, billTo, fee: suggested ? { ...c.fee, gst: suggested } : c.fee });
   };
 
-  const print = async (c: NonMotorClaim) => {
+  const print = (c: NonMotorClaim) => {
     if (view !== 'fee') return printReport(c, profile);
-    if (live && firmUid) {
-      try {
-        await refreshInvoiceOnPrint(db, firmUid, live, nonMotorInvoiceAmounts(billFor(c), c.fee.gst), c.billTo ?? EMPTY_BILL_TO, email);
-      } catch {
-        toast.error('Invoice record not updated — printed anyway');
-      }
-    }
     printFeeBill(c, profile, live);
+    if (!live || !firmUid) return;
+    // ponytail: offline writes queue and sync later, so the print never waits on the refresh.
+    refreshInvoiceOnPrint(db, firmUid, live, nonMotorInvoiceAmounts(billFor(c), c.fee.gst), c.billTo ?? EMPTY_BILL_TO, email)
+      .catch(() => toast.error('Invoice record not updated — printed anyway'));
   };
 
   return (
@@ -80,7 +77,7 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
             </div>
           )}
           {claim && (
-            <button type="button" onClick={() => void print(claim)}
+            <button type="button" onClick={() => print(claim)}
               className="inline-flex items-center gap-1 rounded border border-[var(--color-neutral-300)] px-3 py-1 text-sm">
               <Printer size={16} aria-hidden="true" /> Print
             </button>
