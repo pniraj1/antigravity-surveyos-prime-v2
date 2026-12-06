@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -119,7 +120,8 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
         )}
         {section('settings', 'SETTINGS')}
       </nav>
-      {creating && uid && (
+      {/* Portal: the sidebar's translate makes it the containing block for fixed overlays. */}
+      {creating && uid && typeof document !== 'undefined' && createPortal(
         <NewNonMotorClaimDialog
           uid={uid}
           dept={dept}
@@ -128,7 +130,8 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
             setCreating(false);
             router.push(`/w/${dept}/?claim=${c.id}`);
           }}
-        />
+        />,
+        document.body,
       )}
     </>
   );

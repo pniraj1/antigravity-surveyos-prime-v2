@@ -143,4 +143,14 @@ describe('Sidebar in a department', () => {
     expect(toastError).toHaveBeenCalledWith('Sign in to start a claim');
     expect(document.body.querySelector('form')).toBeNull();
   });
+
+  it('renders the New claim dialog on document.body, outside the sidebar', async () => {
+    useAuthStore.setState({ activeWorkspaceUid: 'u1' } as never);
+    await render('marine');
+    await click('New claim');
+    const form = document.body.querySelector('form') as HTMLElement;
+    expect(form).not.toBeNull();
+    expect(form.closest('aside')).toBeNull();
+    expect(form.closest('.fixed')?.parentElement).toBe(document.body);
+  });
 });
