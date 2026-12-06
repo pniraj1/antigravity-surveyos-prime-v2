@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { db } from '@/lib/firebase/config';
@@ -9,7 +9,6 @@ import {
   ALL_MODULES,
   effectiveRights,
   type AppModule,
-  type Rights,
   type TeamRights,
 } from '@/lib/rights/rights';
 
@@ -26,32 +25,35 @@ const SWITCHES: [Field, string][] = [
 ];
 
 export function MemberRights({ email, ceiling }: MemberRightsProps) {
-  const [rights, setRights] = useState<Rights | null>(null);
+  const [member, setMember] = useState<TeamRights | null>(null);
+  const busy = useRef(false);
   const [failed, setFailed] = useState(false);
-  const ref = doc(db, 'team_members', email.trim().toLowerCase());
+  const path = email.trim().toLowerCase();
 
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const snap = await getDoc(doc(db, 'team_members', email.trim().toLowerCase()));
-      const member = snap.exists() ? (snap.data() as TeamRights) : {};
-      setRights(effectiveRights({ isTeamMember: true, ceiling, member }));
+      const snap = await getDoc(doc(db, 'team_members', path));
+      setMember(snap.exists() ? (snap.data() as TeamRights) : {});
     } catch {
       setFailed(true);
     }
-  }, [email, ceiling]);
+  }, [path]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const save = async (patch: Partial<Rights>) => {
-    if (!rights) return;
-    const before = rights;
-    setRights({ ...rights, ...patch });
+  const save = async (patch: TeamRights) => {
+    if (!member || busy.current) return;
+    busy.current = true;
+    const before = member;
+    setMember({ ...member, ...patch });
     try {
-      await setDoc(ref, patch, { merge: true });
+      await setDoc(doc(db, 'team_members', path), patch, { merge: true });
     } catch {
-      setRights(before);
+      setMember(before);
       toast.error(`Could not save rights for ${email}`);
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -65,8 +67,10 @@ export function MemberRights({ email, ceiling }: MemberRightsProps) {
       </div>
     );
   }
-  if (!rights) return <div className="mt-2 text-[11px] text-muted-foreground">Loading rights…</div>;
+  if (!member) return <div className="mt-2 text-[11px] text-muted-foreground">Loading rights…</div>;
 
+  const rights = effectiveRights({ isTeamMember: true, ceiling, member });
+  const noInvoicing = !rights.modules.includes('invoicing');
   const offered = ALL_MODULES.filter((m) => !ceiling || ceiling.includes(m));
   const toggleModule = (m: AppModule) =>
     save({ modules: offered.filter((x) => (x === m ? !rights.modules.includes(m) : rights.modules.includes(x))) });
@@ -83,14 +87,19 @@ export function MemberRights({ email, ceiling }: MemberRightsProps) {
       </div>
       {SWITCHES.map(([field, label]) => {
         const on = rights[field];
+        const locked = noInvoicing && field !== 'seesEarnings';
         return (
           <div key={field} className="flex min-h-[44px] items-center justify-between">
-            <span className="text-xs text-foreground">{label}</span>
+            <span className="text-xs text-foreground">
+              {label}
+              {locked && <span className="ml-2 text-[10px] text-muted-foreground">Needs Invoicing</span>}
+            </span>
             <button
               type="button" role="switch" aria-checked={on} aria-label={label}
+              disabled={locked}
               onClick={() => save({ [field]: !on })}
               className="relative rounded-full"
-              style={{ width: 40, height: 22, border: 'none', cursor: 'pointer', background: on ? 'var(--color-primary)' : 'var(--color-neutral-200)', transition: 'background .2s' }}
+              style={{ width: 40, height: 22, border: 'none', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.5 : 1, background: on ? 'var(--color-primary)' : 'var(--color-neutral-200)', transition: 'background .2s' }}
             >
               <span style={{ position: 'absolute', top: 2, left: on ? 20 : 2, width: 18, height: 18, borderRadius: '50%', background: 'var(--color-neutral-50)', transition: 'left .2s' }} />
             </button>

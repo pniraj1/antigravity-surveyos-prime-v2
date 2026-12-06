@@ -81,6 +81,33 @@ describe('MemberRights', () => {
     expect(sw('Cancel invoices').getAttribute('aria-checked')).toBe('true');
   });
 
+  it('invoicing off disables both invoice switches and shows the hint', async () => {
+    getDoc.mockResolvedValue(snap({ modules: ['fire'] }));
+    await mount();
+    expect(sw('Assign invoice numbers').disabled).toBe(true);
+    expect(sw('Cancel invoices').disabled).toBe(true);
+    expect(container.textContent).toContain('Needs Invoicing');
+    expect(sw('Sees fees and earnings').disabled).toBe(false);
+  });
+
+  it('unticking Invoicing disables the switches immediately', async () => {
+    await mount(['fire', 'invoicing']);
+    expect(sw('Assign invoice numbers').disabled).toBe(false);
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    await act(async () => { (boxes[1] as HTMLInputElement).click(); });
+    expect(sw('Assign invoice numbers').disabled).toBe(true);
+    expect(sw('Assign invoice numbers').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('failed module save toasts and the checkbox reverts', async () => {
+    await mount(['fire', 'invoicing']);
+    setDoc.mockRejectedValue(new Error('denied'));
+    const fire = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { fire.click(); });
+    expect(toastError).toHaveBeenCalledWith('Could not save rights for ravi@diligent.in');
+    expect((container.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(true);
+  });
+
   it('failed load shows Retry', async () => {
     getDoc.mockRejectedValueOnce(new Error('offline'));
     await mount();
