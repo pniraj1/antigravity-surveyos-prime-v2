@@ -9,6 +9,9 @@ import { isSandbox } from '@/lib/sandbox';
 import LandingPage from './landing/page';
 import Dashboard from '@/components/layout/Dashboard';
 import { DriveGateScreen } from '@/components/auth/DriveGateScreen';
+import { useLandOnLastPlace } from '@/hooks/useLandOnLastPlace';
+
+const APPROVED_TIERS = new Set(['active', 'trial', 'readonly']);
 
 /**
  * SurveyOS Root Router
@@ -54,13 +57,17 @@ export default function Home() {
   // Hydrate claims list and sync across tabs
   useClaimsLoader();
 
+  const isApproved = APPROVED_TIERS.has(subscriptionStatus);
+  // Decided before <Dashboard/> mounts, so useRouteSync cannot rewrite the URL under it.
+  const leaving = useLandOnLastPlace(!loading && !isSandbox(), isAuthenticated && isApproved && isDriveConnected);
+
   // ── Sandbox Mode: bypass all auth, drive, and subscription gates directly to Dashboard ──
   if (isSandbox()) {
     return <Dashboard />;
   }
 
   // ── 1. Auth loading: show neutral splash — never flash DriveGateScreen ──
-  if (loading) {
+  if (loading || leaving) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-white">
         <div className="animate-pulse flex flex-col items-center gap-4">
@@ -80,9 +87,6 @@ export default function Home() {
 
   // ── 3. Subscription gate: only show DriveGateScreen for approved tiers ──
   // pending / suspended users go straight to Dashboard which handles paywall UI.
-  const APPROVED_TIERS = new Set(['active', 'trial', 'readonly']);
-  const isApproved = APPROVED_TIERS.has(subscriptionStatus);
-
   if (!isApproved) {
     return <Dashboard />;
   }
