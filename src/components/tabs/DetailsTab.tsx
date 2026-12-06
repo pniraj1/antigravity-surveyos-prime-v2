@@ -359,6 +359,7 @@ export function DetailsTab() {
                 if (currentClaim.reportNo && !confirm('Overwrite existing report number?')) return;
                 takingNumberRef.current = true;
                 setTakingNumber(true);
+                const claimId = currentClaim.id;
                 let next: string | null;
                 try {
                   next = await assignReportNo(currentClaim.surveyType);
@@ -367,6 +368,10 @@ export function DetailsTab() {
                   setTakingNumber(false);
                 }
                 if (!next) return;
+                if (useClaimStore.getState().currentClaimId !== claimId) {
+                  toast.error(`Number ${next} was not applied — the claim changed. Assign again on the right claim.`);
+                  return;
+                }
                 updateClaim({ reportNo: next });
                 if (currentClaim.surveyType === 'spot') {
                   const today = new Date().toISOString().split('T')[0];

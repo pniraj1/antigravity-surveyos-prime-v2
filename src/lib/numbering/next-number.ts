@@ -49,6 +49,11 @@ export function seedFor(profile: Partial<SeedProfile>, series: Series, year: num
   return `${prefix}/${year}/000`;
 }
 
+/** What a series restarts at when no running number can be found. */
+export function restartNumber(series: Series, year: number): string {
+  return `${PREFIX[series]}/${year}/001`;
+}
+
 export function nextNumber(
   counter: CounterDoc | undefined,
   seed: string,
@@ -56,5 +61,5 @@ export function nextNumber(
   year: number,
 ): string {
   if (counter?.next) return counter.next;
-  return incrementReportNo(counter?.last ?? seed) ?? `${PREFIX[series]}/${year}/001`;
+  return incrementReportNo(counter?.last ?? seed) ?? restartNumber(series, year);
 }

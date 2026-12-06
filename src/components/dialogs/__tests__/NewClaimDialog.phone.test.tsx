@@ -151,8 +151,11 @@ describe('NewClaimDialog from phone', () => {
     await act(async () => { rows()[0].click(); });
     await settle();
     await create();
-    await create();
+    await act(async () => { ([...container.querySelectorAll('button')].find(b => b.textContent?.includes('Getting number'))!).click(); });
     expect(assignReportNo).toHaveBeenCalledTimes(1);
+    const btn = (t: string) => [...container.querySelectorAll('button')].find(b => b.textContent?.includes(t))!;
+    expect(btn('Getting number').disabled).toBe(true);
+    expect(btn('Cancel').disabled).toBe(true);
     await act(async () => { release('R-9'); });
   });
 

@@ -72,7 +72,7 @@ describe('NumberSeriesSection', () => {
     await type(input(FINAL), '045/DIS/26-27');
     expect(container.textContent).toContain('After that: 045/DIS/26-28');
     await type(input(FINAL), 'ABC');
-    expect(container.textContent).toContain('No running number found in this.');
+    expect(container.textContent).toContain(`No running number found in this — reports after it restart at FIN/${new Date().getFullYear()}/001`);
   });
 
   it('explains a permission failure', async () => {

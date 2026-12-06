@@ -12,6 +12,10 @@ export async function assignReportNo(surveyType: string): Promise<string | null>
     toast.error('Sign in to assign the number');
     return null;
   }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    toast.error('Needs a connection to assign the number');
+    return null;
+  }
   const series: Series = surveyType === 'spot' ? 'report-spot' : 'report-final';
   const year = new Date().getFullYear();
   const seed = seedFor(useProfileStore.getState().profile, series, year);

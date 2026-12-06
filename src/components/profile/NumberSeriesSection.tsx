@@ -7,7 +7,7 @@ import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { peekNextNumber, setNextNumber } from '@/lib/numbering/counter';
-import { incrementReportNo, seedFor, type Series } from '@/lib/numbering/next-number';
+import { incrementReportNo, restartNumber, seedFor, type Series } from '@/lib/numbering/next-number';
 
 const ROWS: { series: Series; label: string }[] = [
   { series: 'report-spot', label: 'Next spot report no.' },
@@ -61,7 +61,7 @@ function SeriesRow({ series, label }: { series: Series; label: string }) {
         >Save</button>
       </div>
       {readFailed && <p className="text-[10px] text-muted-foreground">Couldn&apos;t read the current number. You can still type one and save.</p>}
-      {value && <p className="text-[10px] text-muted-foreground">{after ? `After that: ${after}` : 'No running number found in this.'}</p>}
+      {value && <p className="text-[10px] text-muted-foreground">{after ? `After that: ${after}` : `No running number found in this — reports after it restart at ${restartNumber(series, new Date().getFullYear())}`}</p>}
       {backwards && <p className="text-[10px] text-muted-foreground">Numbers after this may repeat old ones.</p>}
     </div>
   );

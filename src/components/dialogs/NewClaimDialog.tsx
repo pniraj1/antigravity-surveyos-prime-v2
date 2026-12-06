@@ -485,7 +485,8 @@ export function NewClaimDialog() {
         <CardFooter className="flex justify-end gap-2 mt-2">
           <button
             onClick={() => setNewClaimDialogOpen(false)}
-            className="px-4 py-2 rounded-md text-sm font-semibold text-muted-foreground hover:bg-muted"
+            disabled={creating}
+            className="px-4 py-2 rounded-md text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40"
           >
             Cancel
           </button>
@@ -494,7 +495,9 @@ export function NewClaimDialog() {
             disabled={isCreateDisabled}
             className="px-4 py-2 rounded-md text-sm font-semibold bg-primary text-primary-foreground disabled:opacity-40 transition-opacity"
           >
-            {dupState === 'duplicate' && !confirmed ? 'Confirm duplicate ↑' : 'Create Claim'}
+            {creating
+              ? <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" />Getting number…</span>
+              : dupState === 'duplicate' && !confirmed ? 'Confirm duplicate ↑' : 'Create Claim'}
           </button>
         </CardFooter>
       </Card>

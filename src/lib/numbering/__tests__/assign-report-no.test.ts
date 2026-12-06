@@ -29,6 +29,13 @@ describe('assignReportNo', () => {
     expect(await assignReportNo('spot')).toBeNull();
     expect(toast.error).toHaveBeenCalledWith('Needs a connection to assign the number');
   });
+  it('browser offline -> fails fast, no Firestore call', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await assignReportNo('final')).toBeNull();
+    vi.unstubAllGlobals();
+    expect(takeNextNumber).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Needs a connection to assign the number');
+  });
   it('permission denied -> its own toast', async () => {
     vi.mocked(takeNextNumber).mockRejectedValue(Object.assign(new Error('x'), { code: 'permission-denied' }));
     expect(await assignReportNo('final')).toBeNull();
