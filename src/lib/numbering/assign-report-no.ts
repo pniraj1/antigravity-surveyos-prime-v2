@@ -8,7 +8,10 @@ import { seedFor, type Series } from './next-number';
 /** Takes the next report number from the firm's shared counter. Null (with a toast) if it can't. */
 export async function assignReportNo(surveyType: string): Promise<string | null> {
   const firmUid = useAuthStore.getState().activeWorkspaceUid;
-  if (!firmUid) return null;
+  if (!firmUid) {
+    toast.error('Sign in to assign the number');
+    return null;
+  }
   const series: Series = surveyType === 'spot' ? 'report-spot' : 'report-final';
   const year = new Date().getFullYear();
   const seed = seedFor(useProfileStore.getState().profile, series, year);

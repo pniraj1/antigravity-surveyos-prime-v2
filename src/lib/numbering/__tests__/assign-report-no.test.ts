@@ -38,5 +38,6 @@ describe('assignReportNo', () => {
     useAuthStore.setState({ activeWorkspaceUid: '' });
     expect(await assignReportNo('final')).toBeNull();
     expect(takeNextNumber).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Sign in to assign the number');
   });
 });

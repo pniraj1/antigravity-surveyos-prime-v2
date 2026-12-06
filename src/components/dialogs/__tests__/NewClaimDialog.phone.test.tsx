@@ -32,7 +32,8 @@ vi.mock('@/lib/storage/claim-folder-store', () => ({ askForClaimFolder: (...a: u
 
 vi.mock('@/lib/navigation/viewport', () => ({ isNarrowViewport: () => false }));
 
-vi.mock('@/lib/numbering/assign-report-no', () => ({ assignReportNo: async () => 'R-1' }));
+const assignReportNo = vi.fn(async () => 'R-1');
+vi.mock('@/lib/numbering/assign-report-no', () => ({ assignReportNo: (...a: unknown[]) => assignReportNo(...(a as [])) }));
 vi.mock('@/stores/profile-store', () => ({
   useProfileStore: { getState: () => ({}) },
 }));
@@ -79,6 +80,7 @@ describe('NewClaimDialog from phone', () => {
     findRootFolder.mockReset().mockResolvedValue('root');
     loadDriveIndexStrict.mockReset().mockResolvedValue({});
     askForClaimFolder.mockClear();
+    assignReportNo.mockClear();
     useUIStore.setState({ isNewClaimDialogOpen: true, pendingPhoneFolder: null, activeTab: 'dashboard' });
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -141,6 +143,17 @@ describe('NewClaimDialog from phone', () => {
     expect(useUIStore.getState().pendingPhoneFolder).toEqual({ claimId: 'new-claim', folder: A });
     expect(askForClaimFolder).not.toHaveBeenCalled();
     expect(useUIStore.getState().activeTab).toBe('documents');
+  });
+
+  it('a second Create while the number is being taken does nothing', async () => {
+    let release!: (v: string) => void;
+    assignReportNo.mockImplementationOnce(() => new Promise<string>(r => { release = r; }));
+    await act(async () => { rows()[0].click(); });
+    await settle();
+    await create();
+    await create();
+    expect(assignReportNo).toHaveBeenCalledTimes(1);
+    await act(async () => { release('R-9'); });
   });
 
   it('a single typed match is picked and announced', async () => {

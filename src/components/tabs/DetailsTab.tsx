@@ -63,6 +63,8 @@ export function DetailsTab() {
   const { panelOpen, togglePanel, containerRef } = panel;
   const [reviewSheet, setReviewSheet] = useState<{ key: string; label: string; file: File } | null>(null);
 
+  const [takingNumber, setTakingNumber] = useState(false);
+  const takingNumberRef = useRef(false);
   const formAreaRef = useRef<HTMLDivElement>(null);
   const [unfilledCount, setUnfilledCount] = useState<number | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -351,9 +353,19 @@ export function DetailsTab() {
             </div>
             <button
               type="button"
+              disabled={takingNumber}
               onClick={async () => {
+                if (takingNumberRef.current) return;
                 if (currentClaim.reportNo && !confirm('Overwrite existing report number?')) return;
-                const next = await assignReportNo(currentClaim.surveyType);
+                takingNumberRef.current = true;
+                setTakingNumber(true);
+                let next: string | null;
+                try {
+                  next = await assignReportNo(currentClaim.surveyType);
+                } finally {
+                  takingNumberRef.current = false;
+                  setTakingNumber(false);
+                }
                 if (!next) return;
                 updateClaim({ reportNo: next });
                 if (currentClaim.surveyType === 'spot') {

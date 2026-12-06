@@ -161,6 +161,8 @@ export function NewClaimDialog() {
   const [picked, setPicked] = useState<ScanDriveFolderItem | null>(null);
   const [declined, setDeclined] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const creatingRef = useRef(false);
+  const [creating, setCreating] = useState(false);
 
   // One loader for the open check and the post-archive re-check; returns every claim for the phone-folder link check.
   const loadActive = async () => {
@@ -286,10 +288,19 @@ export function NewClaimDialog() {
   const shownFolders = (matches.length >= 1 ? matches : phoneFolders).slice(0, 5);
 
   const handleCreate = async () => {
+    if (creatingRef.current) return;
     if (!vehicleNo.trim()) return;
     if (dupState === 'duplicate' && !confirmed) return;
 
-    const reportNo = (await assignReportNo(surveyType)) ?? '';
+    creatingRef.current = true;
+    setCreating(true);
+    let reportNo: string;
+    try {
+      reportNo = (await assignReportNo(surveyType)) ?? '';
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
     newClaim(surveyType, vehicleType);
     useClaimStore.getState().updateVehicle({ registrationNumber: vehicleNo.toUpperCase() });
     useClaimStore.getState().updateClaim({ reportNo });
@@ -309,6 +320,7 @@ export function NewClaimDialog() {
   };
 
   const isCreateDisabled =
+    creating ||
     !vehicleNo.trim() ||
     dupState === 'checking' ||
     (dupState === 'duplicate' && !confirmed);
