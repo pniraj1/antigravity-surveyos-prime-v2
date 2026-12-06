@@ -52,6 +52,11 @@
 - Static export (`output:'export'`, `trailingSlash`). No server routes — nav stays client-side. `/landing` is a separate route.
 - Global chrome: `ClaimHeader` (always present) + `FloatingReportPreview` (all tabs except Reports). Account for both in any layout change.
 
+## 10. One app shell (2026-12-06)
+- **Sidebar `current` prop** (`Sidebar`): drives department mode in `DepartmentNav.tsx` and the picker's `aria-current`. Labels only changed ("Claims", "Fee bill"); AppTab IDs did not. Keep the IDs.
+- **`lastPlace` (ui-store, persisted, default `'all'`):** the place the user left from; `useLandOnLastPlace` reads it on landing. Persisted keys are a contract (section 6): add `lastPlace` to the list, never rename it.
+- **`nonMotorDirty` (ui-store, NOT persisted):** set by the open non-motor claim; sidebar and picker ask "Changes are not saved yet. Leave anyway?" before leaving. Do not persist it, or a stale flag blocks navigation after reload.
+
 ---
 
 ## Verification checklist (before merging ANY UI change)

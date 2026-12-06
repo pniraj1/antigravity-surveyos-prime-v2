@@ -1,3 +1,12 @@
+## 2026-12-06 (Claude Code) — One app shell (NOT DEPLOYED, NOT PUSHED, not browser-tested)
+- feat(shell): sidebar labels "Dashboard" → "Claims" and "Survey Fees Bill" → "Fee bill", new "FIRM" group. AppTab IDs and URLs unchanged. Motor-only people see only the label change.
+- feat(shell): `DepartmentPicker` replaces the `DepartmentSwitch` strip (button with `aria-expanded`, in-place list of links, `aria-current="page"`, Esc returns focus). Places helper `src/lib/navigation/places.ts`.
+- feat(shell): Sidebar `current` prop and department mode in `DepartmentNav.tsx` (Firm and Settings links to `/?tab=`; This claim: Report and Fee bill; New claim dialog portalled to body). Leaving a dirty non-motor claim asks "Changes are not saved yet. Leave anyway?" first.
+- feat(shell): `/w/{dept}` pages render inside the shell; ClaimEditor view comes from `?view=fee`; dirty flag published to ui-store `nonMotorDirty` (not persisted).
+- feat(shell): "All departments" on the Claims screen with an "Other departments" list (`OtherDepartmentsList.tsx`); persisted ui-store key `lastPlace` (default `all`) and landing hook `useLandOnLastPlace.ts`.
+- Earlier today, separately: clicking an invoice on the Invoices screen opens its claim's fee bill (`16cbcd97f`).
+- Commits `e6450cc04`..`f8190794e` on main (8 commits). test: `tsc --noEmit` clean; vitest 459 files passed, 1 skipped / 4,118 tests passing. Prime ↔ Scan impact: none.
+
 ## 2026-12-06 (Claude Code) — Staff rights, Piece 3 (DEPLOYED 2026-12-06 with invoice restyle + grey fixes — hosting + firestore:rules on -in; NOT PUSHED, not browser-tested; fix wave 7c91e3fb7)
 - feat(rights): admin sets a module ceiling per firm (`allowedModules` on the profile, admin-only; missing = everything). The owner sets per staff member: modules, `canAssignInvoice`, `canCancelInvoice`, `seesEarnings` on `team_members/{email}`. The firm-wide hide-earnings toggle is gone from Team management (old `hideEarnings` still decides the default). Rules: staff need `canAssignInvoice` to issue and `canCancelInvoice` to cancel (ownership checked against `firmOwnerUid`); the module ceiling is UI-only.
 - UI: sidebar, invoices and earnings follow the rights; departments and Motor New claim follow the ceiling and the staff modules ("{Dept} is not part of your plan.", "Motor is not part of your plan.", Profile switch off and disabled with "Not in your plan"; `enabledDepartments` is never rewritten, no data deleted). Existing motor claims stay openable. DepartmentSwitch omits the Motor link without the motor right.

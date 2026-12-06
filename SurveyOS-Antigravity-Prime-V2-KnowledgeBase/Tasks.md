@@ -1,3 +1,7 @@
+## Done: One app shell (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-12-06-one-app-shell.md` · **Spec:** `docs/superpowers/specs/2026-12-06-one-app-shell-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-one-app-shell.md` · Commits `e6450cc04`..`f8190794e` on main.
+- Open: owner try-out in the browser (picker, department pages in the shell, leave-unsaved prompt, Claims "Other departments" list, land on last place); deploy when approved. Prime ↔ Scan coupling: none.
+
 ## Done: Staff rights, Piece 3 (2026-12-06, Claude Code) — DEPLOYED 2026-12-06 (hosting + firestore:rules, -in, last commit 7c91e3fb7), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-06-staff-rights-piece-3.md` · **Plan:** `docs/superpowers/plans/2026-12-06-rights.md` · Commits `88ea9044e`..`be218eeb2` + Task 7.
 - Open: owner try-out (admin ceiling, Team section rights, staff sign-in sees only allowed departments/invoices/earnings); deployed with it: invoice restyle `be091587e`, theme greys `58c943802`, non-motor claims in the firm workspace `0448e0d32`.
