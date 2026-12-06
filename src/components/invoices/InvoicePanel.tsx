@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Hash, Loader2, ReceiptText } from 'lucide-react';
 import { toast } from 'sonner';
 import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/auth-store';
@@ -26,8 +26,11 @@ interface Props {
 
 type Form = { title: string; value: string } | null;
 
-const FIELD = 'w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground';
+const FIELD = 'w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30';
 const BTN = 'rounded-lg px-4 text-sm font-medium text-white';
+const GHOST = 'cursor-pointer rounded-lg border border-border bg-card px-4 text-sm text-foreground transition-colors duration-200 hover:bg-[var(--color-neutral-50)] disabled:cursor-not-allowed disabled:opacity-50';
+const LBL = 'flex flex-col gap-1 text-xs font-medium text-[var(--color-neutral-600)]';
+const LEGEND = 'text-xs font-semibold uppercase tracking-wide text-[var(--color-neutral-600)]';
 
 export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, onBillTo, amounts }: Props) {
   const firmUid = useAuthStore(s => s.activeWorkspaceUid);
@@ -111,52 +114,84 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
   const after = form?.value.trim() ? incrementReportNo(form.value.trim()) : null;
   const set = (k: keyof BillTo) => (e: { target: { value: string } }) => onBillTo({ ...billTo, [k]: e.target.value });
 
+  const gstinBad = !!billTo.gstin.trim() && !gstinLooksValid(billTo.gstin);
+
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-foreground">Invoice To</p>
-        <input aria-label="Office" placeholder="Office" value={billTo.office} onChange={set('office')} className={FIELD} style={{ minHeight: 44 }} />
-        <textarea aria-label="Address" placeholder="Address" value={billTo.address} onChange={set('address')} rows={2} className={`${FIELD} py-2`} />
-        <input aria-label="GSTIN" placeholder="GSTIN" value={billTo.gstin} onChange={set('gstin')} className={FIELD} style={{ minHeight: 44 }} />
-        {billTo.gstin.trim() && !gstinLooksValid(billTo.gstin) && (
-          <p className="text-[10px] text-muted-foreground">This GSTIN doesn&apos;t look right</p>
-        )}
-      </div>
-
-      {form ? (
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-foreground">{form.title}</p>
-          <input aria-label="Invoice number" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} className={FIELD} style={{ minHeight: 44 }} />
-          {form.value.trim() && (
-            <p className="text-[10px] text-muted-foreground">{after ? `After that: ${after}` : 'No running number found in this'}</p>
-          )}
-          <div className="flex gap-2">
-            <button type="button" onClick={confirmForm} disabled={busy || !form.value.trim()} className={BTN} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy || !form.value.trim() ? 0.5 : 1 }}>Confirm</button>
-            <button type="button" onClick={() => setForm(null)} disabled={busy} className="rounded-lg border border-border px-4 text-sm text-foreground" style={{ minHeight: 44 }}>Cancel</button>
-          </div>
+    <section aria-label="Invoice" className="overflow-hidden rounded-2xl border border-border bg-card">
+      <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3" style={{ background: 'var(--color-neutral-50)' }}>
+        <div className="flex items-center gap-2">
+          <ReceiptText size={16} className="text-primary" aria-hidden />
+          <h2 className="text-sm font-semibold text-foreground">Invoice</h2>
         </div>
-      ) : (
-        <button type="button" onClick={start} disabled={busy} className={`${BTN} flex items-center gap-2`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy ? 0.5 : 1 }}>
-          {busy && <Loader2 size={14} className="animate-spin" />}
-          {busy ? 'Getting number…' : 'Assign invoice number'}
-        </button>
-      )}
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${live ? 'bg-primary/10 text-primary' : 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]'}`}>
+          {live ? live.number : 'No number yet'}
+        </span>
+      </header>
 
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-foreground">This claim&apos;s invoices</p>
-        {error && <p className="text-xs text-muted-foreground">Invoices could not be loaded</p>}
-        {invoices.map(inv => (
-          <div key={inv.id} className="flex flex-wrap items-center gap-3 text-sm" style={inv.status === 'cancelled' ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>
-            <span className="font-medium">{inv.number}</span>
-            <input type="date" aria-label={`Date of ${inv.number}`} value={inv.date} onChange={e => changeDate(inv, e.target.value)} disabled={inv.status === 'cancelled'} className="rounded border border-border bg-card px-2 text-sm" />
-            <span>₹{formatRupees(inv.total)}</span>
-            <span className="text-xs text-muted-foreground">{inv.status}</span>
-            {inv.status === 'issued' && (
-              <button type="button" onClick={() => cancel(inv)} className="rounded-lg border border-border px-3 text-xs text-foreground" style={{ minHeight: 32 }}>Cancel</button>
-            )}
+      <div className="space-y-5 p-5">
+        <fieldset className="space-y-3">
+          <legend className={LEGEND}>Invoice To</legend>
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className={LBL}>Office
+              <input aria-label="Office" placeholder="e.g. IFFCO Tokio, Vadodara" value={billTo.office} onChange={set('office')} className={FIELD} style={{ minHeight: 44 }} />
+            </label>
+            <label className={LBL}>GSTIN
+              <input aria-label="GSTIN" placeholder="15 characters" value={billTo.gstin} onChange={set('gstin')} aria-invalid={gstinBad}
+                className={`${FIELD} font-mono uppercase tracking-wide ${gstinBad ? 'border-[var(--color-status-warning)]' : ''}`} style={{ minHeight: 44 }} />
+              {gstinBad && <span className="text-xs text-[var(--color-status-warning)]">This GSTIN doesn&apos;t look right</span>}
+            </label>
+            <label className={`${LBL} md:col-span-2`}>Address
+              <textarea aria-label="Address" placeholder="Office address" value={billTo.address} onChange={set('address')} rows={2} className={`${FIELD} py-2`} />
+            </label>
           </div>
-        ))}
+        </fieldset>
+
+        {form ? (
+          <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <p className="text-sm font-semibold text-foreground">{form.title}</p>
+            <input aria-label="Invoice number" placeholder="e.g. DIS/26-27/001" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} className={`${FIELD} font-mono`} style={{ minHeight: 44 }} autoFocus />
+            {form.value.trim() && (
+              <p className="text-xs text-[var(--color-neutral-600)]">{after ? `After that: ${after}` : 'No running number found in this'}</p>
+            )}
+            <div className="flex gap-2">
+              <button type="button" onClick={confirmForm} disabled={busy || !form.value.trim()} className={`${BTN} cursor-pointer transition-opacity duration-200 disabled:cursor-not-allowed`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy || !form.value.trim() ? 0.5 : 1 }}>Confirm</button>
+              <button type="button" onClick={() => setForm(null)} disabled={busy} className={GHOST} style={{ minHeight: 44 }}>Cancel</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={start} disabled={busy} className={`${BTN} flex cursor-pointer items-center gap-2 transition-opacity duration-200 disabled:cursor-not-allowed`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy ? 0.5 : 1 }}>
+            {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Hash size={14} aria-hidden />}
+            {busy ? 'Getting number…' : 'Assign invoice number'}
+          </button>
+        )}
+
+        <div className="space-y-2">
+          <p className={LEGEND}>This claim&apos;s invoices</p>
+          {error && <p className="text-xs text-[var(--color-status-danger)]">Invoices could not be loaded</p>}
+          {!error && invoices.length === 0 && <p className="text-xs text-[var(--color-neutral-600)]">None yet. The bill prints as DRAFT until a number is assigned.</p>}
+          {invoices.length > 0 && (
+            <ul className="divide-y divide-border rounded-xl border border-border">
+              {invoices.map(inv => {
+                const cancelled = inv.status === 'cancelled';
+                return (
+                  <li key={inv.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
+                    <span className={`font-mono font-medium ${cancelled ? 'text-[var(--color-neutral-600)] line-through' : 'text-foreground'}`}>{inv.number}</span>
+                    <input type="date" aria-label={`Date of ${inv.number}`} value={inv.date} onChange={e => changeDate(inv, e.target.value)} disabled={cancelled}
+                      className="rounded-lg border border-border bg-card px-2 text-sm disabled:opacity-60" style={{ minHeight: 36 }} />
+                    <span className={`ml-auto tabular-nums ${cancelled ? 'text-[var(--color-neutral-600)] line-through' : 'font-medium'}`}>₹{formatRupees(inv.total)}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${cancelled ? 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]' : 'bg-[var(--color-status-success)]/10 text-[var(--color-status-success)]'}`}>
+                      {cancelled ? 'Cancelled' : 'Issued'}
+                    </span>
+                    {!cancelled && (
+                      <button type="button" onClick={() => cancel(inv)} className={`${GHOST} text-xs`} style={{ minHeight: 36 }}>Cancel</button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
