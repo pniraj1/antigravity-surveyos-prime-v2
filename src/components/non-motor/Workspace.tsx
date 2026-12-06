@@ -10,6 +10,7 @@ import { useProfileStore } from '@/stores/profile-store';
 import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
 import { listNonMotorClaims } from '@/lib/non-motor/repo';
 import { Sidebar, MobileMenuButton } from '@/components/layout/sidebar';
+import { HelpDialog } from '@/components/onboarding/HelpDialog';
 import { NewNonMotorClaimDialog } from './NewNonMotorClaimDialog';
 import { ClaimEditor } from './ClaimEditor';
 import { Button } from '@/components/ui/button';
@@ -111,10 +112,12 @@ function WorkspaceInner({ dept }: { dept: Department }) {
   return (
     <div className="flex h-dvh overflow-hidden">
       <Sidebar current={dept} />
-      <MobileMenuButton />
-      <main className="flex-1 overflow-y-auto bg-background">
+      <MobileMenuButton alwaysShow />
+      {/* max-lg:pt-14 keeps page headers clear of the fixed phone menu button. */}
+      <main className="flex-1 overflow-y-auto bg-background max-lg:pt-14">
         <WorkspaceBody dept={dept} />
       </main>
+      <HelpDialog department />
     </div>
   );
 }

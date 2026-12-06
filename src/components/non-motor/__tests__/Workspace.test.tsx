@@ -24,6 +24,7 @@ vi.mock('@/lib/non-motor/repo', () => ({
 
 import { useProfileStore } from '@/stores/profile-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { useUIStore } from '@/stores/ui-store';
 vi.mock('@/components/layout/sidebar', () => ({
   Sidebar: ({ current }: { current: string }) => <nav data-testid="sidebar" data-current={current} />,
   MobileMenuButton: () => null,
@@ -150,5 +151,15 @@ describe('Workspace rights', () => {
     useProfileStore.getState().updateProfile({ enabledDepartments: [] });
     await render();
     expect(container.textContent).toContain('Marine is not part of your plan.');
+  });
+  it('mounts Help & Guide on department pages, without motor-only actions (Important 5)', async () => {
+    list.mockResolvedValue([]);
+    useUIStore.setState({ activeTab: 'documents' }); // a motor tab with a "Next" step
+    useUIStore.getState().setHelpDialogOpen(true);
+    await render();
+    expect(document.body.textContent).toContain('Help & Surveyor Guide');
+    expect(document.body.textContent).not.toContain('Start Tour');
+    expect(document.body.textContent).not.toContain('Next in workflow');
+    await act(async () => { useUIStore.getState().setHelpDialogOpen(false); });
   });
 });

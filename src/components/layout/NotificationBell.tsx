@@ -8,7 +8,8 @@ import { loadAnnouncements, countUnread, sanitizeLink, type Announcement } from 
 import { loadFeeSchedule, type FeeSchedule } from '@/lib/config/fee-schedule';
 import { schedulePromptNeeded } from '@/lib/config/fee-schedule-adopt';
 
-export function NotificationBell() {
+/** `onOpenProfile`: department pages have no motor tabs, so they navigate to /?tab=profile instead. */
+export function NotificationBell({ onOpenProfile }: { onOpenProfile?: () => void } = {}) {
   const { profile, updateProfile } = useProfileStore();
   const setActiveTab = useUIStore((s) => s.setActiveTab);
   const [open, setOpen] = useState(false);
@@ -57,7 +58,7 @@ export function NotificationBell() {
                 <div className="flex gap-2">
                   <button onClick={adoptGlobal} className="px-2.5 py-1 rounded-md text-[11px] font-medium text-white" style={{ background: 'var(--color-primary)', border: 'none', cursor: 'pointer' }}>Adopt</button>
                   <button onClick={keepMine} className="px-2.5 py-1 rounded-md text-[11px] font-medium" style={{ background: 'var(--color-neutral-100)', border: 'none', cursor: 'pointer' }}>Keep mine</button>
-                  <button onClick={() => { setActiveTab('profile'); setOpen(false); }} className="ml-auto px-2.5 py-1 rounded-md text-[11px] text-primary" style={{ background: 'none', border: 'none', cursor: 'pointer' }}>Open Profile</button>
+                  <button onClick={() => { setOpen(false); if (onOpenProfile) onOpenProfile(); else setActiveTab('profile'); }} className="ml-auto px-2.5 py-1 rounded-md text-[11px] text-primary" style={{ background: 'none', border: 'none', cursor: 'pointer' }}>Open Profile</button>
                 </div>
               </div>
             )}

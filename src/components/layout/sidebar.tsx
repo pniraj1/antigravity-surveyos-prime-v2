@@ -41,6 +41,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { signInWithGoogle, signOutUser } from '@/lib/firebase/auth';
 import { toast } from 'sonner';
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { claimProgress, tabMarks } from '@/lib/claims/progress';
@@ -114,6 +115,20 @@ const GROUP_LABELS: Record<string, string> = {
   output: 'DELIVERABLES',
   settings: 'SETTINGS',
 };
+
+/** Bell on department pages: "Open Profile" goes to the motor shell's Profile tab. */
+function DepartmentBell() {
+  const router = useRouter();
+  return (
+    <NotificationBell
+      onOpenProfile={() => {
+        if (!confirmLeave()) return;
+        useUIStore.getState().setSidebarMobileOpen(false);
+        router.push('/?tab=profile');
+      }}
+    />
+  );
+}
 
 /** Extractions the surveyor has already been nudged about, so the prompt
  *  fires once per document rather than on every navigation attempt. */
@@ -264,7 +279,7 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
             </div>
           )}
 
-          {!sidebarCollapsed && <NotificationBell />}
+          {!sidebarCollapsed && (isDept ? <DepartmentBell /> : <NotificationBell />)}
 
           <button
             onClick={toggleSidebar}
@@ -432,7 +447,7 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
               </div>
             ) : (
               <button
-                onClick={() => { signOutUser(); toast.success('Signed out'); }}
+                onClick={() => { if (!confirmLeave()) return; signOutUser(); toast.success('Signed out'); }}
                 className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-tint)] ${sidebarCollapsed ? 'justify-center' : ''}`}
                 title="Sign out"
               >
@@ -503,10 +518,11 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
   );
 }
 
-export function MobileMenuButton() {
+/** `alwaysShow`: department pages have no motor bottom bar, so the button is their only way to the menu. */
+export function MobileMenuButton({ alwaysShow = false }: { alwaysShow?: boolean } = {}) {
   // With a claim open, phones use the bottom bar's "More" instead; the floating
   // button would sit on top of the claim header.
-  const hasClaim = useClaimStore((s) => !!s.currentClaim);
+  const hasClaim = useClaimStore((s) => !!s.currentClaim) && !alwaysShow;
   return (
     <button
       aria-label="Open menu"

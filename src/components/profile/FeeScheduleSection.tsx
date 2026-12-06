@@ -98,7 +98,7 @@ export function FeeScheduleSection() {
             )}
           </div>
         )}
-        <p className="text-[10px] text-muted-foreground">Auto-fills the professional fee in the Survey Fees Bill from the repair estimate. You can still edit the fee per claim.</p>
+        <p className="text-[10px] text-muted-foreground">Auto-fills the professional fee in the Fee bill from the repair estimate. You can still edit the fee per claim.</p>
       </div>
     </div>
   );

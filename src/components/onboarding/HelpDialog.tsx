@@ -10,7 +10,8 @@ import { TAB_HELP, getNextClaimTab, getTabLabel } from '@/lib/onboarding/tab-hel
 import type { SurveyType } from '@/types/report';
 
 export interface HelpContentProps {
-  activeTab: AppTab;
+  /** null on department pages: no motor tab is on screen. */
+  activeTab: AppTab | null;
   surveyType?: SurveyType;
   onReplaySetup: () => void;
   onStartTour?: () => void;
@@ -18,13 +19,13 @@ export interface HelpContentProps {
 }
 
 export function HelpContent({ activeTab, surveyType, onReplaySetup, onStartTour, onGoNext }: HelpContentProps) {
-  const currentHelp = TAB_HELP[activeTab] || {
+  const currentHelp = (activeTab && TAB_HELP[activeTab]) || {
     title: 'SurveyOS Prime',
     what: 'Motor insurance survey management platform.',
     tip: 'Lead with less paperwork; AI drafts while the surveyor decides.',
   };
 
-  const nextTab = getNextClaimTab(activeTab, surveyType);
+  const nextTab = activeTab ? getNextClaimTab(activeTab, surveyType) : null;
 
   return (
     <div className="space-y-4 py-2 text-xs">
@@ -135,7 +136,8 @@ export function HelpContent({ activeTab, surveyType, onReplaySetup, onStartTour,
   );
 }
 
-export function HelpDialog() {
+/** `department`: mounted on /w/{dept}, where motor tabs, the tour and "Next" don't apply. */
+export function HelpDialog({ department = false }: { department?: boolean } = {}) {
   const isOpen = useUIStore((s) => s.isHelpDialogOpen);
   const setIsOpen = useUIStore((s) => s.setHelpDialogOpen);
   const activeTab = useUIStore((s) => s.activeTab);
@@ -146,13 +148,13 @@ export function HelpDialog() {
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogContent aria-label="Help and Surveyor Guide" className="sm:max-w-md max-h-[90dvh] overflow-y-auto print:hidden">
         <HelpContent
-          activeTab={activeTab}
+          activeTab={department ? null : activeTab}
           surveyType={claim?.surveyType}
           onReplaySetup={() => {
             setIsOpen(false);
             reopenSetupGuide();
           }}
-          onStartTour={() => {
+          onStartTour={department ? undefined : () => {
             setIsOpen(false);
             if (activeTab !== 'dashboard') {
               setActiveTab('dashboard');

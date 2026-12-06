@@ -93,4 +93,41 @@ describe('DepartmentPicker', () => {
     await act(async () => { link.dispatchEvent(ev); });
     expect(ev.defaultPrevented).toBe(true);
   });
+  it('shows the way back on / for a one-department person without motor (Important 4)', async () => {
+    rights.modules = ['marine'];
+    await render();
+    await act(async () => { button().click(); });
+    const links = Array.from(container.querySelectorAll('a'));
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/w/marine/']);
+  });
+
+  it('stays hidden for a one-department person on their department page', async () => {
+    rights.modules = ['marine'];
+    await act(async () => { root.render(<DepartmentPicker current="marine" />); });
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('choosing a place closes the phone drawer (Minor 3)', async () => {
+    useUIStore.getState().setSidebarMobileOpen(true);
+    await render();
+    await act(async () => { button().click(); });
+    const marine = container.querySelectorAll('a')[2];
+    await act(async () => { marine.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+    expect(useUIStore.getState().sidebarMobileOpen).toBe(false);
+  });
+
+  it('on / a department last place reads as All departments (Minor 5)', async () => {
+    useUIStore.setState({ lastPlace: 'marine' });
+    await render();
+    expect(button().textContent).toContain('All departments');
+  });
+
+  it('button name says Department in both states (Minor 11)', async () => {
+    await render();
+    expect(button().getAttribute('aria-label')).toBe('Department: Motor');
+    useUIStore.setState({ sidebarCollapsed: true });
+    await render();
+    expect(button().getAttribute('aria-label')).toBe('Department: Motor');
+    useUIStore.setState({ sidebarCollapsed: false });
+  });
 });

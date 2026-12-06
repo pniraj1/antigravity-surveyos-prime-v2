@@ -3,12 +3,15 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import { FileText, Plus, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUIStore } from '@/stores/ui-store';
 import { Button } from '@/components/ui/button';
 import { NewNonMotorClaimDialog } from '@/components/non-motor/NewNonMotorClaimDialog';
 import { useAuthStore } from '@/stores/auth-store';
+import { useClaimStore } from '@/stores/claim-store';
+import { useProfileStore } from '@/stores/profile-store';
+import { availableDepartments } from '@/lib/non-motor/departments';
 import { useRights } from '@/hooks/useRights';
 import { confirmLeave } from '@/lib/navigation/places';
 import { cn } from '@/lib/utils';
@@ -45,7 +48,10 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const router = useRouter();
   const params = useSearchParams();
   const uid = useAuthStore((s) => s.activeWorkspaceUid);
-  const { seesEarnings } = useRights();
+  const { seesEarnings, modules } = useRights();
+  const enabled = useProfileStore((s) => s.profile.enabledDepartments);
+  // Firestore rules don't check modules for nonMotorClaims, so this is the gate.
+  const allowed = availableDepartments(enabled, modules).includes(dept);
   const [creating, setCreating] = useState(false);
 
   const claimId = params?.get('claim') ?? null;
@@ -63,11 +69,12 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const go = (item: NavItem) => {
     if (!confirmLeave()) return;
     closeDrawer();
+    if (item.id === 'dashboard') useClaimStore.getState().closeClaim(); // as the motor sidebar's Claims does
     router.push(item.id === 'dashboard' ? '/' : `/?tab=${item.id}`);
   };
   const views = [
-    { id: 'report', label: 'Report' },
-    ...(seesEarnings ? [{ id: 'fee', label: 'Fee bill' }] : []),
+    { id: 'report', label: 'Report', Icon: FileText },
+    ...(seesEarnings ? [{ id: 'fee', label: 'Fee bill', Icon: Receipt }] : []),
   ];
   const view = params?.get('view') === 'fee' && seesEarnings ? 'fee' : 'report'; // the view actually shown
 
@@ -91,17 +98,19 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
 
   return (
     <>
-      <div className={cn('flex gap-2 px-4 py-4 border-b border-[var(--color-neutral-100)]', collapsed && 'flex-col items-center')}>
-        <Button onClick={startClaim} title="New claim" className="flex-1 justify-center gap-2">
-          <Plus size={14} />
-          {!collapsed && 'New claim'}
-        </Button>
-      </div>
+      {allowed && (
+        <div className={cn('flex gap-2 px-4 py-4 border-b border-[var(--color-neutral-100)]', collapsed && 'flex-col items-center')}>
+          <Button onClick={startClaim} title="New claim" className="flex-1 justify-center gap-2">
+            <Plus size={14} />
+            {!collapsed && 'New claim'}
+          </Button>
+        </div>
+      )}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-4">
         {section('main', 'FIRM')}
-        {claimId && !collapsed && (
+        {claimId && allowed && (
           <div>
-            {groupLabel('This claim')}
+            {!collapsed && groupLabel('This claim')}
             <div className="space-y-0.5">
               {views.map((v) => (
                 <button
@@ -111,9 +120,12 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
                     router.replace(`/w/${dept}/?claim=${claimId}&view=${v.id}`);
                   }}
                   aria-current={view === v.id ? 'page' : undefined}
-                  className={itemClass(view === v.id, false)}
+                  aria-label={collapsed ? v.label : undefined}
+                  title={v.label}
+                  className={itemClass(view === v.id, collapsed)}
                 >
-                  {v.label}
+                  <v.Icon size={15} className="shrink-0" />
+                  {!collapsed && <span className="truncate">{v.label}</span>}
                 </button>
               ))}
             </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { DEPARTMENTS } from '@/lib/non-motor/departments';
 import { listNonMotorClaims } from '@/lib/non-motor/repo';
@@ -11,16 +11,17 @@ type Loaded = Partial<Record<Department, NonMotorClaim[] | 'failed'>>;
 /** Claims from the other departments, merged newest first. Each department loads (and retries) on its own. */
 export function OtherDepartmentsList({ uid, departments }: { uid: string; departments: Department[] }) {
   const [loaded, setLoaded] = useState<Loaded>({});
+  const generation = useRef(0); // bumped when uid/departments change; older answers are dropped
 
   const load = useCallback((d: Department) => {
-    listNonMotorClaims(uid, d).then(
-      (claims) => setLoaded((l) => ({ ...l, [d]: claims })),
-      () => setLoaded((l) => ({ ...l, [d]: 'failed' })),
-    );
+    const g = generation.current;
+    const keep = (v: NonMotorClaim[] | 'failed') => { if (generation.current === g) setLoaded((l) => ({ ...l, [d]: v })); };
+    listNonMotorClaims(uid, d).then(keep, () => keep('failed'));
   }, [uid]);
 
   const key = departments.join(',');
   useEffect(() => {
+    generation.current += 1;
     setLoaded({});
     departments.forEach(load);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for departments
@@ -61,6 +62,9 @@ export function OtherDepartmentsList({ uid, departments }: { uid: string; depart
         </ul>
       )}
       {pending && <p className="text-sm text-[var(--color-neutral-600)]">Loading claims...</p>}
+      {!pending && failed.length === 0 && rows.length === 0 && (
+        <p className="text-sm text-[var(--color-neutral-600)]">No claims in other departments yet.</p>
+      )}
     </div>
   );
 }

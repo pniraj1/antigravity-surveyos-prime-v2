@@ -65,4 +65,20 @@ describe('OtherDepartmentsList', () => {
     await render([]);
     expect(container.innerHTML).toBe('');
   });
+  it('says so when every department loaded empty (Minor 8)', async () => {
+    list.mockResolvedValue([]);
+    await render(['marine', 'fire']);
+    expect(container.textContent).toContain('No claims in other departments yet.');
+  });
+
+  it('drops answers for the previous firm when uid changes (Minor 7)', async () => {
+    let answerOld!: (v: unknown) => void;
+    list.mockImplementation((u: string) =>
+      u === 'u1' ? new Promise((r) => { answerOld = r; }) : Promise.resolve([claim('n1', 'New Firm Co', 1, 'marine')]));
+    await render(['marine']);
+    await act(async () => { root.render(<OtherDepartmentsList uid="u2" departments={['marine']} />); });
+    await act(async () => { answerOld([claim('o1', 'Old Firm Co', 2, 'marine')]); });
+    expect(container.textContent).toContain('New Firm Co');
+    expect(container.textContent).not.toContain('Old Firm Co');
+  });
 });

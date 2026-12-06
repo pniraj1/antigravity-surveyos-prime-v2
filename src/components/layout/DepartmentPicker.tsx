@@ -22,7 +22,8 @@ interface DepartmentPickerProps {
   onBeforeLeave?: () => boolean;
 }
 
-/** Navigation disclosure: a button that reveals links to each place. Renders nothing with fewer than 2 places. */
+/** Navigation disclosure: a button that reveals links to each place. Renders nothing with fewer than 2 places,
+ *  unless the person is somewhere outside their places (e.g. on / without motor), so they can get back. */
 export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerProps) {
   const enabled = useProfileStore((s) => s.profile.enabledDepartments);
   const collapsed = useUIStore((s) => s.sidebarCollapsed);
@@ -34,9 +35,10 @@ export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerPro
   const listId = useId();
 
   const places = placesFor(modules, enabled, { withAll: true });
-  if (places.length < 2) return null;
-  // On / the sidebar passes 'motor'; the stored choice says whether that is Motor or All departments.
-  const shown: Place = current === 'motor' && lastPlace === 'all' ? 'all' : current;
+  if (places.length === 0 || (places.length < 2 && places.includes(current))) return null;
+  // On / the sidebar passes 'motor'. Unless Motor was chosen, / is the All departments screen
+  // (also after a Firm link from a department, where lastPlace is still that department).
+  const shown: Place = current === 'motor' && lastPlace !== 'motor' && places.includes('all') ? 'all' : current;
 
   const CurrentIcon = placeIcon(shown);
   const onKeyDown = (e: KeyboardEvent) => {
@@ -52,7 +54,7 @@ export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerPro
         type="button"
         aria-expanded={open}
         aria-controls={listId}
-        aria-label={collapsed ? `Department: ${placeLabel(shown)}` : undefined}
+        aria-label={`Department: ${placeLabel(shown)}`}
         title={collapsed ? placeLabel(shown) : undefined}
         onClick={() => setOpen((o) => !o)}
         className={cn(
@@ -87,6 +89,7 @@ export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerPro
                   }
                   setLastPlace(p);
                   setOpen(false);
+                  useUIStore.getState().setSidebarMobileOpen(false);
                 }}
                 className={cn(
                   'flex items-center gap-2 min-h-9 rounded-md px-2.5 text-sm transition-colors',

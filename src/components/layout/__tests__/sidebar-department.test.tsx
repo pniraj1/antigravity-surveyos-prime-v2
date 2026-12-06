@@ -24,9 +24,19 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+const signOutUser = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/firebase/auth', () => ({ signOutUser, signInWithGoogle: vi.fn() }));
+// The real bell only shows "Open Profile" for a fee-schedule prompt; this stand-in exposes the hook-up.
+vi.mock('../NotificationBell', () => ({
+  NotificationBell: ({ onOpenProfile }: { onOpenProfile?: () => void }) => (
+    <button onClick={onOpenProfile}>Open Profile</button>
+  ),
+}));
+
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Sidebar } from '../sidebar';
+import { Sidebar, MobileMenuButton } from '../sidebar';
+import { useProfileStore } from '@/stores/profile-store';
 import { useUIStore } from '@/stores/ui-store';
 import { useClaimStore } from '@/stores/claim-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -54,6 +64,10 @@ beforeEach(() => {
   nav.replace.mockClear();
   nav.search = '';
   rights.seesEarnings = true;
+  rights.modules = ['motor', 'marine', 'invoicing'];
+  useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
+  useUIStore.setState({ sidebarCollapsed: false });
+  signOutUser.mockClear();
   useUIStore.getState().setNonMotorDirty(false);
   useClaimStore.setState({
     currentClaim: { surveyType: 'Final', vehicle: { registrationNumber: 'MH12AB1234' } } as never,
@@ -170,5 +184,53 @@ describe('Sidebar in a department', () => {
     await render('marine');
     const report = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Report')!;
     expect(report.getAttribute('aria-current')).toBe('page');
+  });
+  it('offers no New claim or claim views on a department the person may not use (Important 2)', async () => {
+    rights.modules = ['motor', 'invoicing'];
+    nav.search = 'claim=c1';
+    await render('marine');
+    expect(has('New claim')).toBe(false);
+    expect(has('Report')).toBe(false);
+    expect(has('Invoices')).toBe(true);
+  });
+
+  it('phone menu button stays visible on department pages with a motor claim loaded (Important 3)', async () => {
+    await act(async () => { root.render(<><MobileMenuButton alwaysShow /><MobileMenuButton /></>); });
+    const [dept, motor] = Array.from(container.querySelectorAll('button[aria-label="Open menu"]'));
+    expect(dept.className).not.toContain('max-md:hidden');
+    expect(motor.className).toContain('max-md:hidden');
+  });
+
+  it("the bell's Open Profile goes to /?tab=profile on a department page (Important 5)", async () => {
+    await render('marine');
+    await click('Open Profile');
+    expect(nav.push).toHaveBeenCalledWith('/?tab=profile');
+  });
+
+  it('Sign out asks before leaving unsaved work (Minor 1)', async () => {
+    useAuthStore.setState({ isAuthenticated: true, user: { uid: 'u1', email: 'a@b.c' } } as never);
+    useUIStore.getState().setNonMotorDirty(true);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await render('marine');
+    await click('Sign out');
+    expect(signOutUser).not.toHaveBeenCalled();
+    useAuthStore.setState({ isAuthenticated: false, user: null } as never);
+  });
+
+  it('collapsed sidebar still offers Report and Fee bill as named icons (Minor 2)', async () => {
+    useUIStore.setState({ sidebarCollapsed: true });
+    nav.search = 'claim=c1';
+    await render('marine');
+    const fee = container.querySelector('button[aria-label="Fee bill"]') as HTMLButtonElement;
+    expect(container.querySelector('button[aria-label="Report"]')).not.toBeNull();
+    expect(fee.title).toBe('Fee bill');
+    await act(async () => { fee.click(); });
+    expect(nav.replace).toHaveBeenCalledWith('/w/marine/?claim=c1&view=fee');
+  });
+
+  it('Firm Claims closes the loaded motor claim, as the motor Claims does (Minor 6)', async () => {
+    await render('marine');
+    await click('Claims');
+    expect(useClaimStore.getState().currentClaim).toBeNull();
   });
 });
