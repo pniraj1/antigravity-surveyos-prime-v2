@@ -45,7 +45,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { claimProgress, tabMarks } from '@/lib/claims/progress';
 import { SidebarClaimProgress } from './SidebarClaimProgress';
-import { DepartmentSwitch } from '@/components/non-motor/DepartmentSwitch';
+import { DepartmentPicker } from '@/components/layout/DepartmentPicker';
 import { useRights } from '@/hooks/useRights';
 
 export interface NavItem {
@@ -216,7 +216,7 @@ export function Sidebar() {
           lg:relative lg:translate-x-0
         `}
       >
-        <DepartmentSwitch current="motor" />
+        <DepartmentPicker current="motor" />
 
         {/* ─── Brand Header ──────────────────────────────── */}
         <div
