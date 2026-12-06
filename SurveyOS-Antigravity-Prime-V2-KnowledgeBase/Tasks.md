@@ -1,11 +1,11 @@
-## Done: Invoices, Piece 2 (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+## Done: Invoices, Piece 2 (2026-12-06, Claude Code) — DEPLOYED 2026-12-06 (hosting + firestore:rules, -in), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-06-invoices-piece-2.md` · **Spec:** `docs/superpowers/specs/2026-12-06-shared-numbers-and-invoices-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-invoices.md`.
-- Open: owner try-out (assign on a motor and a non-motor bill, cancel, Invoices screen, Excel); deploy needs hosting AND `firestore:rules` on project surveyos-v2-antigravity-in; Piece 3 (rights) needs a plan.
+- Open: owner try-out (assign on a motor and a non-motor bill, cancel, Invoices screen, Excel); deployed 2026-12-06 (last commit `20d8b5ac7`); Piece 3 (rights) needs a plan.
 - Prime <-> Scan coupling: none.
 
-## Done: Shared report-number counter, Piece 1 (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+## Done: Shared report-number counter, Piece 1 (2026-12-06, Claude Code) — DEPLOYED 2026-12-06 with Piece 2, NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-06-shared-number-counter-piece-1.md` · **Spec:** `docs/superpowers/specs/2026-12-06-shared-numbers-and-invoices-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-shared-number-counter.md` · Commits `af296ea75`, `e48bed06c`, `8e6af9f8b`, `afe5e3f2c` + Profile "Next number" card.
-- Open: owner try-out of Profile -> Next number and a new report; deploy (hosting only; staff writes to `counters/*` already verified on the emulator under the existing catch-all rule); Pieces 2-3 (invoice series, rights) not started.
+- Open: owner try-out of Profile -> Next number and a new report; deployed 2026-12-06; Piece 2 done, Piece 3 (rights) not started.
 - Prime <-> Scan coupling: none.
 
 ## Done: Non-motor Plan 1 — foundation + Marine (2026-11-22, Claude Code) — DEPLOYED 2026-11-22 (hosting only, live chunk 05xx0coz0~zeo.js), NOT PUSHED, NOT BROWSER-TESTED
