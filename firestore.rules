@@ -144,13 +144,26 @@ service cloud.firestore {
         (request.auth.token.email != null && request.auth.token.email.lower() == email.lower()) ||
         (resource != null && resource.data.firmOwnerUid == request.auth.uid)
       );
+      // Create only fires when no doc exists, so an owner can invite a NEW email
+      // but can never take over a record that belongs to another firm.
       allow create: if isAdmin() || (
         isSignedIn() && request.resource.data.firmOwnerUid == request.auth.uid
       );
+      // Owner: may edit only their own firm's record, and never move it to another firm.
+      // Member (doc id == their own email): may only accept/decline (TeamInvitationDialog).
       allow update: if isAdmin() || (
         isSignedIn() && (
-          (resource != null && resource.data.firmOwnerUid == request.auth.uid) ||
-          request.resource.data.firmOwnerUid == request.auth.uid
+          (
+            resource.data.firmOwnerUid == request.auth.uid &&
+            request.resource.data.firmOwnerUid == resource.data.firmOwnerUid
+          ) || (
+            request.auth.token.email != null &&
+            request.auth.token.email.lower() == email &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'acceptedAt', 'declinedAt', 'assistantUid']) &&
+            request.resource.data.status in ['active', 'declined'] &&
+            request.resource.data.get('assistantUid', request.auth.uid) == request.auth.uid
+          )
         )
       );
       allow delete: if isAdmin() || (
