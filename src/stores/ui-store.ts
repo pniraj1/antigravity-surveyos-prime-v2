@@ -52,6 +52,8 @@ interface UIState {
   pendingPhoneFolder: { claimId: string; folder: ScanDriveFolderItem } | null;
   isClaimsListOpen: boolean;
   isHelpDialogOpen: boolean;
+  /** A non-motor claim has unsaved edits. Not persisted. */
+  nonMotorDirty: boolean;
 
   // ─── Connection Status ──────────────────────────────
   isOnline: boolean;
@@ -81,6 +83,7 @@ interface UIState {
   setPendingPhoneFolder: (v: UIState['pendingPhoneFolder']) => void;
   setClaimsListOpen: (open: boolean) => void;
   setHelpDialogOpen: (open: boolean) => void;
+  setNonMotorDirty: (v: boolean) => void;
   setOnline: (online: boolean) => void;
   setDriveConnected: (connected: boolean, email?: string) => void;
   setSaveStatus: (status: UIState['saveStatus']) => void;
@@ -105,6 +108,7 @@ export const useUIStore = create<UIState>()(
       pendingPhoneFolder: null,
       isClaimsListOpen: false,
       isHelpDialogOpen: false,
+      nonMotorDirty: false,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
       isDriveConnected: false,
       driveEmail: '',
@@ -133,6 +137,8 @@ export const useUIStore = create<UIState>()(
       setClaimsListOpen: (open) => set({ isClaimsListOpen: open }),
 
       setHelpDialogOpen: (open) => set({ isHelpDialogOpen: open }),
+
+      setNonMotorDirty: (v) => set({ nonMotorDirty: v }),
 
       setOnline: (online) => set({ isOnline: online }),
 

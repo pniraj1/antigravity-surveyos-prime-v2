@@ -1,3 +1,4 @@
+import { useUIStore } from '@/stores/ui-store';
 import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
 import type { AppModule } from '@/lib/rights/rights';
 import type { Department } from '@/types/non-motor';
@@ -25,4 +26,9 @@ export function placeLabel(p: Place): string {
   if (p === 'all') return 'All departments';
   if (p === 'motor') return 'Motor';
   return DEPARTMENTS[p].label;
+}
+
+/** False when a non-motor claim has unsaved edits and the surveyor chooses to stay. */
+export function confirmLeave(): boolean {
+  return !useUIStore.getState().nonMotorDirty || window.confirm('Changes are not saved yet. Leave anyway?');
 }

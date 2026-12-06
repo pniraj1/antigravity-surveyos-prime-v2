@@ -46,6 +46,9 @@ import { cn } from '@/lib/utils';
 import { claimProgress, tabMarks } from '@/lib/claims/progress';
 import { SidebarClaimProgress } from './SidebarClaimProgress';
 import { DepartmentPicker } from '@/components/layout/DepartmentPicker';
+import { DepartmentNav } from '@/components/layout/DepartmentNav';
+import { confirmLeave } from '@/lib/navigation/places';
+import type { Department } from '@/types/non-motor';
 import { useRights } from '@/hooks/useRights';
 
 export interface NavItem {
@@ -116,7 +119,7 @@ const GROUP_LABELS: Record<string, string> = {
  *  fires once per document rather than on every navigation attempt. */
 const nudgedJobs = new Set<string>();
 
-export function Sidebar() {
+export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department }) {
   const [mounted, setMounted] = useState(false);
   const { activeTab, setActiveTab, sidebarCollapsed, sidebarMobileOpen, toggleSidebar, isOnline, isDriveConnected, driveEmail } = useUIStore();
   const { setNewClaimDialogOpen, setClaimsListOpen } = useUIStore();
@@ -135,6 +138,15 @@ export function Sidebar() {
   const conflictsCount = currentClaim ? getConflictFields(currentClaim).length : 0;
   const marks = currentClaim ? tabMarks(claimProgress(currentClaim)) : {};
   const groups = ['main', 'claim', 'output', 'settings'] as const;
+  const isDept = current !== 'motor';
+  // Department pages show only Firm and Settings, filtered exactly like the motor list below.
+  const deptItems = NAV_ITEMS.filter((item) => {
+    if (item.group !== 'main' && item.group !== 'settings') return false;
+    if ((item.id === 'fees' || item.id === 'payment-reconciliation' || item.id === 'invoices') && shouldHideFees(isTeamMember, hideEarnings)) return false;
+    if (item.id === 'invoices' && !rights.modules.includes('invoicing')) return false;
+    if (item.adminOnly && !profile.isAdmin) return false;
+    return isNavItemVisible(item.id, undefined);
+  });
 
   const handleTabChange = (targetTab: AppTab) => {
     // Landing page is a separate route
@@ -216,7 +228,7 @@ export function Sidebar() {
           lg:relative lg:translate-x-0
         `}
       >
-        <DepartmentPicker current="motor" />
+        <DepartmentPicker current={current} onBeforeLeave={confirmLeave} />
 
         {/* ─── Brand Header ──────────────────────────────── */}
         <div
@@ -262,6 +274,9 @@ export function Sidebar() {
           </button>
         </div>
 
+        {isDept ? (
+          <DepartmentNav dept={current} items={deptItems} collapsed={sidebarCollapsed} />
+        ) : (<>
         {/* ─── Quick Actions ────────────────────────────── */}
         <div
           className={`flex gap-2 px-4 py-4 border-b border-[var(--color-neutral-100)] ${sidebarCollapsed ? 'flex-col items-center' : ''}`}
@@ -399,6 +414,7 @@ export function Sidebar() {
             );
           })}
         </nav>
+        </>)}
 
         {/* ─── Footer: Auth + Status ────────────────────── */}
         <div

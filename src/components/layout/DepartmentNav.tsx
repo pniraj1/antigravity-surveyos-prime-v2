@@ -1,0 +1,120 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { NewNonMotorClaimDialog } from '@/components/non-motor/NewNonMotorClaimDialog';
+import { useAuthStore } from '@/stores/auth-store';
+import { useRights } from '@/hooks/useRights';
+import { confirmLeave } from '@/lib/navigation/places';
+import { cn } from '@/lib/utils';
+import type { Department } from '@/types/non-motor';
+import type { NavItem } from './sidebar';
+
+const itemClass = (active: boolean, collapsed: boolean) =>
+  cn(
+    'w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm relative transition-colors',
+    collapsed && 'justify-center',
+    active
+      ? 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-900)] font-medium'
+      : 'text-[var(--color-neutral-600)] hover:bg-[var(--color-neutral-50)] hover:text-[var(--color-neutral-900)]',
+  );
+
+const groupLabel = (text: string) => (
+  <div
+    className="px-3 pb-2 text-[9px] font-medium uppercase tracking-[0.25em] text-[var(--color-neutral-400)]"
+    style={{ opacity: 0.6 }}
+  >
+    {text}
+  </div>
+);
+
+interface Props {
+  dept: Department;
+  /** Firm and Settings items already filtered by the same rules as the motor list. */
+  items: NavItem[];
+  collapsed: boolean;
+}
+
+/** Sidebar body on department pages: New claim, Firm/Settings links, and the open claim's views. */
+export function DepartmentNav({ dept, items, collapsed }: Props) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const uid = useAuthStore((s) => s.activeWorkspaceUid);
+  const { seesEarnings } = useRights();
+  const [creating, setCreating] = useState(false);
+
+  const claimId = params?.get('claim') ?? null;
+  const view = params?.get('view') === 'fee' ? 'fee' : 'report';
+
+  const go = (item: NavItem) => {
+    if (!confirmLeave()) return;
+    router.push(item.id === 'dashboard' ? '/' : `/?tab=${item.id}`);
+  };
+  const views = [
+    { id: 'report', label: 'Report' },
+    ...(seesEarnings ? [{ id: 'fee', label: 'Fee bill' }] : []),
+  ];
+
+  const section = (group: NavItem['group'], title?: string) => {
+    const list = items.filter((i) => i.group === group);
+    if (!list.length) return null;
+    return (
+      <div key={group}>
+        {title && !collapsed && groupLabel(title)}
+        <div className="space-y-0.5">
+          {list.map((item) => (
+            <button key={item.id} onClick={() => go(item)} title={item.tooltip || item.label} className={itemClass(false, collapsed)}>
+              <span>{item.icon}</span>
+              {!collapsed && <span className="truncate">{item.label}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <div className={cn('flex gap-2 px-4 py-4 border-b border-[var(--color-neutral-100)]', collapsed && 'flex-col items-center')}>
+        <Button onClick={() => setCreating(true)} title="New claim" className="flex-1 justify-center gap-2">
+          <Plus size={14} />
+          {!collapsed && 'New claim'}
+        </Button>
+      </div>
+      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-4">
+        {section('main', 'FIRM')}
+        {claimId && !collapsed && (
+          <div>
+            {groupLabel('This claim')}
+            <div className="space-y-0.5">
+              {views.map((v) => (
+                <button
+                  key={v.id}
+                  onClick={() => router.replace(`/w/${dept}/?claim=${claimId}&view=${v.id}`)}
+                  aria-current={view === v.id ? 'page' : undefined}
+                  className={itemClass(view === v.id, false)}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {section('settings', 'SETTINGS')}
+      </nav>
+      {creating && uid && (
+        <NewNonMotorClaimDialog
+          uid={uid}
+          dept={dept}
+          onClose={() => setCreating(false)}
+          onCreated={(c) => {
+            setCreating(false);
+            router.push(`/w/${dept}/?claim=${c.id}`);
+          }}
+        />
+      )}
+    </>
+  );
+}
