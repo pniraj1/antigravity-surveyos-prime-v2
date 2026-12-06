@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const m = vi.hoisted(() => ({
+  issueInvoice: vi.fn(), cancelInvoice: vi.fn(), setInvoiceDate: vi.fn(), watchClaimInvoices: vi.fn(),
+  getRememberedBillTo: vi.fn(), rememberBillTo: vi.fn(), readCounter: vi.fn(), setNextNumber: vi.fn(),
+}));
+vi.mock('@/lib/invoices/repo', async () => ({
+  ...(await vi.importActual<object>('@/lib/invoices/repo')), ...m,
+}));
+vi.mock('@/lib/numbering/counter', () => ({ readCounter: m.readCounter, setNextNumber: m.setNextNumber }));
+vi.mock('@/lib/firebase/config', () => ({ db: {} }));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { error: toastError, success: vi.fn() } }));
+
+import { InvoicePanel } from '../InvoicePanel';
+import { useAuthStore } from '@/stores/auth-store';
+
+const amounts = { taxable: 100, cgst: 9, sgst: 9, igst: 0, total: 118 };
+const liveInv = { id: 'i1', number: 'DIS/26-27/834', date: '2026-12-01', status: 'issued', total: 118 };
+let container: HTMLDivElement;
+let root: Root;
+
+function render(billTo = { office: 'Pune', address: '', gstin: '' }, onBillTo = vi.fn()) {
+  act(() => {
+    root.render(<InvoicePanel claimId="c1" claimKind="motor" claimLabel="MH01" insurer="NIA" billTo={billTo} onBillTo={onBillTo} amounts={amounts} />);
+  });
+}
+const button = (text: string) => [...container.querySelectorAll('button')].find(b => b.textContent === text) as HTMLButtonElement;
+const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+const click = async (b: HTMLElement) => { await act(async () => { b.click(); }); await flush(); };
+function type(el: HTMLInputElement, value: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+const watching = (list: unknown[]) => m.watchClaimInvoices.mockImplementation((_d, _f, _c, cb) => { cb(list); return () => {}; });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useAuthStore.setState({ activeWorkspaceUid: 'ownerA', user: { email: 'staff@x.com' } as never });
+  m.getRememberedBillTo.mockResolvedValue(null);
+  m.rememberBillTo.mockResolvedValue(undefined);
+  m.issueInvoice.mockResolvedValue({ id: 'n', number: 'DIS/26-27/873' });
+  watching([]);
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
+
+describe('InvoicePanel', () => {
+  it('first invoice asks for the number and shows the preview', async () => {
+    m.readCounter.mockResolvedValue(undefined);
+    render();
+    await click(button('Assign invoice number'));
+    expect(container.textContent).toContain('First invoice number?');
+    type(container.querySelector('input[aria-label="Invoice number"]')!, 'DIS/26-27/873');
+    expect(container.textContent).toContain('After that: DIS/26-27/874');
+    await click(button('Confirm'));
+    expect(m.setNextNumber).toHaveBeenCalledWith({}, 'ownerA', 'invoice', 'DIS/26-27/873');
+    expect(m.issueInvoice).toHaveBeenCalledTimes(1);
+    expect(m.rememberBillTo).toHaveBeenCalled();
+  });
+
+  it('no prompt when the counter has a next number', async () => {
+    m.readCounter.mockResolvedValue({ next: 'DIS/26-27/900' });
+    render();
+    await click(button('Assign invoice number'));
+    expect(m.issueInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before a second invoice on the same claim', async () => {
+    watching([liveInv]);
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    window.confirm = confirm;
+    render();
+    await click(button('Assign invoice number'));
+    expect(confirm).toHaveBeenCalledWith('This claim already has DIS/26-27/834. Assign another?');
+    expect(m.issueInvoice).not.toHaveBeenCalled();
+  });
+
+  it('cancel with prompt null does nothing', async () => {
+    watching([liveInv]);
+    window.prompt = vi.fn(() => null);
+    render();
+    await click(button('Cancel'));
+    expect(m.cancelInvoice).not.toHaveBeenCalled();
+  });
+
+  it('cancel with a reason calls cancelInvoice', async () => {
+    watching([liveInv]);
+    window.prompt = vi.fn(() => 'wrong party');
+    render();
+    await click(button('Cancel'));
+    expect(m.cancelInvoice).toHaveBeenCalledWith({}, 'ownerA', liveInv, 'staff@x.com', 'wrong party');
+  });
+
+  it('bad GSTIN shows a note but Assign stays enabled', () => {
+    render({ office: 'Pune', address: '', gstin: '27ABC' });
+    expect(container.textContent).toContain("This GSTIN doesn't look right");
+    expect(button('Assign invoice number').disabled).toBe(false);
+  });
+
+  it('duplicate number opens the form with the toast', async () => {
+    m.readCounter.mockResolvedValue({ next: 'DIS/26-27/873' });
+    m.issueInvoice.mockRejectedValue(Object.assign(new Error('Invoice number DIS/26-27/873 is already used'), { code: 'duplicate-number' }));
+    render();
+    await click(button('Assign invoice number'));
+    expect(toastError).toHaveBeenCalledWith('DIS/26-27/873 is already used — enter a later invoice number');
+    expect(container.querySelector('input[aria-label="Invoice number"]')).toBeTruthy();
+  });
+
+  it('failed watch shows a message', () => {
+    m.watchClaimInvoices.mockImplementation((_d, _f, _c, _cb, onErr) => { onErr(new Error('x')); return () => {}; });
+    render();
+    expect(container.textContent).toContain('Invoices could not be loaded');
+  });
+
+  it('remembered Invoice To fills an empty office', async () => {
+    m.getRememberedBillTo.mockResolvedValue({ office: 'Remembered', address: '', gstin: '' });
+    const onBillTo = vi.fn();
+    render({ office: '', address: '', gstin: '' }, onBillTo);
+    await flush();
+    expect(onBillTo).toHaveBeenCalledWith({ office: 'Remembered', address: '', gstin: '' });
+  });
+
+  it('rememberBillTo failing keeps the assign and toasts', async () => {
+    m.readCounter.mockResolvedValue({ next: 'x' });
+    m.rememberBillTo.mockRejectedValue(new Error('x'));
+    render();
+    await click(button('Assign invoice number'));
+    expect(m.issueInvoice).toHaveBeenCalledTimes(1);
+    expect(toastError).toHaveBeenCalled();
+  });
+});
