@@ -34,7 +34,7 @@
 - `BroadcastChannel('surveyos_claims_sync')` + message `'CLAIMS_UPDATED'` used in 7 files (Dashboard, NewClaimDialog, useClaimsLoader, firebase/sync, storage/indexeddb, drive/index, BankReconcileDialog). Keep the name + message; keep posting on save/archive/delete if the dashboard/claim-list is rebuilt.
 
 ## 6. Persistence keys are contracts (both)
-- localStorage `surveyos-ui-storage` (partialized: `sidebarCollapsed`, `currentClaimId`, `isDriveConnected`, `driveEmail`).
+- localStorage `surveyos-ui-storage` (partialized: `sidebarCollapsed`, `currentClaimId`, `isDriveConnected`, `driveEmail`, `lastPlace`).
 - IndexedDB `DB_VERSION = 4`: stores `claimMeta`, `claims`, `tombstones`, `pushedAt`, `driveFileCache`.
 - sessionStorage `evidence_${claimId}_${docType}` (AI evidence viewer; cleared on archive).
 - Don't rename keys or change shapes without a migration.
@@ -54,7 +54,7 @@
 
 ## 10. One app shell (2026-12-06)
 - **Sidebar `current` prop** (`Sidebar`): drives department mode in `DepartmentNav.tsx` and the picker's `aria-current`. Labels only changed ("Claims", "Fee bill"); AppTab IDs did not. Keep the IDs.
-- **`lastPlace` (ui-store, persisted, default `'all'`):** the place the user left from; `useLandOnLastPlace` reads it on landing. Persisted keys are a contract (section 6): add `lastPlace` to the list, never rename it.
+- **`lastPlace` (ui-store, persisted, default `'all'`):** the place the user left from; `useLandOnLastPlace` (called from `app/page.tsx`, before `Dashboard` mounts, once per page load and only when the first document load was bare `/`) reads it on landing. Persisted keys are a contract (section 6, listed there): never rename it.
 - **`nonMotorDirty` (ui-store, NOT persisted):** set by the open non-motor claim; sidebar and picker ask "Changes are not saved yet. Leave anyway?" before leaving. Do not persist it, or a stale flag blocks navigation after reload.
 
 ---
