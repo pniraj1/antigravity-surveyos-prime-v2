@@ -153,4 +153,22 @@ describe('Sidebar in a department', () => {
     expect(form.closest('aside')).toBeNull();
     expect(form.closest('.fixed')?.parentElement).toBe(document.body);
   });
+
+  it('New claim asks before leaving unsaved work and opens nothing on cancel', async () => {
+    useAuthStore.setState({ activeWorkspaceUid: 'u1' } as never);
+    useUIStore.getState().setNonMotorDirty(true);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await render('marine');
+    await click('New claim');
+    expect(confirm).toHaveBeenCalledWith('Changes are not saved yet. Leave anyway?');
+    expect(document.body.querySelector('form')).toBeNull();
+  });
+
+  it('highlights Report when ?view=fee but Fee bill is hidden', async () => {
+    rights.seesEarnings = false;
+    nav.search = 'claim=c1&view=fee';
+    await render('marine');
+    const report = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Report')!;
+    expect(report.getAttribute('aria-current')).toBe('page');
+  });
 });

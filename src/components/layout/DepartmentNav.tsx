@@ -49,7 +49,6 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const [creating, setCreating] = useState(false);
 
   const claimId = params?.get('claim') ?? null;
-  const view = params?.get('view') === 'fee' ? 'fee' : 'report';
 
   const closeDrawer = () => useUIStore.getState().setSidebarMobileOpen(false);
   const startClaim = () => {
@@ -57,6 +56,7 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
       toast.error('Sign in to start a claim');
       return;
     }
+    if (!confirmLeave()) return;
     closeDrawer();
     setCreating(true);
   };
@@ -69,6 +69,7 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
     { id: 'report', label: 'Report' },
     ...(seesEarnings ? [{ id: 'fee', label: 'Fee bill' }] : []),
   ];
+  const view = params?.get('view') === 'fee' && seesEarnings ? 'fee' : 'report'; // the view actually shown
 
   const section = (group: NavItem['group'], title?: string) => {
     const list = items.filter((i) => i.group === group);

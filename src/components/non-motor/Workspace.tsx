@@ -56,7 +56,7 @@ function WorkspaceBody({ dept }: { dept: Department }) {
   }
 
   if (claimId && uid) {
-    return <ClaimEditor uid={uid} claimId={claimId} dept={dept} backHref={`/w/${dept}/`} backLabel={`Back to ${info.label} claims`} />;
+    return <ClaimEditor key={claimId} uid={uid} claimId={claimId} dept={dept} backHref={`/w/${dept}/`} backLabel={`Back to ${info.label} claims`} />;
   }
 
   return (
