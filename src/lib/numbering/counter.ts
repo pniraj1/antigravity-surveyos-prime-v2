@@ -23,14 +23,14 @@ export function takeNextNumber(
   series: Series,
   seed: string,
   year: number = new Date().getFullYear(),
-  onTaken?: (tx: Transaction, value: string) => void, // runs in the same transaction, after the counter write
+  onTaken?: (tx: Transaction, value: string) => void | Promise<void>, // same transaction; runs before the counter write, so it may read (and throw to abort)
 ): Promise<string> {
   const ref = counterRef(db, firmUid, series);
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const value = nextNumber(snap.data() as CounterDoc | undefined, seed, series, year);
+    await onTaken?.(tx, value);
     tx.set(ref, { last: value, lastAt: serverTimestamp(), next: deleteField() }, { merge: true });
-    onTaken?.(tx, value);
     return value;
   });
 }

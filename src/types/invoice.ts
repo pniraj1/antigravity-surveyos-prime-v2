@@ -7,6 +7,7 @@ export interface InvoiceHistoryEntry { by: string; at: string; what: string }
 export interface InvoiceDoc {
   id: string;
   number: string;
+  numberKey: string; // number with '/' as '_'; doc id of the invoiceNumbers marker
   date: string; // IST YYYY-MM-DD
   claimId: string;
   claimKind: 'motor' | 'nonMotor';
@@ -24,4 +25,4 @@ export interface InvoiceDoc {
   history: InvoiceHistoryEntry[];
 }
 
-export type InvoiceDraft = Omit<InvoiceDoc, 'id' | 'number' | 'status' | 'history' | 'cancelReason'>;
+export type InvoiceDraft = Omit<InvoiceDoc, 'id' | 'number' | 'numberKey' | 'status' | 'history' | 'cancelReason'>;

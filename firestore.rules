@@ -232,15 +232,26 @@ service cloud.firestore {
         allow read: if isAdmin() || (isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)));
         allow create: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
           hasOwnerActiveAccess(userId) && request.resource.data.status == 'issued' &&
-          // only in the transaction that took this number from the counter
-          getAfter(/databases/$(database)/documents/users/$(userId)/counters/invoice).data.last == request.resource.data.number;
+          // the number is claimed by a marker that points back at this invoice (an existing marker points at the older one)
+          request.resource.data.numberKey == request.resource.data.number.replace('/', '_') &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/invoiceNumbers/$(request.resource.data.numberKey)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)/invoiceNumbers/$(request.resource.data.numberKey)).data.invoiceId == invoiceId;
         allow update: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
           hasOwnerActiveAccess(userId) &&
           request.resource.data.number == resource.data.number &&
+          request.resource.data.numberKey == resource.data.numberKey &&
           request.resource.data.claimId == resource.data.claimId &&
           request.resource.data.status in ['issued', 'cancelled'] &&
           (resource.data.status != 'cancelled' || request.resource.data.status == 'cancelled');
         allow delete: if false;
+      }
+
+      // 2c. Invoice-number markers — one per number ever used; created once, never changed.
+      match /invoiceNumbers/{key} {
+        allow read: if isAdmin() || (isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)));
+        allow create: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
+          hasOwnerActiveAccess(userId) && request.resource.data.number.replace('/', '_') == key;
+        allow update, delete: if false;
       }
 
       // 3. All other user data (claims, photos, session, etc).
@@ -253,9 +264,9 @@ service cloud.firestore {
       match /{collectionId}/{document=**} {
         allow read: if isAdmin() || (
           isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
-          collectionId != 'profile' && collectionId != 'payments' && collectionId != 'invoices'
+          collectionId != 'profile' && collectionId != 'payments' && collectionId != 'invoices' && collectionId != 'invoiceNumbers'
         );
-        allow write: if collectionId != 'invoices' && (isAdmin() || (
+        allow write: if collectionId != 'invoices' && collectionId != 'invoiceNumbers' && (isAdmin() || (
           isSignedIn() &&
           collectionId != 'profile' && collectionId != 'payments' &&
           (

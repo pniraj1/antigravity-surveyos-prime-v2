@@ -17,6 +17,7 @@ import { takeNextNumber } from '../numbering/counter';
 import type { BillTo, InvoiceAmounts, InvoiceDoc, InvoiceDraft } from '../../types/invoice';
 
 const col = (db: Firestore, firmUid: string) => collection(db, 'users', firmUid, 'invoices');
+export const invoiceNumberKey = (number: string): string => number.replace(/\//g, '_');
 const nowISO = () => new Date().toISOString();
 const asInvoice = (d: { id: string; data(): unknown }): InvoiceDoc => ({ ...(d.data() as Omit<InvoiceDoc, 'id'>), id: d.id });
 
@@ -24,15 +25,23 @@ const asInvoice = (d: { id: string; data(): unknown }): InvoiceDoc => ({ ...(d.d
 export async function issueInvoice(db: Firestore, firmUid: string, draft: InvoiceDraft): Promise<InvoiceDoc> {
   const ref = doc(col(db, firmUid));
   let created!: InvoiceDoc;
-  await takeNextNumber(db, firmUid, 'invoice', '', undefined, (tx, number) => {
+  await takeNextNumber(db, firmUid, 'invoice', '', undefined, async (tx, number) => {
+    // A marker per number: the one guarantee a number is never used twice (even after the counter is reset).
+    const numberKey = invoiceNumberKey(number);
+    const markerRef = doc(db, 'users', firmUid, 'invoiceNumbers', numberKey);
+    if ((await tx.get(markerRef)).exists()) {
+      throw Object.assign(new Error(`Invoice number ${number} is already used`), { code: 'duplicate-number' });
+    }
     created = {
       ...draft,
       id: ref.id,
       number,
+      numberKey,
       status: 'issued',
       history: [{ by: draft.issuedBy, at: nowISO(), what: 'issued' }],
     };
     const { id: _id, ...data } = created;
+    tx.set(markerRef, { number, invoiceId: ref.id });
     tx.set(ref, data);
   });
   return created;
