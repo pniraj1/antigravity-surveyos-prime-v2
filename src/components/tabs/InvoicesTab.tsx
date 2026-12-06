@@ -69,7 +69,7 @@ export function InvoicesTab() {
           <option value="issued">Issued</option>
           <option value="cancelled">Cancelled</option>
         </select>
-        <button data-testid="download" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm" onClick={download}>Download Excel</button>
+        <button data-testid="download" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm" onClick={download} disabled={list === null}>Download Excel</button>
       </div>
       {list === null ? <p className="text-sm text-muted-foreground">Loading invoices…</p> : (
         <div className="overflow-x-auto">

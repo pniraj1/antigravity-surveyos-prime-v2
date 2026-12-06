@@ -60,6 +60,12 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
     catch { toast.error('Invoice assigned, but the Invoice To could not be saved for next time'); }
   };
 
+  const offline = () => {
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) return false;
+    toast.error(assignErrorMessage(null));
+    return true;
+  };
+
   const run = async (fn: () => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true);
@@ -67,6 +73,7 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
   };
 
   const start = () => run(async () => {
+    if (offline()) return;
     if (!firmUid) { toast.error('Sign in to assign the number'); return; }
     if (live && !window.confirm(`This claim already has ${live.number}. Assign another?`)) return;
     let counter;
@@ -79,6 +86,7 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
   });
 
   const confirmForm = () => run(async () => {
+    if (offline()) return;
     const value = form?.value.trim();
     if (!firmUid || !value) return;
     try { await setNextNumber(db, firmUid, 'invoice', value); }

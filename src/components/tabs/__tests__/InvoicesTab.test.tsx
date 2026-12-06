@@ -79,6 +79,11 @@ describe('InvoicesTab', () => {
     await act(async () => { (el.querySelector('[data-testid="retry"]') as HTMLElement).click(); });
     expect(m.watch.mock.calls.length).toBeGreaterThan(calls);
   });
+  it('Download Excel is disabled while loading', async () => {
+    m.watch.mockImplementation(() => () => {});
+    await render();
+    expect((el.querySelector('[data-testid="download"]') as HTMLButtonElement).disabled).toBe(true);
+  });
   it('Download Excel passes the visible rows and FY label', async () => {
     await render();
     await act(async () => { (el.querySelector('[data-testid="download"]') as HTMLElement).click(); });

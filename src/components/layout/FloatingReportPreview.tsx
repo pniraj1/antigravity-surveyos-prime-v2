@@ -7,7 +7,7 @@ import { useProfileStore } from '@/stores/profile-store';
 import { useUIStore } from '@/stores/ui-store';
 import { buildStandardFinalSurveyHTML } from '@/lib/reports/standard-report-builder';
 import { buildUIICFinalHTML, buildUIICBillCheckHTML } from '@/lib/reports/uiic-final-builder';
-import { buildSpotFeeBillHTML } from '@/lib/reports/spot-fee-bill-builder';
+import { buildSpotFeeBillHTML, motorInvoiceAmounts } from '@/lib/reports/spot-fee-bill-builder';
 import { buildValuationReportHTML } from '@/lib/reports/valuation-report-builder';
 import { calculateAssessmentSummary, getCompulsoryExcess } from '@/lib/calculations';
 import { getVehicleAgeMonths } from '@/lib/calculations/depreciation';
@@ -17,6 +17,10 @@ import { recordPrinted } from '@/lib/claims/printed';
 import type { PrintedKind } from '@/types/claim';
 import { usePrintGate } from '@/hooks/usePrintGate';
 import { useClaimInvoices } from '@/hooks/useClaimInvoices';
+import { toast } from 'sonner';
+import { db } from '@/lib/firebase/config';
+import { useAuthStore } from '@/stores/auth-store';
+import { refreshInvoiceOnPrint } from '@/lib/invoices/repo';
 import { FileText, Printer, X, GripHorizontal } from 'lucide-react';
 
 type ReportFormat = 'standard' | 'uiic' | 'std-bill' | 'uiic-bill' | 'spot' | 'fee-bill' | 'valuation';
@@ -215,6 +219,12 @@ export function FloatingReportPreview({ defaultOpen = false }: { defaultOpen?: b
       win.document.close();
       win.focus();
       setTimeout(() => win.print(), 300);
+      const { activeWorkspaceUid: firmUid, user } = useAuthStore.getState();
+      if (format === 'fee-bill' && latest && live && firmUid) {
+        // ponytail: offline writes queue and sync later, so the print never waits on the refresh.
+        refreshInvoiceOnPrint(db, firmUid, live, motorInvoiceAmounts(latest), latest.feeBill?.billTo ?? { office: '', address: '', gstin: '' }, user?.email ?? '')
+          .catch(() => toast.error('Invoice record not updated — printed anyway'));
+      }
     };
     const kind = format === 'uiic' ? 'uiic-final'
       : format === 'uiic-bill' ? 'uiic-bill-check'
@@ -223,7 +233,7 @@ export function FloatingReportPreview({ defaultOpen = false }: { defaultOpen?: b
       : null;
     if (kind) gate(kind, run);
     else run();
-  }, [sanitizedHtml, format, gate, profile]);
+  }, [sanitizedHtml, format, gate, profile, live]);
 
   const handlePrint = format === 'spot' ? handleSpotPrint : handleHtmlPrint;
 

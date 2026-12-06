@@ -24,4 +24,15 @@ describe('invoice amounts', () => {
     expect(a.igst).toBe(0);
     expect(a.taxable).toBe(1001);
   });
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  it.each([1001, 3333])('motor CGST equals SGST with no float noise (subTotal %i)', (fee) => {
+    const a = motorInvoiceAmounts({ feeBill: { professionalFee: fee, includeGST: true } } as unknown as ClaimData);
+    expect(a.cgst).toBe(a.sgst);
+    for (const v of [a.taxable, a.cgst, a.sgst, a.total]) expect(v).toBe(r2(v));
+    expect(a.total).toBe(r2(a.taxable + a.cgst + a.sgst));
+  });
+  it('motor with GST off has no tax', () => {
+    const a = motorInvoiceAmounts({ feeBill: { professionalFee: 1001, includeGST: false } } as unknown as ClaimData);
+    expect(a).toEqual({ taxable: 1001, cgst: 0, sgst: 0, igst: 0, total: 1001 });
+  });
 });

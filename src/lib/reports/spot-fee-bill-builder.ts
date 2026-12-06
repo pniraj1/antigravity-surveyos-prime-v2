@@ -57,8 +57,10 @@ export function motorFeeTotals(claim: ClaimData): { subTotal: number; gst: numbe
 /** Motor GST is a single 18% figure; the invoice record stores it as two halves that add up to it. */
 export function motorInvoiceAmounts(claim: ClaimData): InvoiceAmounts {
   const { subTotal, gst, total } = motorFeeTotals(claim);
-  const cgst = Math.round(gst / 2);
-  return { taxable: subTotal, cgst, sgst: gst - cgst, igst: 0, total };
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const g = r2(gst);
+  const cgst = r2(g / 2);
+  return { taxable: r2(subTotal), cgst, sgst: r2(g - cgst), igst: 0, total: r2(total) };
 }
 
 // ─── Main Fee Bill HTML Builder ───────────────────────────────────────────────

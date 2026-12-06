@@ -8,7 +8,7 @@ import { triggerSpotFeeBillPrint, buildSpotFeeBillHTML, motorInvoiceAmounts } fr
 import { useClaimInvoices } from '@/hooks/useClaimInvoices';
 import { useAuthStore } from '@/stores/auth-store';
 import { db } from '@/lib/firebase/config';
-import { refreshInvoiceOnPrint } from '@/lib/invoices/repo';
+import { refreshInvoiceOnPrint, setInvoiceDate } from '@/lib/invoices/repo';
 import { InvoicePanel } from '@/components/invoices/InvoicePanel';
 import type { BillTo } from '@/types/invoice';
 import type { InvoiceDoc } from '@/types/invoice';
@@ -126,6 +126,14 @@ export function FeesTab() {
 
   const set = (key: keyof typeof fb, val: unknown) => updateFeeBill({ [key]: val } as any);
 
+  // Once an invoice exists the printed bill uses its date, so this field edits that date.
+  const changeBillDate = async (date: string) => {
+    if (!live) { set('billDate', date); return; }
+    if (!firmUid || !date) return;
+    try { await setInvoiceDate(db, firmUid, live, date, email); }
+    catch { toast.error('Could not change the invoice date'); }
+  };
+
   const print = () => {
     toast.success('Fee Bill prepared — filing HTML to claim documents.');
     triggerSpotFeeBillPrint(currentClaim, profile!, live);
@@ -223,7 +231,8 @@ export function FeesTab() {
               <div className="p-5 grid grid-cols-2 gap-4">
                 <div>
                   <label style={labelStyle}>Bill Date</label>
-                  <input type="date" value={fb.billDate} onChange={e => set('billDate', e.target.value)} style={inputStyle} />
+                  <input type="date" value={live ? live.date : fb.billDate} onChange={e => changeBillDate(e.target.value)} style={inputStyle} />
+                  {live && <p className="text-[10px] text-muted-foreground mt-1">This is the invoice date.</p>}
                 </div>
                 <div>
                   <label style={labelStyle}>Advance Receipt No.</label>

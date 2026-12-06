@@ -145,6 +145,25 @@ describe('InvoicePanel', () => {
     expect(toastError).toHaveBeenCalledWith('Not allowed to assign the invoice number — check your subscription or team access');
   });
 
+  it('offline: Assign toasts the connection message and does nothing else', async () => {
+    vi.stubGlobal('navigator', { ...navigator, onLine: false });
+    render();
+    await click(button('Assign invoice number'));
+    expect(toastError).toHaveBeenCalledWith('Needs a connection to assign the invoice number');
+    expect(m.readCounter).not.toHaveBeenCalled();
+  });
+
+  it('offline: Confirm toasts and does not set the counter', async () => {
+    m.readCounter.mockResolvedValue(undefined);
+    render();
+    await click(button('Assign invoice number'));
+    type(container.querySelector('input[aria-label="Invoice number"]')!, 'DIS/26-27/873');
+    vi.stubGlobal('navigator', { ...navigator, onLine: false });
+    await click(button('Confirm'));
+    expect(toastError).toHaveBeenCalledWith('Needs a connection to assign the invoice number');
+    expect(m.setNextNumber).not.toHaveBeenCalled();
+  });
+
   it('double click on Assign issues once', async () => {
     let release!: (v: unknown) => void;
     m.readCounter.mockReturnValue(new Promise(r => { release = r; }));
