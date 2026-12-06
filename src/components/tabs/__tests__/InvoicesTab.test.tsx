@@ -5,11 +5,14 @@ import { createRoot, type Root } from 'react-dom/client';
 import { useAuthStore } from '@/stores/auth-store';
 import type { InvoiceDoc } from '@/types/invoice';
 
-const m = vi.hoisted(() => ({ watch: vi.fn(), download: vi.fn() }));
+const m = vi.hoisted(() => ({ watch: vi.fn(), download: vi.fn(), push: vi.fn(), getNm: vi.fn(), openClaim: vi.fn(), toastErr: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }));
+vi.mock('@/lib/non-motor/repo', () => ({ getNonMotorClaim: (...a: unknown[]) => m.getNm(...a) }));
+vi.mock('@/lib/claims/open-claim', () => ({ openClaim: (...a: unknown[]) => m.openClaim(...a) }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/lib/invoices/repo', () => ({ watchInvoicesInRange: (...a: unknown[]) => m.watch(...a) }));
 vi.mock('@/lib/invoices/register-xlsx', async (orig) => ({ ...(await orig<object>()), downloadInvoiceRegister: (...a: unknown[]) => m.download(...a) }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => m.toastErr(...a) } }));
 
 import { InvoicesTab } from '../InvoicesTab';
 
@@ -26,7 +29,7 @@ const render = async () => { await act(async () => { root.render(<InvoicesTab />
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-05T06:00:00Z'));
-  m.watch.mockReset(); m.download.mockReset(); m.download.mockResolvedValue(undefined);
+  m.watch.mockReset(); m.download.mockReset(); m.push.mockReset(); m.getNm.mockReset(); m.openClaim.mockReset(); m.toastErr.mockReset(); m.download.mockResolvedValue(undefined);
   m.watch.mockImplementation((_d, _u, _f, _t, cb) => { cb([inv835, inv9, inv834]); return () => {}; });
   useAuthStore.setState({ activeWorkspaceUid: 'firm1' } as never);
   el = document.createElement('div'); document.body.appendChild(el); root = createRoot(el);
@@ -89,5 +92,32 @@ describe('InvoicesTab', () => {
     await act(async () => { (el.querySelector('[data-testid="download"]') as HTMLElement).click(); });
     expect(m.download).toHaveBeenCalledWith(expect.any(Array), '2026-27');
     expect(m.download.mock.calls[0][0]).toHaveLength(3);
+  });
+  const openBtn = (num: string) => el.querySelector(`[data-testid="open-${num}"]`) as HTMLButtonElement;
+  it('clicking a non-motor invoice opens its claim on the fee bill', async () => {
+    m.getNm.mockResolvedValue({ id: 'c', department: 'marine' });
+    await render();
+    await act(async () => { openBtn('DIS/26-27/834').click(); });
+    expect(m.getNm).toHaveBeenCalledWith('firm1', 'c');
+    expect(m.push).toHaveBeenCalledWith('/w/marine/?claim=c&view=fee');
+  });
+  it('clicking a motor invoice opens the claim on Survey Fees Bill', async () => {
+    m.watch.mockImplementation((_d, _u, _f, _t, cb) => { cb([{ ...inv834, claimKind: 'motor', claimId: 'mc' }]); return () => {}; });
+    await render();
+    await act(async () => { openBtn('DIS/26-27/834').click(); });
+    expect(m.openClaim).toHaveBeenCalledWith('mc', 'fees');
+  });
+  it('a missing non-motor claim says so instead of doing nothing', async () => {
+    m.getNm.mockResolvedValue(null);
+    await render();
+    await act(async () => { openBtn('DIS/26-27/834').click(); });
+    expect(m.push).not.toHaveBeenCalled();
+    expect(m.toastErr).toHaveBeenCalledWith('This claim was not found.');
+  });
+  it('a failed lookup shows an error', async () => {
+    m.getNm.mockRejectedValue(new Error('offline'));
+    await render();
+    await act(async () => { openBtn('DIS/26-27/834').click(); });
+    expect(m.toastErr).toHaveBeenCalledWith('Could not open this claim.');
   });
 });

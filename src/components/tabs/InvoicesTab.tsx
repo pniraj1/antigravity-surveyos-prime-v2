@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/auth-store';
 import { watchInvoicesInRange } from '@/lib/invoices/repo';
@@ -9,6 +10,8 @@ import { fyStart, todayIST } from '@/lib/invoices/invoice-rules';
 import { downloadInvoiceRegister, ddmmyyyy } from '@/lib/invoices/register-xlsx';
 import { getFYLabel } from '@/lib/reports/irdai-summary-builder';
 import { formatRupees } from '@/lib/non-motor/money-chain';
+import { getNonMotorClaim } from '@/lib/non-motor/repo';
+import { openClaim } from '@/lib/claims/open-claim';
 import type { InvoiceDoc } from '@/types/invoice';
 
 const MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
@@ -18,6 +21,7 @@ const AMOUNTS = ['taxable', 'cgst', 'sgst', 'igst', 'total'] as const;
 
 export function InvoicesTab() {
   const firmUid = useAuthStore((s) => s.activeWorkspaceUid);
+  const router = useRouter();
   const currentFy = Number(fyStart(todayIST()).slice(0, 4));
   const [fy, setFy] = useState(currentFy);
   const [month, setMonth] = useState('all');
@@ -42,6 +46,16 @@ export function InvoicesTab() {
 
   const download = () => downloadInvoiceRegister(rows, getFYLabel(fy))
     .catch(() => toast.error('Could not create the Excel file'));
+
+  // Open the invoice's claim on its fee bill. Non-motor invoices don't store the department, so look the claim up.
+  const open = async (i: InvoiceDoc) => {
+    if (i.claimKind === 'motor') return openClaim(i.claimId, 'fees');
+    try {
+      const c = firmUid ? await getNonMotorClaim(firmUid, i.claimId) : null;
+      if (!c) { toast.error('This claim was not found.'); return; }
+      router.push(`/w/${c.department}/?claim=${c.id}&view=fee`);
+    } catch { toast.error('Could not open this claim.'); }
+  };
 
   if (!firmUid) return <div className="p-6 text-sm text-muted-foreground">Sign in to see your invoices.</div>;
   if (failed) {
@@ -84,10 +98,15 @@ export function InvoicesTab() {
             <tbody>
               {rows.map((i) => (
                 <tr key={i.id} className={`border-b border-border ${i.status === 'cancelled' ? 'line-through text-muted-foreground' : ''}`}>
-                  <td className="py-2 pr-3 font-medium">{i.number}</td>
+                  <td className="py-2 pr-3 font-medium">
+                    <button type="button" data-testid={`open-${i.number}`} onClick={() => void open(i)} title={`Open ${i.claimLabel}`}
+                      className="cursor-pointer text-primary underline-offset-2 hover:underline">{i.number}</button>
+                  </td>
                   <td className="py-2 pr-3">{ddmmyyyy(i.date)}</td>
                   <td className="py-2 pr-3">{i.insurer}</td>
-                  <td className="py-2 pr-3">{i.claimLabel}</td>
+                  <td className="py-2 pr-3">
+                    <button type="button" onClick={() => void open(i)} className="cursor-pointer text-left underline-offset-2 hover:underline">{i.claimLabel}</button>
+                  </td>
                   <td className="py-2 pr-3">{i.billTo.gstin}</td>
                   {AMOUNTS.map((k) => <td key={k} className="py-2 pr-3 text-right">{formatRupees(i[k])}</td>)}
                   <td className="py-2">{i.status}</td>

@@ -20,6 +20,8 @@ const m = vi.hoisted(() => ({
 }));
 const rightsMock = vi.hoisted(() => ({ value: { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true } }));
 vi.mock('@/hooks/useRights', () => ({ useRights: () => rightsMock.value }));
+const nav = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => nav.params }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
@@ -62,6 +64,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   rightsMock.value = { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true };
   m.order.length = 0;
+  nav.params = new URLSearchParams();
   m.live = null;
   const c = newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 });
   m.claim = { ...c, fee: { ...c.fee, gst: 'none' }, billTo: { office: 'O', address: '', gstin: '' } };
@@ -120,5 +123,17 @@ describe('ClaimEditor invoice wiring', () => {
     await mount(); await click(button('Print'));
     expect(m.print).toHaveBeenCalled();
     expect(m.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClaimEditor opened from Invoices', () => {
+  it('starts on the fee bill when the link says view=fee', async () => {
+    nav.params = new URLSearchParams('claim=c1&view=fee');
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+    expect(container.querySelector('[data-testid="gstin"]')).not.toBeNull();
+  });
+  it('starts on the report otherwise', async () => {
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+    expect(container.querySelector('[data-testid="gstin"]')).toBeNull();
   });
 });

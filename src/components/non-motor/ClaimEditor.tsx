@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { FileText, Printer, Receipt } from 'lucide-react';
 import { printReport } from '@/lib/non-motor/print-report';
 import { printFeeBill } from '@/lib/non-motor/print-fee-bill';
@@ -29,7 +30,8 @@ const EMPTY_BILL_TO: BillTo = { office: '', address: '', gstin: '' };
 export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
   uid: string; claimId: string; dept: Department; backHref: string; backLabel: string;
 }) {
-  const [view, setView] = useState<'report' | 'fee'>('report');
+  const startOnFee = useSearchParams()?.get('view') === 'fee'; // set when opened from Invoices
+  const [view, setView] = useState<'report' | 'fee'>(startOnFee ? 'fee' : 'report');
   const { seesEarnings } = useRights();
   const profile = useProfileStore((s) => s.profile);
   const { claim: loaded, loading, loadError, reload, setClaim, saveState, retry, isDirty, waitingForConnection } = useNonMotorClaim(uid, claimId);
