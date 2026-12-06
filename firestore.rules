@@ -40,6 +40,22 @@ service cloud.firestore {
         request.auth.token.email in get(/databases/$(database)/documents/users/$(ownerUid)/profile/current).data.teamEmails;
     }
 
+    // A staff right on team_members/{lower-cased email}, trusted only when that doc
+    // belongs to ownerUid's firm. Call after isTeamMember (which checks the email is set).
+    function memberDoc() {
+      return /databases/$(database)/documents/team_members/$(request.auth.token.email.lower());
+    }
+    function staffRight(ownerUid, key, dflt) {
+      return exists(memberDoc()) &&
+        get(memberDoc()).data.firmOwnerUid == ownerUid &&
+        get(memberDoc()).data.get(key, dflt) == true;
+    }
+    // canCancelInvoice defaults to canAssignInvoice, which defaults to true.
+    function staffCanCancel(ownerUid) {
+      return exists(memberDoc()) &&
+        staffRight(ownerUid, 'canCancelInvoice', get(memberDoc()).data.get('canAssignInvoice', true));
+    }
+
     function hasOwnerActiveAccess(ownerUid) {
       return exists(/databases/$(database)/documents/users/$(ownerUid)/profile/current) &&
         get(/databases/$(database)/documents/users/$(ownerUid)/profile/current)
@@ -230,13 +246,18 @@ service cloud.firestore {
       //     a cancelled invoice can't be re-issued.
       match /invoices/{invoiceId} {
         allow read: if isAdmin() || (isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)));
-        allow create: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
+        allow create: if isSignedIn() &&
+          (request.auth.uid == userId || (isTeamMember(userId) && staffRight(userId, 'canAssignInvoice', true))) &&
           hasOwnerActiveAccess(userId) && request.resource.data.status == 'issued' &&
           // the number is claimed by a marker that points back at this invoice (an existing marker points at the older one)
           request.resource.data.numberKey == request.resource.data.number.replace('/', '_') &&
           existsAfter(/databases/$(database)/documents/users/$(userId)/invoiceNumbers/$(request.resource.data.numberKey)) &&
           getAfter(/databases/$(database)/documents/users/$(userId)/invoiceNumbers/$(request.resource.data.numberKey)).data.invoiceId == invoiceId;
-        allow update: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
+        // Staff need canCancelInvoice only for issued -> cancelled; other edits stay open to the team.
+        allow update: if isSignedIn() && (request.auth.uid == userId || (isTeamMember(userId) && (
+            !(resource.data.status == 'issued' && request.resource.data.status == 'cancelled') ||
+            staffCanCancel(userId)
+          ))) &&
           hasOwnerActiveAccess(userId) &&
           request.resource.data.number == resource.data.number &&
           request.resource.data.numberKey == resource.data.numberKey &&
@@ -249,7 +270,8 @@ service cloud.firestore {
       // 2c. Invoice-number markers — one per number ever used; created once, never changed.
       match /invoiceNumbers/{key} {
         allow read: if isAdmin() || (isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)));
-        allow create: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
+        allow create: if isSignedIn() &&
+          (request.auth.uid == userId || (isTeamMember(userId) && staffRight(userId, 'canAssignInvoice', true))) &&
           hasOwnerActiveAccess(userId) && request.resource.data.number.replace('/', '_') == key;
         allow update, delete: if false;
       }

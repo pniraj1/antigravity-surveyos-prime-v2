@@ -43,6 +43,16 @@ async function main() {
     },
   );
   assert.ok(seed.ok, `seed failed: ${seed.status}`);
+  // Staff invoice rights live on their team_members doc (rules: canAssignInvoice / canCancelInvoice, default on).
+  const seedMember = await fetch(
+    `http://${HOST}:${PORT}/v1/projects/${PROJECT}/databases/(default)/documents/team_members/staff@x.com`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { firmOwnerUid: { stringValue: 'ownerA' }, status: { stringValue: 'active' } } }),
+    },
+  );
+  assert.ok(seedMember.ok, `member seed failed: ${seedMember.status}`);
 
   const seedAdmin = await fetch(
     `http://${HOST}:${PORT}/v1/projects/${PROJECT}/databases/(default)/documents/users/adminUid/profile/current`,
