@@ -424,6 +424,7 @@ export async function pushProfileToCloud(uid: string, profile: SurveyorProfile) 
     groqApiKey: _rKey,
     isAdmin: _isAdmin, // Never overwrite from client — only set by admin actions in Firestore
     maxTeamSeats: _maxSeats, // Never overwrite from client — admin-granted quota only set by master admin
+    allowedModules: _allowedModules, // Never overwrite from client — admin-granted ceiling
     ...cloudProfile
   } = profile;
 
@@ -452,6 +453,7 @@ export async function pullProfileFromCloud(uid: string) {
     useProfileStore.getState().updateProfile({
       ...remoteProfile,
       maxTeamSeats: remoteProfile.maxTeamSeats ?? local.maxTeamSeats ?? 0,
+      allowedModules: remoteProfile.allowedModules, // admin-only; a removed ceiling must clear locally
       teamEmails: Array.isArray(remoteProfile.teamEmails) ? remoteProfile.teamEmails : (local.teamEmails ?? []),
       hideEarningsFromTeam: remoteProfile.hideEarningsFromTeam !== undefined ? remoteProfile.hideEarningsFromTeam : (local.hideEarningsFromTeam ?? true),
       // A mark made before the pull finished must survive it.

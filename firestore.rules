@@ -207,7 +207,7 @@ service cloud.firestore {
           isSignedIn() && request.auth.uid == userId &&
           // A non-admin may never touch admin/grant fields...
           !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['isAdmin', 'maxTeamSeats', 'subscriptionExpiry', 'trialStartDate', 'trialEndDate', 'lastPaymentDate']) &&
+            .hasAny(['isAdmin', 'maxTeamSeats', 'allowedModules', 'subscriptionExpiry', 'trialStartDate', 'trialEndDate', 'lastPaymentDate']) &&
           // ...and may only change their own subscriptionStatus DOWN to 'readonly'
           // (this is the useAuth expired→readonly auto-transition; never an upgrade).
           (

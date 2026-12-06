@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import { type User } from 'firebase/auth';
+import type { AppModule } from '@/lib/rights/rights';
 
 /** Set when login is blocked because another device holds the live session. */
 export interface SessionConflict {
@@ -16,6 +17,10 @@ export interface TeamAffiliation {
   firmName: string;
   firmLicence: string;
   hideEarnings: boolean;
+  modules?: AppModule[];
+  canAssignInvoice?: boolean;
+  canCancelInvoice?: boolean;
+  seesEarnings?: boolean;
   ownerEmail: string;
   status?: 'invited' | 'active' | 'declined';
 }

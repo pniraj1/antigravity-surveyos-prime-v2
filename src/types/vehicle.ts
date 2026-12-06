@@ -7,6 +7,7 @@ import type { InsuredReportSettings } from './insured-report';
 import type { FeeSchedule } from '@/lib/config/fee-schedule';
 import type { Department } from './non-motor';
 import type { NonMotorFeeSchedule } from '@/lib/non-motor/fee-bill';
+import type { AppModule } from '@/lib/rights/rights';
 
 export type FuelType = 'Petrol' | 'Diesel' | 'CNG' | 'LPG' | 'Electric' | 'Hybrid' | 'Petrol+CNG' | 'Petrol+LPG';
 
@@ -265,6 +266,8 @@ export interface SurveyorProfile {
   // ─── Team / Organization Access ───────────────────────────
   /** Max assistants allowed (set by Master Admin only, default 0) */
   maxTeamSeats?: number;
+  /** Departments the firm's plan includes (admin-only). Missing = all. */
+  allowedModules?: AppModule[];
   /** List of assistant emails authorized to collaborate under this surveyor */
   teamEmails?: string[];
   /** Privacy toggle: hide fee bills, earnings & bank account from team members */
