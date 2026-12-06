@@ -10,5 +10,5 @@ Goal: the admin caps which modules a firm may use; the owner sets what each staf
 - Non-motor claims moved to the firm workspace (Task 1) so staff share them.
 
 ## Left
-- NOT deployed (hosting AND firestore:rules on surveyos-v2-antigravity-in), NOT pushed, not browser-tested. Also undeployed: invoice restyle `be091587e`, theme greys `58c943802`.
+- DEPLOYED 2026-12-06 (hosting + firestore:rules on surveyos-v2-antigravity-in) with invoice restyle `be091587e` and theme greys `58c943802`; final-review fix wave `7c91e3fb7` (staff no longer see the rights editor; out-of-plan departments say so; saved modules kept; legacy members told to remove + re-add). NOT pushed, not browser-tested.
 - Prime <-> Scan impact: none.

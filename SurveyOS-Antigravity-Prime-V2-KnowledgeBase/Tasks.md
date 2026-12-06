@@ -1,6 +1,6 @@
-## Done: Staff rights, Piece 3 (2026-12-06, Claude Code) — BUILT ON MAIN, NOT DEPLOYED (needs hosting AND firestore:rules on -in), NOT PUSHED, NOT BROWSER-TESTED
+## Done: Staff rights, Piece 3 (2026-12-06, Claude Code) — DEPLOYED 2026-12-06 (hosting + firestore:rules, -in, last commit 7c91e3fb7), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-06-staff-rights-piece-3.md` · **Plan:** `docs/superpowers/plans/2026-12-06-rights.md` · Commits `88ea9044e`..`be218eeb2` + Task 7.
-- Open: deploy hosting + firestore:rules; owner try-out (admin ceiling, Team section rights, staff sign-in sees only allowed departments/invoices/earnings); undeployed with it: invoice restyle `be091587e`, theme greys `58c943802`, non-motor claims in the firm workspace `0448e0d32`.
+- Open: owner try-out (admin ceiling, Team section rights, staff sign-in sees only allowed departments/invoices/earnings); deployed with it: invoice restyle `be091587e`, theme greys `58c943802`, non-motor claims in the firm workspace `0448e0d32`.
 - Prime <-> Scan coupling: none.
 
 ## Done: Invoices, Piece 2 (2026-12-06, Claude Code) — DEPLOYED 2026-12-06 (hosting + firestore:rules, -in), NOT PUSHED, NOT BROWSER-TESTED
