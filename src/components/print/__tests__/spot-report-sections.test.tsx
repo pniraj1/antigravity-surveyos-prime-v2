@@ -145,3 +145,17 @@ describe('Spot report weight and load cross-fallbacks', () => {
   });
 });
 
+
+describe('Spot report number', () => {
+  // Surveyor complaint 2026-12-06: a new claim's number did not print unless
+  // the Report No. field had been typed in (only typing copied it to spotDetails).
+  test('prints the claim report number when spotDetails has none', () => {
+    expect(render('private', { reportNo: 'SPO/2026/045' })).toContain('SPO/2026/045');
+  });
+
+  test('the claim report number wins over a stale spotDetails copy', () => {
+    const html = render('private', { reportNo: 'SPO/2026/046', spotDetails: { reportNo: 'SPO/2026/001' } });
+    expect(html).toContain('SPO/2026/046');
+    expect(html).not.toContain('SPO/2026/001');
+  });
+});

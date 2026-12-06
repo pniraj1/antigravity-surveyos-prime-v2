@@ -63,9 +63,8 @@ export function buildSpotFeeBillHTML(
     ? formatSurveyDateTime(accident.dateOfSurvey, accident.timeOfSurvey)
     : formatDateDMY(spot.surveyDatetime || val.inspectionDate || '');
   const surveyPlace = accident.placeOfSurvey || spot.repairWorkshop || val.inspectionPlace || '—';
-  const reportNo    = claim.surveyType === 'spot'
-    ? (spot.reportNo || claim.reportNo || '—')
-    : (claim.reportNo || '—');
+  // claim.reportNo is what the Details field shows; spot.reportNo is an older copy.
+  const reportNo    = claim.reportNo || spot.reportNo || '—';
 
   // ── Charge rows — only show non-zero items ────────────────────────────────
   const travelRows: [string, number][] = hasNewTravel
