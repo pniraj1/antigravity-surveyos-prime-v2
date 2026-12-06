@@ -1,6 +1,7 @@
 import type { NonMotorClaim, FeeBillInput } from '@/types/non-motor';
 import type { SurveyorProfile } from '@/types/vehicle';
-import { formatDateDMY, getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
+import type { InvoiceDoc } from '@/types/invoice';
+import { getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
 import { GIPSA_FALLBACK_SCHEDULE, buildFeeBill } from '@/lib/non-motor/fee-bill';
 import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
 import { NumInput, cellInput, moneyCls, td, th } from './report/ui';
@@ -11,7 +12,11 @@ export interface FeeBillPageProps {
   profile: SurveyorProfile;
   mode: 'edit' | 'print';
   onChange?: (claim: NonMotorClaim) => void;
+  invoice?: InvoiceDoc | null;
 }
+
+// ISO YYYY-MM-DD -> DD/MM/YYYY; anything else prints as typed.
+const dmy = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10).split('-').reverse().join('/') : v);
 
 type NumField = Exclude<keyof FeeBillInput, 'gst' | 'feeOverride' | 'visits'>;
 const INPUTS: { field: NumField; label: string }[] = [
@@ -25,7 +30,7 @@ const INPUTS: { field: NumField; label: string }[] = [
   { field: 'misc', label: 'Misc. charges' },
 ];
 
-export function FeeBillPage({ claim, profile, mode, onChange }: FeeBillPageProps) {
+export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBillPageProps) {
   const edit = mode === 'edit';
   const setFee = (patch: Partial<FeeBillInput>) => onChange?.({ ...claim, fee: { ...claim.fee, ...patch } });
   const schedule = profile.nonMotorFeeSchedule ?? GIPSA_FALLBACK_SCHEDULE;
@@ -33,14 +38,18 @@ export function FeeBillPage({ claim, profile, mode, onChange }: FeeBillPageProps
   const bill = buildFeeBill(claim.department, gross, claim.fee, schedule);
   const marine = claim.department === 'marine';
 
-  const head = (key: string) => claim.header.find((f) => f.key === key)?.value || '—';
+  const head = (key: string) => claim.header.find((f) => f.key === key)?.value || '';
+  const headDate = (key: string) => dmy(head(key)) || '—';
+  const billTo = claim.billTo ?? { office: '', address: '', gstin: '' };
+  const insured = head('insured') || claim.insuredName;
   const meta: [string, string][] = [
-    ['Insured', claim.insuredName],
-    ['Insurer', claim.insurerName],
+    ['Invoice No', invoice?.number ?? 'DRAFT'],
+    ['Date of Issue', invoice ? dmy(invoice.date) : ''],
     ['Bill Ref', claim.ourRef],
-    ['Date', formatDateDMY(claim.reportDate)],
-    ['Claim No', head('claimNo')],
-    ['Policy No', head('certificatePolicyNo')],
+    ['Date of Loss', headDate('dateOfLoss')],
+    ['Date of Survey', headDate('datePlaceOfSurvey')],
+    ['Claim No', head('claimNo') || '—'],
+    ['Policy No', head('certificatePolicyNo') || '—'],
   ];
 
   return (
@@ -51,8 +60,26 @@ export function FeeBillPage({ claim, profile, mode, onChange }: FeeBillPageProps
         }`}
       >
         <div dangerouslySetInnerHTML={{ __html: getSurveyorHeader(profile) }} />
-        <h1 className="my-3 text-center text-base font-bold uppercase">Professional Fee Bill</h1>
+        <h1 className="my-3 text-center text-base font-bold uppercase">Professional Fee Bill Cum Advance Receipt</h1>
         <p className="mb-2 text-center text-xs">SAC 997162</p>
+
+        <div className="mb-3 grid grid-cols-2 gap-4 text-sm">
+          <div>
+            <strong>Invoice To</strong>
+            <p>{billTo.office}</p>
+            {billTo.address.split(/\r?\n/).map((l, i) => <p key={i}>{l}</p>)}
+            {billTo.gstin && <p>GST – {billTo.gstin}</p>}
+          </div>
+          <div>
+            <strong>Insured</strong>
+            <p>{insured}</p>
+            {claim.insuredContact && <p>Contact Person: {claim.insuredContact}</p>}
+            {edit && (
+              <input aria-label="Insured contact person" placeholder="Contact person" className={cellInput}
+                value={claim.insuredContact ?? ''} onChange={(e) => onChange?.({ ...claim, insuredContact: e.target.value })} />
+            )}
+          </div>
+        </div>
 
         <table className="w-full border-collapse text-sm">
           <tbody>
@@ -131,7 +158,7 @@ export function FeeBillPage({ claim, profile, mode, onChange }: FeeBillPageProps
 
         <div className="mt-3 text-xs leading-6">
           <strong>Payment Details:</strong><br />
-          Bank: {profile.bankName || '—'} | A/c: {profile.bankAccount || '—'} | IFSC: {profile.bankIFSC || '—'}<br />
+          Bank: {profile.bankName || '—'} | A/c: {profile.bankAccount || '—'} | IFSC: {profile.bankIFSC || '—'}{profile.bankBranch ? ` | Branch: ${profile.bankBranch}` : ''}{profile.bankMICR ? ` | MICR: ${profile.bankMICR}` : ''}<br />
           {profile.gstNumber ? `GST No.: ${profile.gstNumber} | ` : ''}PAN: {profile.panNumber || '—'}
         </div>
 

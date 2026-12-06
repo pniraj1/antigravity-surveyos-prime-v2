@@ -1,17 +1,29 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import Link from 'next/link';
 import { FileText, Printer, Receipt } from 'lucide-react';
 import { printReport } from '@/lib/non-motor/print-report';
 import { printFeeBill } from '@/lib/non-motor/print-fee-bill';
 import { useProfileStore } from '@/stores/profile-store';
 import { useNonMotorClaim } from '@/hooks/useNonMotorClaim';
-import type { Department } from '@/types/non-motor';
+import { useClaimInvoices } from '@/hooks/useClaimInvoices';
+import { useAuthStore } from '@/stores/auth-store';
+import { db } from '@/lib/firebase/config';
+import { refreshInvoiceOnPrint } from '@/lib/invoices/repo';
+import { suggestGstMode } from '@/lib/invoices/invoice-rules';
+import { buildFeeBill, GIPSA_FALLBACK_SCHEDULE, nonMotorInvoiceAmounts } from '@/lib/non-motor/fee-bill';
+import { computeChain } from '@/lib/non-motor/money-chain';
+import { InvoicePanel } from '@/components/invoices/InvoicePanel';
+import type { BillTo } from '@/types/invoice';
+import type { Department, NonMotorClaim } from '@/types/non-motor';
 import { ReportPage } from './report/ReportPage';
 import { FeeBillPage } from './FeeBillPage';
 
 const STATUS_TEXT = { idle: '', saving: 'Saving...', saved: 'All changes saved', error: 'Could not save' } as const;
+
+const EMPTY_BILL_TO: BillTo = { office: '', address: '', gstin: '' };
 
 export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
   uid: string; claimId: string; dept: Department; backHref: string; backLabel: string;
@@ -20,6 +32,32 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
   const profile = useProfileStore((s) => s.profile);
   const { claim: loaded, loading, loadError, reload, setClaim, saveState, retry, isDirty, waitingForConnection } = useNonMotorClaim(uid, claimId);
   const claim = loaded?.department === dept ? loaded : null; // a claim from another department is not found here
+  const firmUid = useAuthStore((s) => s.activeWorkspaceUid);
+  const email = useAuthStore((s) => s.user?.email) ?? '';
+  const { live } = useClaimInvoices(claimId);
+
+  const billFor = (c: NonMotorClaim) => {
+    const gross = computeChain(c.lineItems, c.chain, c.grossAfterStepId, { sumInsured: c.sumInsured }).grossAssessed;
+    return buildFeeBill(c.department, gross, c.fee, profile.nonMotorFeeSchedule ?? GIPSA_FALLBACK_SCHEDULE);
+  };
+
+  const onBillTo = (c: NonMotorClaim, billTo: BillTo) => {
+    const changed = billTo.gstin !== (c.billTo?.gstin ?? '');
+    const suggested = changed ? suggestGstMode(profile.gstNumber, billTo.gstin) : null;
+    setClaim({ ...c, billTo, fee: suggested ? { ...c.fee, gst: suggested } : c.fee });
+  };
+
+  const print = async (c: NonMotorClaim) => {
+    if (view !== 'fee') return printReport(c, profile);
+    if (live && firmUid) {
+      try {
+        await refreshInvoiceOnPrint(db, firmUid, live, nonMotorInvoiceAmounts(billFor(c), c.fee.gst), c.billTo ?? EMPTY_BILL_TO, email);
+      } catch {
+        toast.error('Invoice record not updated — printed anyway');
+      }
+    }
+    printFeeBill(c, profile, live);
+  };
 
   return (
     <div>
@@ -42,7 +80,7 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
             </div>
           )}
           {claim && (
-            <button type="button" onClick={() => (view === 'fee' ? printFeeBill : printReport)(claim, profile)}
+            <button type="button" onClick={() => void print(claim)}
               className="inline-flex items-center gap-1 rounded border border-[var(--color-neutral-300)] px-3 py-1 text-sm">
               <Printer size={16} aria-hidden="true" /> Print
             </button>
@@ -59,7 +97,14 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
         <p className="p-8 text-sm text-[var(--color-neutral-600)]">This claim was not found.</p>
       ) : (
         view === 'fee'
-          ? <FeeBillPage claim={claim} profile={profile} mode="edit" onChange={setClaim} />
+          ? (
+            <>
+              <InvoicePanel claimId={claimId} claimKind="nonMotor" claimLabel={claim.insuredName} insurer={claim.insurerName}
+                billTo={claim.billTo ?? EMPTY_BILL_TO} onBillTo={(b) => onBillTo(claim, b)}
+                amounts={nonMotorInvoiceAmounts(billFor(claim), claim.fee.gst)} />
+              <FeeBillPage claim={claim} profile={profile} mode="edit" onChange={setClaim} invoice={live} />
+            </>
+          )
           : <ReportPage claim={claim} profile={profile} mode="edit" onChange={setClaim} />
       )}
     </div>

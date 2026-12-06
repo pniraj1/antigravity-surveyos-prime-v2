@@ -454,6 +454,20 @@ export function ProfileTab() {
             readOnly={hideFinancialDetails}
             placeholder={hideFinancialDetails ? '••••••••' : 'e.g. SBIN0001234'}
           />
+          <Field
+            label="Branch"
+            value={hideFinancialDetails ? '••••••••' : profile.bankBranch ?? ''}
+            onChange={hideFinancialDetails ? undefined : set('bankBranch')}
+            readOnly={hideFinancialDetails}
+            placeholder={hideFinancialDetails ? '••••••••' : 'e.g. Vadodara Main'}
+          />
+          <Field
+            label="MICR Code"
+            value={hideFinancialDetails ? '••••••••' : profile.bankMICR ?? ''}
+            onChange={hideFinancialDetails ? undefined : set('bankMICR')}
+            readOnly={hideFinancialDetails}
+            placeholder={hideFinancialDetails ? '••••••••' : 'e.g. 390002001'}
+          />
         </Section>
 
         {/* ── Signature & Stamp ─────────────────────────── */}

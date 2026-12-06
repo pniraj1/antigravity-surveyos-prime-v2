@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { useProfileStore } from '@/stores/profile-store';
 import { newClaimFromTemplate } from '@/lib/non-motor/templates';
 import type { NonMotorClaim } from '@/types/non-motor';
+import type { InvoiceDoc } from '@/types/invoice';
+import { feeBillHtml } from '@/lib/non-motor/print-fee-bill';
 import { FeeBillPage } from '../FeeBillPage';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -85,7 +87,6 @@ describe('FeeBillPage', () => {
     const t = container.textContent!;
     expect(t).toContain('CL-77');
     expect(t).toContain('POL-9');
-    expect(t).toContain('22.11.2026');
     expect(t).toMatch(/RUPEES .* ONLY/);
     expect(t).toContain('Payment Details');
     expect(t).toContain('PAN:');
@@ -95,5 +96,35 @@ describe('FeeBillPage', () => {
     await mount(base(), 'print');
     expect(container.querySelectorAll('input, select, button, svg')).toHaveLength(0);
     expect(container.textContent).toContain('SAC 997162');
+  });
+
+  describe('invoice layout', () => {
+    const render = (c: NonMotorClaim, inv: InvoiceDoc | null) => feeBillHtml(c, useProfileStore.getState().profile, inv);
+    const withHeader = (c: NonMotorClaim, key: string, value: string): NonMotorClaim =>
+      ({ ...c, header: c.header.map((f) => (f.key === key ? { ...f, value } : f)) });
+
+    it('prints DRAFT without an invoice', () => {
+      expect(render(base(), null)).toContain('DRAFT');
+    });
+    it('prints the invoice number, date and bill-to', () => {
+      const html = render({ ...base(), billTo: { office: 'IFFCO TOKIO, Vadodara', address: 'Gotri Road, Vadodara 390021', gstin: '24AAACI7573H1ZI' } },
+        { number: 'DIS/26-27/828', date: '2026-10-28', status: 'issued' } as InvoiceDoc);
+      expect(html).toContain('Professional Fee Bill Cum Advance Receipt');
+      expect(html).toContain('DIS/26-27/828');
+      expect(html).toContain('28/10/2026');
+      expect(html).toContain('24AAACI7573H1ZI');
+      expect(html).not.toContain('DRAFT');
+    });
+    it('prints date of loss and survey from the header', () => {
+      const c = withHeader(withHeader(base(), 'dateOfLoss', '2026-08-12'), 'datePlaceOfSurvey', '2026-08-14');
+      const html = render(c, null);
+      expect(html).toContain('12/08/2026');
+      expect(html).toContain('14/08/2026');
+    });
+    it('prints insured contact and escapes bill-to text', () => {
+      const html = render({ ...base(), insuredContact: 'Mr Rao', billTo: { office: 'A <b>&</b> Co', address: '', gstin: '' } }, null);
+      expect(html).toContain('Contact Person: Mr Rao');
+      expect(html).toContain('A &lt;b&gt;&amp;&lt;/b&gt; Co');
+    });
   });
 });

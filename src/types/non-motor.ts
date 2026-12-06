@@ -1,3 +1,4 @@
+import type { BillTo } from '@/types/invoice';
 export type Department = 'engineering' | 'fire' | 'marine' | 'misc';
 export type ClaimEnding = 'open' | 'settled' | 'nil' | 'withdrawn';
 
@@ -78,4 +79,6 @@ export interface NonMotorClaim {
   grossAfterStepId: string | null; // null = right after line items
   sumInsured: number;
   fee: FeeBillInput;
+  billTo?: BillTo;
+  insuredContact?: string;
 }

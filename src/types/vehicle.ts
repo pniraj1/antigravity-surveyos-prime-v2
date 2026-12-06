@@ -147,6 +147,8 @@ export interface SurveyorProfile {
   bankName: string;
   bankAccount: string;
   bankIFSC: string;
+  bankBranch?: string;
+  bankMICR?: string;
   panNumber: string;
   // ─── AI Configuration ─────────────────────────────────
   /** Which provider to use as primary */
