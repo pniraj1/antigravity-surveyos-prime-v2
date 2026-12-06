@@ -7,6 +7,7 @@
 import type { DeductionCategory } from '@/lib/constants/deduction-categories';
 import type { PhotoTag } from './documents';
 import type { PaymentStatus } from './payment-reconciliation';
+import type { BillTo } from './invoice';
 
 export type { PaymentStatus } from './payment-reconciliation';
 
@@ -339,6 +340,8 @@ export interface ReinspectionDetails {
 // ─── FEE BILL ───────────────────────────────────────────
 export interface FeeBill {
   billDate: string;
+  /** Who the invoice is addressed to; printed under "To" on the fee bill. */
+  billTo?: BillTo;
   professionalFee: number;
   riFee: number;
   /** @deprecated Retained for backward compatibility with older claims; new code should use distanceKm/ratePerKm + tollCharges. */

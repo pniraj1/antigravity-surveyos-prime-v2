@@ -13,9 +13,15 @@ vi.mock('sonner', () => ({
   },
 }));
 
+vi.mock('@/hooks/useClaimInvoices', () => ({ useClaimInvoices: () => ({ invoices: [], live: null, error: false }) }));
+vi.mock('@/lib/firebase/config', () => ({ db: {} }));
+vi.mock('@/lib/invoices/repo', () => ({ refreshInvoiceOnPrint: vi.fn() }));
+vi.mock('@/components/invoices/InvoicePanel', () => ({ InvoicePanel: () => null }));
+
 vi.mock('@/lib/reports/spot-fee-bill-builder', () => ({
   triggerSpotFeeBillPrint: vi.fn(),
   buildSpotFeeBillHTML: vi.fn().mockReturnValue('<html>Fee Bill</html>'),
+  motorInvoiceAmounts: vi.fn(() => ({ taxable: 0, cgst: 0, sgst: 0, igst: 0, total: 0 })),
 }));
 
 vi.mock('@/components/documents/FromPhoneButton', () => ({
@@ -96,6 +102,6 @@ describe('FeesTab Print Button Toast', () => {
 
     onPrint();
     expect(toast.success).toHaveBeenCalledWith('Fee Bill prepared — filing HTML to claim documents.');
-    expect(triggerSpotFeeBillPrint).toHaveBeenCalledWith(mockClaim, expect.objectContaining({ name: 'Test Surveyor' }));
+    expect(triggerSpotFeeBillPrint).toHaveBeenCalledWith(mockClaim, expect.objectContaining({ name: 'Test Surveyor' }), null);
   });
 });

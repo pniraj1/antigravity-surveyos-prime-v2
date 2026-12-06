@@ -4,7 +4,14 @@ import { useClaimStore } from '@/stores/claim-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { toast } from 'sonner';
 
-import { triggerSpotFeeBillPrint, buildSpotFeeBillHTML } from '@/lib/reports/spot-fee-bill-builder';
+import { triggerSpotFeeBillPrint, buildSpotFeeBillHTML, motorInvoiceAmounts } from '@/lib/reports/spot-fee-bill-builder';
+import { useClaimInvoices } from '@/hooks/useClaimInvoices';
+import { useAuthStore } from '@/stores/auth-store';
+import { db } from '@/lib/firebase/config';
+import { refreshInvoiceOnPrint } from '@/lib/invoices/repo';
+import { InvoicePanel } from '@/components/invoices/InvoicePanel';
+import type { BillTo } from '@/types/invoice';
+import type { InvoiceDoc } from '@/types/invoice';
 import { ReportPreviewPanel } from '@/components/shared/ReportPreviewPanel';
 import { footerFromProfile } from '@/lib/reports/print-shell';
 import {
@@ -23,20 +30,17 @@ import {
 } from '@/lib/config/fee-schedule';
 
 // ─── Inline Live Preview ─────────────────────────────────────────────────────
-function FeeBillPreview({ claim, profile }: { claim: any; profile: any }) {
+function FeeBillPreview({ claim, profile, invoice, onPrint }: { claim: any; profile: any; invoice: InvoiceDoc | null; onPrint: () => void }) {
   const html = useMemo(() => {
-    try { return buildSpotFeeBillHTML(claim, profile); } catch { return ''; }
-  }, [claim, profile]);
+    try { return buildSpotFeeBillHTML(claim, profile, invoice); } catch { return ''; }
+  }, [claim, profile, invoice]);
 
   return (
     <ReportPreviewPanel
       html={html}
       title="Surveyor Fee Bill — Live Preview"
       printLabel="Print PDF — Fee Bill"
-      onPrint={() => {
-        toast.success('Fee Bill prepared — filing HTML to claim documents.');
-        triggerSpotFeeBillPrint(claim, profile);
-      }}
+      onPrint={onPrint}
       wordFilename={`${claim?.vehicle?.registrationNumber || 'Claim'}-Fee-Bill`}
       footerLeft={footerFromProfile(profile)}
     />
@@ -53,10 +57,15 @@ function FeeLine({ label, value }: { label: string; value: string }) {
   );
 }
 
+const EMPTY_BILL_TO: BillTo = { office: '', address: '', gstin: '' };
+
 // ─── Component ───────────────────────────────────────────────────────────────
 export function FeesTab() {
   const { currentClaim, updateFeeBill } = useClaimStore();
   const { profile } = useProfileStore();
+  const firmUid = useAuthStore((s) => s.activeWorkspaceUid);
+  const email = useAuthStore((s) => s.user?.email) ?? '';
+  const { live } = useClaimInvoices(currentClaim?.id ?? null);
 
   // ── Fee-schedule hooks (must run before the early return — rules of hooks) ──
   const [globalSchedule, setGlobalSchedule] = useState<FeeSchedule | null>(null);
@@ -117,6 +126,15 @@ export function FeesTab() {
 
   const set = (key: keyof typeof fb, val: unknown) => updateFeeBill({ [key]: val } as any);
 
+  const print = () => {
+    toast.success('Fee Bill prepared — filing HTML to claim documents.');
+    triggerSpotFeeBillPrint(currentClaim, profile!, live);
+    if (!live || !firmUid) return;
+    // ponytail: offline writes queue and sync later, so the print never waits on the refresh.
+    refreshInvoiceOnPrint(db, firmUid, live, motorInvoiceAmounts(currentClaim), fb.billTo ?? EMPTY_BILL_TO, email)
+      .catch(() => toast.error('Invoice record not updated — printed anyway'));
+  };
+
   // ─── Shared input style ───────────────────────────────────
   const inputStyle: React.CSSProperties = {
     width: '100%',
@@ -168,10 +186,7 @@ export function FeesTab() {
             
             <div className="flex-1" />
             <button
-              onClick={() => {
-                toast.success('Fee Bill prepared — filing HTML to claim documents.');
-                triggerSpotFeeBillPrint(currentClaim, profile!);
-              }}
+              onClick={print}
               className="flex items-center gap-2 px-5 py-2.5 rounded-full font-medium text-xs transition-all shadow-lg hover:scale-105 active:scale-95"
               style={{
                 background: 'var(--color-primary)',
@@ -192,6 +207,10 @@ export function FeesTab() {
 
           {/* ── LEFT: Fee Inputs ─────────────────────── */}
           <div className="lg:col-span-2 space-y-5">
+
+            <InvoicePanel claimId={currentClaim.id} claimKind="motor" claimLabel={currentClaim.vehicle.registrationNumber}
+              insurer={currentClaim.policy.insurerName} billTo={fb.billTo ?? EMPTY_BILL_TO}
+              onBillTo={(b) => updateFeeBill({ billTo: b })} amounts={motorInvoiceAmounts(currentClaim)} />
 
             {/* Bill Metadata */}
             <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--color-card)', border: '1px solid var(--color-neutral-200)' }}>
@@ -481,7 +500,7 @@ export function FeesTab() {
         </div>
 
         {/* ── Live Fee Bill Preview ──────────────────────────── */}
-        <FeeBillPreview claim={currentClaim} profile={profile!} />
+        <FeeBillPreview claim={currentClaim} profile={profile!} invoice={live} onPrint={print} />
       </div>
     </div>
   );

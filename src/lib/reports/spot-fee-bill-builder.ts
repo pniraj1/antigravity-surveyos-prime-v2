@@ -13,9 +13,9 @@
 
 import type { ClaimData } from '@/types/claim';
 import type { SurveyorProfile } from '@/types/vehicle';
-import type { InvoiceAmounts } from '@/types/invoice';
+import type { InvoiceAmounts, InvoiceDoc } from '@/types/invoice';
 
-import { formatDateDMY, formatSurveyDateTime, fa, numberToWords, getSurveyorHeader, getSigBlock } from './report-utils';
+import { escapeHtml, formatDateDMY, formatSurveyDateTime, fa, numberToWords, getSurveyorHeader, getSigBlock } from './report-utils';
 import { buildPrintShell, footerFromProfile, openPrintWindow } from './print-shell';
 import { saveReportToClaimFolder, spotFeeBillFileName } from './auto-file-report';
 import { promptForPrintedPdf } from '@/lib/documents/print-followup';
@@ -66,6 +66,7 @@ export function motorInvoiceAmounts(claim: ClaimData): InvoiceAmounts {
 export function buildSpotFeeBillHTML(
   claim: ClaimData,
   profile: SurveyorProfile,
+  invoice?: InvoiceDoc | null,
 ): string {
   const fb       = claim.feeBill  || ({} as any);
   const vehicle  = claim.vehicle  || ({} as any);
@@ -82,7 +83,7 @@ export function buildSpotFeeBillHTML(
 
   // ── Date fields ──────────────────────────────────────────────────────────
   // For spot surveys, use spot-specific dates; fall back to accident/report dates
-  const billDate    = formatDateDMY(fb.billDate   || claim.reportDate);
+  const billDate    = invoice ? invoice.date.slice(0, 10).split('-').reverse().join('/') : formatDateDMY(fb.billDate || claim.reportDate);
   const doaDisplay  = formatDateDMY(accident.dateAndTime || spot.surveyDatetime || '');
   const surveyDate  = accident.dateOfSurvey
     ? formatSurveyDateTime(accident.dateOfSurvey, accident.timeOfSurvey)
@@ -90,6 +91,13 @@ export function buildSpotFeeBillHTML(
   const surveyPlace = accident.placeOfSurvey || spot.repairWorkshop || val.inspectionPlace || '—';
   // claim.reportNo is what the Details field shows; spot.reportNo is an older copy.
   const reportNo    = claim.reportNo || spot.reportNo || '—';
+
+  const billTo = fb.billTo;
+  const billToHTML = [
+    billTo?.office && escapeHtml(billTo.office),
+    billTo?.address && escapeHtml(billTo.address),
+    billTo?.gstin && `GSTIN: ${escapeHtml(billTo.gstin)}`,
+  ].filter(Boolean).map((l) => `<div style="font-weight:400;">${l}</div>`).join('');
 
   // ── Charge rows — only show non-zero items ────────────────────────────────
   const travelRows: [string, number][] = hasNewTravel
@@ -156,13 +164,17 @@ export function buildSpotFeeBillHTML(
 <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
   <tr>
     <td style="${tdKey}">To</td>
-    <td style="${td}font-weight:600;" colspan="3">${policy.insurerName || '—'}</td>
+    <td style="${td}font-weight:600;" colspan="3">${policy.insurerName || '—'}${billToHTML}</td>
     <td style="${tdKey}text-align:right;">Bill Date</td>
     <td style="${td}font-weight:600;text-align:right;">${billDate}</td>
   </tr>
   <tr>
     <td style="${tdKey}">Report No.</td>
     <td style="${td}" colspan="5">${reportNo}</td>
+  </tr>
+  <tr>
+    <td style="${tdKey}">Invoice No.</td>
+    <td style="${td}font-weight:600;" colspan="5">${invoice ? escapeHtml(invoice.number) : 'DRAFT'}</td>
   </tr>
   <tr>
     <td style="${tdKey}">Policy No.</td>
@@ -234,8 +246,9 @@ ${getSigBlock(profile, '20px')}`;
 export function buildSpotFeeBillDocument(
   claim: ClaimData,
   profile: SurveyorProfile,
+  invoice?: InvoiceDoc | null,
 ): string {
-  return buildPrintShell(buildSpotFeeBillHTML(claim, profile), {
+  return buildPrintShell(buildSpotFeeBillHTML(claim, profile, invoice), {
     title: `Surveyor Fee Bill — ${claim.vehicle?.registrationNumber || 'Claim'}`,
     footerLeft: footerFromProfile(profile),
     fontSize: '9.5pt',
@@ -247,8 +260,9 @@ export function buildSpotFeeBillDocument(
 export function triggerSpotFeeBillPrint(
   claim: ClaimData,
   profile: SurveyorProfile,
+  invoice?: InvoiceDoc | null,
 ): void {
-  const html = buildSpotFeeBillDocument(claim, profile);
+  const html = buildSpotFeeBillDocument(claim, profile, invoice);
   const fileName = spotFeeBillFileName(claim, 'html');
   void saveReportToClaimFolder(claim, fileName, new Blob([html], { type: 'text/html' }), 'feeBill');
   openPrintWindow(html);

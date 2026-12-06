@@ -16,6 +16,7 @@ import { useReactToPrint } from 'react-to-print';
 import { recordPrinted } from '@/lib/claims/printed';
 import type { PrintedKind } from '@/types/claim';
 import { usePrintGate } from '@/hooks/usePrintGate';
+import { useClaimInvoices } from '@/hooks/useClaimInvoices';
 import { FileText, Printer, X, GripHorizontal } from 'lucide-react';
 
 type ReportFormat = 'standard' | 'uiic' | 'std-bill' | 'uiic-bill' | 'spot' | 'fee-bill' | 'valuation';
@@ -54,6 +55,7 @@ export function FloatingReportPreview({ defaultOpen = false }: { defaultOpen?: b
   const currentClaim = useClaimStore(s => s.currentClaim);
   const profile = useProfileStore(s => s.profile);
   const { activeTab } = useUIStore();
+  const { live } = useClaimInvoices(currentClaim?.id ?? null);
 
   const [open, setOpen] = useState(defaultOpen);
   const [format, setFormat] = useState<ReportFormat>('standard');
@@ -116,7 +118,7 @@ export function FloatingReportPreview({ defaultOpen = false }: { defaultOpen?: b
         } else if (format === 'uiic-bill') {
           out = buildUIICBillCheckHTML(currentClaim, profile);
         } else if (format === 'fee-bill') {
-          out = buildSpotFeeBillHTML(currentClaim, profile);
+          out = buildSpotFeeBillHTML(currentClaim, profile, live);
         } else if (format === 'valuation') {
           out = buildValuationReportHTML(currentClaim, profile);
         } else {
@@ -128,7 +130,7 @@ export function FloatingReportPreview({ defaultOpen = false }: { defaultOpen?: b
       }
     }, 400);
     return () => clearTimeout(timer);
-  }, [currentClaim, profile, format]);
+  }, [currentClaim, profile, format, live]);
 
   // ── Dragging ─────────────────────────────────────────────────────────────────
   const onPointerDown = useCallback(

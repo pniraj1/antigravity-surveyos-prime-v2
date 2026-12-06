@@ -17,6 +17,8 @@ vi.mock('@/lib/reports/uiic-final-builder', () => ({
   buildUIICBillCheckHTML: vi.fn(() => '<div>UIIC Bill Check Report</div>'),
 }));
 
+vi.mock('@/hooks/useClaimInvoices', () => ({ useClaimInvoices: () => ({ invoices: [], live: null, error: false }) }));
+
 vi.mock('@/lib/reports/spot-fee-bill-builder', () => ({
   buildSpotFeeBillHTML: vi.fn(() => '<div>Fee Bill</div>'),
 }));
