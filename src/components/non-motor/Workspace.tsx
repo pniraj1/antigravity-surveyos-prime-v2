@@ -9,13 +9,13 @@ import { useRights } from '@/hooks/useRights';
 import { useProfileStore } from '@/stores/profile-store';
 import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
 import { listNonMotorClaims } from '@/lib/non-motor/repo';
-import { DepartmentSwitch } from './DepartmentSwitch';
+import { Sidebar, MobileMenuButton } from '@/components/layout/sidebar';
 import { NewNonMotorClaimDialog } from './NewNonMotorClaimDialog';
 import { ClaimEditor } from './ClaimEditor';
 import { Button } from '@/components/ui/button';
 import type { Department, NonMotorClaim } from '@/types/non-motor';
 
-function WorkspaceInner({ dept }: { dept: Department }) {
+function WorkspaceBody({ dept }: { dept: Department }) {
   const router = useRouter();
   const claimId = useSearchParams().get('claim');
   const { isAuthenticated, loading } = useAuthStore();
@@ -61,7 +61,6 @@ function WorkspaceInner({ dept }: { dept: Department }) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <DepartmentSwitch current={dept} />
       <div className="flex items-center justify-between p-4 sm:p-6">
         <h1 className="text-lg font-medium tracking-tight text-[var(--color-neutral-900)]">{info.label} claims</h1>
         <Button onClick={() => setCreating(true)} className="gap-2"><Plus size={14} />New claim</Button>
@@ -104,6 +103,18 @@ function WorkspaceInner({ dept }: { dept: Department }) {
           onCreated={(c) => router.push(`/w/${dept}/?claim=${c.id}`)}
         />
       )}
+    </div>
+  );
+}
+
+function WorkspaceInner({ dept }: { dept: Department }) {
+  return (
+    <div className="flex h-dvh overflow-hidden">
+      <Sidebar current={dept} />
+      <MobileMenuButton />
+      <main className="flex-1 overflow-y-auto bg-background">
+        <WorkspaceBody dept={dept} />
+      </main>
     </div>
   );
 }

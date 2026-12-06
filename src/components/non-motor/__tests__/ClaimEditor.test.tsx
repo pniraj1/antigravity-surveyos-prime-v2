@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
 import { useProfileStore } from '@/stores/profile-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { useUIStore } from '@/stores/ui-store';
 import { newClaimFromTemplate } from '@/lib/non-motor/templates';
 import type { NonMotorClaim } from '@/types/non-motor';
 import type { InvoiceDoc } from '@/types/invoice';
@@ -17,6 +18,7 @@ const m = vi.hoisted(() => ({
   refresh: vi.fn(),
   print: vi.fn(),
   printReport: vi.fn(),
+  dirty: false,
 }));
 const rightsMock = vi.hoisted(() => ({ value: { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true } }));
 vi.mock('@/hooks/useRights', () => ({ useRights: () => rightsMock.value }));
@@ -27,7 +29,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/hooks/useNonMotorClaim', () => ({
   useNonMotorClaim: () => ({ claim: m.claim, loading: false, loadError: false, reload: vi.fn(), setClaim: m.setClaim,
-    saveState: 'idle', retry: vi.fn(), isDirty: false, waitingForConnection: false }),
+    saveState: 'idle', retry: vi.fn(), isDirty: m.dirty, waitingForConnection: false }),
 }));
 vi.mock('@/hooks/useClaimInvoices', () => ({ useClaimInvoices: () => ({ invoices: [], live: m.live, error: false }) }));
 vi.mock('@/lib/invoices/repo', () => ({ refreshInvoiceOnPrint: (...a: unknown[]) => { m.order.push('refresh'); return m.refresh(...a); } }));
@@ -52,8 +54,8 @@ const click = async (el: Element) => { await act(async () => { (el as HTMLElemen
 const byTid = (t: string) => container.querySelector(`[data-testid="${t}"]`)!;
 const button = (text: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(text))!;
 const mount = async () => {
+  nav.params = new URLSearchParams('view=fee');
   await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
-  await click(button('Fee bill'));
 };
 
 const FIRM = '24AAACI7573H1ZI'; // Gujarat
@@ -64,6 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   rightsMock.value = { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true };
   m.order.length = 0;
+  m.dirty = false;
   nav.params = new URLSearchParams();
   m.live = null;
   const c = newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 });
@@ -84,11 +87,17 @@ describe('ClaimEditor invoice wiring', () => {
     expect(m.printReport).toHaveBeenCalled();
     expect(m.print).not.toHaveBeenCalled();
   });
-  it('hides the Fee bill view without seesEarnings', async () => {
+  it('view=fee without seesEarnings shows the report and prints it', async () => {
     rightsMock.value = { ...rightsMock.value, seesEarnings: false };
+    nav.params = new URLSearchParams('view=fee');
     await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
-    expect(button('Report')).toBeTruthy();
-    expect(button('Fee bill')).toBeUndefined();
+    expect(container.querySelector('[data-testid="gstin"]')).toBeNull();
+    await click(button('Print'));
+    expect(m.printReport).toHaveBeenCalled();
+  });
+  it('has no View button group', async () => {
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+    expect(container.querySelector('[role="group"][aria-label="View"]')).toBeNull();
   });
   it('same-state GSTIN sets CGST+SGST', async () => {
     (window as unknown as { __g: string }).__g = SAME;
@@ -135,5 +144,24 @@ describe('ClaimEditor opened from Invoices', () => {
   it('starts on the report otherwise', async () => {
     await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
     expect(container.querySelector('[data-testid="gstin"]')).toBeNull();
+  });
+});
+
+describe('ClaimEditor view and dirty', () => {
+  const render = () => act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+  it('follows the URL on re-render', async () => {
+    await render();
+    expect(container.querySelector('[data-testid="gstin"]')).toBeNull();
+    nav.params = new URLSearchParams('view=fee');
+    await render();
+    expect(container.querySelector('[data-testid="gstin"]')).not.toBeNull();
+  });
+  it('publishes dirty to the UI store and clears it on unmount', async () => {
+    m.dirty = true;
+    await render();
+    expect(useUIStore.getState().nonMotorDirty).toBe(true);
+    await act(async () => { root.unmount(); });
+    expect(useUIStore.getState().nonMotorDirty).toBe(false);
+    root = createRoot(container);
   });
 });

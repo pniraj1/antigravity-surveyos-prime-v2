@@ -24,6 +24,10 @@ vi.mock('@/lib/non-motor/repo', () => ({
 
 import { useProfileStore } from '@/stores/profile-store';
 import { useAuthStore } from '@/stores/auth-store';
+vi.mock('@/components/layout/sidebar', () => ({
+  Sidebar: ({ current }: { current: string }) => <nav data-testid="sidebar" data-current={current} />,
+  MobileMenuButton: () => null,
+}));
 import { Workspace } from '../Workspace';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -122,6 +126,14 @@ describe('Workspace', () => {
     search.q = '';
     await render();
     expect(list).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Workspace shell', () => {
+  it('renders the sidebar for the department on the list page', async () => {
+    list.mockResolvedValue([]);
+    await render();
+    expect(container.querySelector('[data-testid="sidebar"]')?.getAttribute('data-current')).toBe('marine');
   });
 });
 

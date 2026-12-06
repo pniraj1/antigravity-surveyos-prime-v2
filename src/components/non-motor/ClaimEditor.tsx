@@ -1,16 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { FileText, Printer, Receipt } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { printReport } from '@/lib/non-motor/print-report';
 import { printFeeBill } from '@/lib/non-motor/print-fee-bill';
 import { useProfileStore } from '@/stores/profile-store';
 import { useNonMotorClaim } from '@/hooks/useNonMotorClaim';
 import { useClaimInvoices } from '@/hooks/useClaimInvoices';
 import { useAuthStore } from '@/stores/auth-store';
+import { useUIStore } from '@/stores/ui-store';
 import { db } from '@/lib/firebase/config';
 import { refreshInvoiceOnPrint } from '@/lib/invoices/repo';
 import { suggestGstMode } from '@/lib/invoices/invoice-rules';
@@ -30,11 +31,13 @@ const EMPTY_BILL_TO: BillTo = { office: '', address: '', gstin: '' };
 export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
   uid: string; claimId: string; dept: Department; backHref: string; backLabel: string;
 }) {
-  const startOnFee = useSearchParams()?.get('view') === 'fee'; // set when opened from Invoices
-  const [view, setView] = useState<'report' | 'fee'>(startOnFee ? 'fee' : 'report');
+  const view = useSearchParams()?.get('view') === 'fee' ? 'fee' : 'report'; // the sidebar's Report / Fee bill links set it
   const { seesEarnings } = useRights();
   const profile = useProfileStore((s) => s.profile);
   const { claim: loaded, loading, loadError, reload, setClaim, saveState, retry, isDirty, waitingForConnection } = useNonMotorClaim(uid, claimId);
+  const setNonMotorDirty = useUIStore((s) => s.setNonMotorDirty);
+  useEffect(() => { setNonMotorDirty(isDirty); }, [isDirty, setNonMotorDirty]);
+  useEffect(() => () => setNonMotorDirty(false), [setNonMotorDirty]);
   const claim = loaded?.department === dept ? loaded : null; // a claim from another department is not found here
   const firmUid = useAuthStore((s) => s.activeWorkspaceUid);
   const email = useAuthStore((s) => s.user?.email) ?? '';
@@ -70,16 +73,6 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
             {waitingForConnection ? 'Not saved yet — waiting for connection' : STATUS_TEXT[saveState]}
             {saveState === 'error' && <> <button className="underline" onClick={retry}>Retry</button></>}
           </p>
-          {claim && (
-            <div role="group" aria-label="View" className="flex overflow-hidden rounded border border-[var(--color-neutral-200)] text-sm">
-              {([['report', 'Report', FileText], ['fee', 'Fee bill', Receipt]] as const).filter(([v]) => v === 'report' || seesEarnings).map(([v, label, Icon]) => (
-                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-                  className={`inline-flex items-center gap-1 px-3 py-1 ${view === v ? 'bg-primary text-white' : ''}`}>
-                  <Icon size={16} aria-hidden="true" /> {label}
-                </button>
-              ))}
-            </div>
-          )}
           {claim && (
             <button type="button" onClick={() => print(claim)}
               className="inline-flex items-center gap-1 rounded border border-[var(--color-neutral-200)] px-3 py-1 text-sm">
