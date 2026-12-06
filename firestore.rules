@@ -226,6 +226,20 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
 
+      // 2b. Invoices — owner/team only; never deleted, number and claim fixed,
+      //     a cancelled invoice can't be re-issued.
+      match /invoices/{invoiceId} {
+        allow read: if isAdmin() || (isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)));
+        allow create: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
+          hasOwnerActiveAccess(userId) && request.resource.data.status == 'issued';
+        allow update: if isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
+          hasOwnerActiveAccess(userId) &&
+          request.resource.data.number == resource.data.number &&
+          request.resource.data.claimId == resource.data.claimId &&
+          !(resource.data.status == 'cancelled' && request.resource.data.status == 'issued');
+        allow delete: if false;
+      }
+
       // 3. All other user data (claims, photos, session, etc).
       //    READ: any signed-in owner — so expired/readonly/suspended users can still
       //          SEE their existing claims (matches the read-only overlay intent).
@@ -236,11 +250,11 @@ service cloud.firestore {
       match /{collectionId}/{document=**} {
         allow read: if isAdmin() || (
           isSignedIn() && (request.auth.uid == userId || isTeamMember(userId)) &&
-          collectionId != 'profile' && collectionId != 'payments'
+          collectionId != 'profile' && collectionId != 'payments' && collectionId != 'invoices'
         );
         allow write: if isAdmin() || (
           isSignedIn() &&
-          collectionId != 'profile' && collectionId != 'payments' &&
+          collectionId != 'profile' && collectionId != 'payments' && collectionId != 'invoices' &&
           (
             (request.auth.uid == userId && collectionId == 'session') ||
             (collectionId == 'claim_presence' && (request.auth.uid == userId || isTeamMember(userId))) ||
