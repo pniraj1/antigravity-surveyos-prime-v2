@@ -3,14 +3,15 @@
 
 import type { SurveyorProfile } from '../../types';
 
-export type Series = 'report-spot' | 'report-final';
+export type Series = 'report-spot' | 'report-final' | 'invoice';
 
 export interface CounterDoc {
   last?: string;
   next?: string;
+  lastAt?: { toDate(): Date };
 }
 
-const PREFIX: Record<Series, string> = { 'report-spot': 'SPO', 'report-final': 'FIN' };
+const PREFIX: Record<Series, string> = { 'report-spot': 'SPO', 'report-final': 'FIN', invoice: 'INV' };
 
 /**
  * Infers the next report number from the surveyor's last-used format.
