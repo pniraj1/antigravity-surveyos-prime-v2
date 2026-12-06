@@ -97,3 +97,16 @@ describe('NumberSeriesSection when the counter cannot be read', () => {
     expect(container.textContent).toContain("Couldn't read the current number");
   });
 });
+
+describe('NumberSeriesSection when the firm changes', () => {
+  it('drops the first firm value and ignores its late answer', async () => {
+    act(() => root.unmount()); container.remove();
+    let releaseA!: (v: string) => void;
+    vi.mocked(peekNextNumber).mockImplementation((_d, uid) =>
+      uid === 'ownerA' ? new Promise<string>(r => { releaseA = r; }) : new Promise<string>(() => {}));
+    await mount();
+    await act(async () => { useAuthStore.setState({ activeWorkspaceUid: 'ownerB' } as never); });
+    await act(async () => { releaseA('FIN/2026/777'); });
+    expect(input(FINAL).value).toBe('');
+  });
+});

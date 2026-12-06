@@ -21,11 +21,14 @@ function SeriesRow({ series, label }: { series: Series; label: string }) {
   const [readFailed, setReadFailed] = useState(false);
 
   useEffect(() => {
+    setCurrent(''); setTyped(''); setReadFailed(false);
     if (!firmUid) return;
+    let alive = true;
     const seed = seedFor(useProfileStore.getState().profile, series, new Date().getFullYear());
     peekNextNumber(db, firmUid, series, seed)
-      .then(v => { setCurrent(v); setTyped(v); })
-      .catch(() => setReadFailed(true));
+      .then(v => { if (alive) { setCurrent(v); setTyped(v); } })
+      .catch(() => { if (alive) setReadFailed(true); });
+    return () => { alive = false; };
   }, [firmUid, series]);
 
   const save = async () => {
