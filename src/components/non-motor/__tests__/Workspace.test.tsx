@@ -34,7 +34,7 @@ const claim = (id: string, insuredName: string, updatedAt: number) => ({
 const render = async () => {
   await act(async () => { root.render(<Workspace dept="marine" />); });
 };
-const signIn = () => useAuthStore.setState({ user: { uid: 'u1' } as never, isAuthenticated: true, loading: false });
+const signIn = () => useAuthStore.setState({ user: { uid: 'u1' } as never, activeWorkspaceUid: 'u1', isAuthenticated: true, loading: false });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -55,6 +55,20 @@ describe('Workspace', () => {
     const rows = Array.from(container.querySelectorAll('li a'));
     expect(rows.map((r) => r.getAttribute('href')?.replace('/?', '?'))).toEqual(['/w/marine?claim=b', '/w/marine?claim=a']); // next/link adds the trailing slash only under the app's trailingSlash config
     expect(rows[0].textContent).toContain('Beta Ltd');
+  });
+
+  it("lists the firm's claims for a team member", async () => {
+    useAuthStore.setState({ user: { uid: 'staff1' } as never, activeWorkspaceUid: 'firm1' });
+    list.mockResolvedValue([]);
+    await render();
+    expect(list).toHaveBeenCalledWith('firm1', 'marine');
+  });
+
+  it('waits for the workspace', async () => {
+    useAuthStore.setState({ activeWorkspaceUid: null });
+    await render();
+    expect(container.textContent).toContain('Loading...');
+    expect(list).not.toHaveBeenCalled();
   });
 
   it('shows an empty state when there are no claims', async () => {

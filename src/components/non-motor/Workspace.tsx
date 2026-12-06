@@ -17,12 +17,12 @@ import type { Department, NonMotorClaim } from '@/types/non-motor';
 function WorkspaceInner({ dept }: { dept: Department }) {
   const router = useRouter();
   const claimId = useSearchParams().get('claim');
-  const { isAuthenticated, loading, user } = useAuthStore();
+  const { isAuthenticated, loading } = useAuthStore();
+  const uid = useAuthStore((s) => s.activeWorkspaceUid); // the firm's workspace, so staff share claims
   const enabled = useProfileStore((s) => s.profile.enabledDepartments);
   const [claims, setClaims] = useState<NonMotorClaim[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);
-  const uid = user?.uid;
   const info = DEPARTMENTS[dept];
   const allowed = availableDepartments(enabled).includes(dept);
 
@@ -39,7 +39,7 @@ function WorkspaceInner({ dept }: { dept: Department }) {
     if (allowed && !claimId) load(); // reload when returning from a claim
   }, [allowed, claimId, load]);
 
-  if (loading || !isAuthenticated) return <p className="p-8 text-sm text-[var(--color-neutral-600)]">Loading...</p>;
+  if (loading || !isAuthenticated || !uid) return <p className="p-8 text-sm text-[var(--color-neutral-600)]">Loading...</p>;
 
   if (!allowed) {
     return (
