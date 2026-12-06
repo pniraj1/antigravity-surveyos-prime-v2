@@ -76,9 +76,12 @@ moves to the URL (`view=report|fee`) so the sidebar and editor agree.
 
 ### All departments (phase 3)
 
-The Claims screen gains department filter chips when the person has more than one
-department: All, Motor, each department. Motor rows come from today's list; non-motor rows
-from `listNonMotorClaims` for each available department, opened via `/w/{dept}/?claim=`.
+The picker gains "All departments" (first) when the person has 2+ places. On `/` with
+All chosen, the Claims screen shows today's motor table unchanged plus an "Other
+departments" list of non-motor claims (from `listNonMotorClaims` per available
+department, opened via `/w/{dept}/?claim=`). Choosing Motor shows the motor table only.
+(Plan-time call: the picker does the filtering, so no separate chips, and the motor
+table stays untouched.)
 A failed department load shows a message on the list and keeps the rest.
 
 **Landing (my call):** a person with more than one department lands on the department
@@ -129,9 +132,9 @@ store as a new key (existing keys untouched). Motor-only users: unchanged.
    `lastPlace` is a department is sent there with `router.replace`; the existing loading
    state covers the hop. Motor-only users ignore it. Before phase 3, `/` stays the motor
    Claims screen.
-8. **All departments list:** department tag, name (vehicle number or insured), insurer,
-   our ref, last updated; newest first; no paging (as the claims list today). The chips and
-   the picker are one state (`lastPlace`), not a URL param, so `useRouteSync` is untouched.
+8. **Other departments list:** department tag, insured, insurer, our ref, last updated;
+   newest first; no paging (as the claims list today). The picker's choice is `lastPlace`,
+   not a URL param, so `useRouteSync` is untouched.
    A department whose load fails shows "Could not load {Dept} claims. Retry" in the list.
 9. **Phone:** the motor bottom bar is unchanged. Department pages get the same mobile menu
    button; the picker and Firm group live in the sidebar it opens. No bottom bar for
