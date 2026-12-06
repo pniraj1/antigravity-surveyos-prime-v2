@@ -65,7 +65,7 @@ export function shouldHideFees(isTeamMember: boolean, hideEarnings: boolean | un
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} />, group: 'main' },
+  { id: 'dashboard', label: 'Claims', icon: <LayoutDashboard size={17} />, group: 'main' },
   {
     id: 'payment-reconciliation',
     label: 'Payment Reconciliation',
@@ -83,7 +83,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'reinspection',label: 'Reinspection',  icon: <RotateCcw size={17} />,  group: 'claim',   requiresClaim: true },
   { id: 'reports',        label: 'Report Center',  icon: <Printer size={17} />,        group: 'output', requiresClaim: true },
   { id: 'photos',      label: 'Photo Sheet',    icon: <Camera size={17} />,     group: 'output',   requiresClaim: true },
-  { id: 'fees',        label: 'Survey Fees Bill', icon: <Receipt size={17} />,    group: 'output',   requiresClaim: true },
+  { id: 'fees',        label: 'Fee bill', icon: <Receipt size={17} />,    group: 'output',   requiresClaim: true },
   { id: 'insured-report', label: 'Insured Report', icon: <FileText size={17} />,       group: 'output', requiresClaim: true, adminOnly: true },
   { id: 'profile', label: 'Profile', icon: <User size={17} />, group: 'settings' },
   {
@@ -106,7 +106,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 const GROUP_LABELS: Record<string, string> = {
-  main: '',
+  main: 'FIRM',
   claim: 'CLAIM WORKFLOW',
   output: 'DELIVERABLES',
   settings: 'SETTINGS',

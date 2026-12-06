@@ -38,4 +38,19 @@ describe('Sidebar Navigation Items', () => {
     expect(html).toContain('title="View, download, or restore claim text synced to your SurveyOS cloud account"');
     expect(html).toContain('title="Local emergency cache — find autosaved claims if browser closed unexpectedly"');
   });
+
+  it('labels the dashboard item Claims and the fees item Fee bill', () => {
+    const html = renderToStaticMarkup(<Sidebar />);
+    expect(html).toContain('Claims');
+    expect(html).toContain('Fee bill');
+    expect(html).not.toContain('Survey Fees Bill');
+    expect(NAV_ITEMS.find((i) => i.id === 'dashboard')?.label).toBe('Claims');
+    expect(NAV_ITEMS.find((i) => i.id === 'fees')?.label).toBe('Fee bill');
+  });
+
+  it('shows a FIRM group label above Claims', () => {
+    const html = renderToStaticMarkup(<Sidebar />);
+    expect(html).toContain('FIRM');
+    expect(html.indexOf('FIRM')).toBeLessThan(html.indexOf('>Claims<'));
+  });
 });

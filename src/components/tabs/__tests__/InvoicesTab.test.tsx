@@ -101,7 +101,7 @@ describe('InvoicesTab', () => {
     expect(m.getNm).toHaveBeenCalledWith('firm1', 'c');
     expect(m.push).toHaveBeenCalledWith('/w/marine/?claim=c&view=fee');
   });
-  it('clicking a motor invoice opens the claim on Survey Fees Bill', async () => {
+  it('clicking a motor invoice opens the claim on Fee bill', async () => {
     m.watch.mockImplementation((_d, _u, _f, _t, cb) => { cb([{ ...inv834, claimKind: 'motor', claimId: 'mc' }]); return () => {}; });
     await render();
     await act(async () => { openBtn('DIS/26-27/834').click(); });

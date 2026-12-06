@@ -62,7 +62,7 @@ export const TAB_HELP: Record<AppTab, TabHelpInfo> = {
     isClaimTab: true,
   },
   fees: {
-    title: 'Survey Fees Bill',
+    title: 'Fee bill',
     what: 'Professional fee bill and expense voucher for the survey allotment.',
     tip: 'Generate your professional fee bill. If your Bank details, GSTIN, or PAN are missing, update them in Profile to print them on the bill.',
     isClaimTab: true,
@@ -74,7 +74,7 @@ export const TAB_HELP: Record<AppTab, TabHelpInfo> = {
     isClaimTab: true,
   },
   dashboard: {
-    title: 'Dashboard',
+    title: 'Claims',
     what: 'Your active and completed claims overview.',
     tip: 'Start a new claim or pick up saved work. Track your progress with the Getting Started checklist.',
     isClaimTab: false,

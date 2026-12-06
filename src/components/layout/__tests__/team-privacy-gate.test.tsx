@@ -85,7 +85,7 @@ describe('team-privacy-gate', () => {
   });
 
   describe('Sidebar Navigation Item Filtering Logic', () => {
-    it('shows Survey Fees Bill when isTeamMember is false', () => {
+    it('shows Fee bill when isTeamMember is false', () => {
       useAuthStore.setState({
         isTeamMember: false,
         teamAffiliation: null,
@@ -95,10 +95,10 @@ describe('team-privacy-gate', () => {
       });
 
       const html = renderToStaticMarkup(<Sidebar />);
-      expect(html).toContain('Survey Fees Bill');
+      expect(html).toContain('Fee bill');
     });
 
-    it('hides Survey Fees Bill when isTeamMember is true and teamAffiliation.hideEarnings is true', () => {
+    it('hides Fee bill when isTeamMember is true and teamAffiliation.hideEarnings is true', () => {
       useAuthStore.setState({
         isTeamMember: true,
         teamAffiliation: {
@@ -111,10 +111,10 @@ describe('team-privacy-gate', () => {
       });
 
       const html = renderToStaticMarkup(<Sidebar />);
-      expect(html).not.toContain('Survey Fees Bill');
+      expect(html).not.toContain('Fee bill');
     });
 
-    it('shows Survey Fees Bill when isTeamMember is true but teamAffiliation.hideEarnings is false', () => {
+    it('shows Fee bill when isTeamMember is true but teamAffiliation.hideEarnings is false', () => {
       useAuthStore.setState({
         isTeamMember: true,
         teamAffiliation: {
@@ -127,12 +127,12 @@ describe('team-privacy-gate', () => {
       });
 
       const html = renderToStaticMarkup(<Sidebar />);
-      expect(html).toContain('Survey Fees Bill');
+      expect(html).toContain('Fee bill');
     });
 
-    it('team member with null teamAffiliation sees no Survey Fees Bill (fails closed)', () => {
+    it('team member with null teamAffiliation sees no Fee bill (fails closed)', () => {
       useAuthStore.setState({ isTeamMember: true, teamAffiliation: null });
-      expect(renderToStaticMarkup(<Sidebar />)).not.toContain('Survey Fees Bill');
+      expect(renderToStaticMarkup(<Sidebar />)).not.toContain('Fee bill');
     });
 
     it('staff with seesEarnings false: no Fees, Payment Reconciliation or Invoices', () => {
@@ -144,7 +144,7 @@ describe('team-privacy-gate', () => {
         } as never,
       });
       const html = renderToStaticMarkup(<Sidebar />);
-      expect(html).not.toContain('Survey Fees Bill');
+      expect(html).not.toContain('Fee bill');
       expect(html).not.toContain('Payment Reconciliation');
       expect(html).not.toContain('Invoices');
     });
