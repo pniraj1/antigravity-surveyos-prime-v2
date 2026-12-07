@@ -42,6 +42,7 @@ import { useAIConfig } from '@/hooks/useAIConfig';
 import { useExtractionCompletionToast } from '@/hooks/useExtractionCompletionToast';
 import { ProcessingProgressOverlay } from '@/components/ui/ProcessingProgressOverlay';
 import { TermsReacceptGate } from '@/components/legal/TermsReacceptGate';
+import { invoicesPlace } from '@/lib/navigation/places';
 import { GettingStartedCard } from '@/components/onboarding/GettingStartedCard';
 import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { TabTip } from '@/components/onboarding/TabTip';
@@ -175,7 +176,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
       {/* ── Content Area ────────────────────────────────── */}
       <div className="px-6 lg:px-14 py-10 max-w-6xl mx-auto space-y-10">
 
-        <GettingStartedCard />
+        {hasMotor && <GettingStartedCard />}
 
         {/* Fees Overview */}
         {hasMotor && !shouldHideFees(isTeamMember, hideEarnings) && (
@@ -499,7 +500,7 @@ export function TabPlaceholder({ tab }: { tab: string }) {
         </div>
       );
     }
-    return <InvoicesTab place={lastPlace === 'motor' ? 'motor' : 'all'} />;
+    return <InvoicesTab place={invoicesPlace(lastPlace, rights.modules)} />;
   }
   if (tab === 'fees') {
     if (shouldHideFees(isTeamMember, hideEarnings)) {

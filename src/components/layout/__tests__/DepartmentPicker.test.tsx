@@ -122,6 +122,20 @@ describe('DepartmentPicker', () => {
     expect(button().textContent).toContain('All departments');
   });
 
+  it('without motor, one department, current motor: reads All departments', async () => {
+    rights.modules = ['marine'];
+    await render();
+    expect(button().getAttribute('aria-label')).toBe('Department: All departments');
+  });
+
+  it('without motor, a stale lastPlace motor does not read as Motor', async () => {
+    rights.modules = ['marine', 'fire'];
+    useProfileStore.getState().updateProfile({ enabledDepartments: ['marine', 'fire'] });
+    useUIStore.setState({ lastPlace: 'motor' });
+    await render();
+    expect(button().getAttribute('aria-label')).toBe('Department: All departments');
+  });
+
   it('button name says Department in both states (Minor 11)', async () => {
     await render();
     expect(button().getAttribute('aria-label')).toBe('Department: Motor');

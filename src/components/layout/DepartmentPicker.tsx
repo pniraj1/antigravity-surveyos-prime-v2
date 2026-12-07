@@ -38,7 +38,8 @@ export function DepartmentPicker({ current, onBeforeLeave }: DepartmentPickerPro
   if (places.length === 0 || (places.length < 2 && places.includes(current))) return null;
   // On / the sidebar passes 'motor'. Unless Motor was chosen, / is the All departments screen
   // (also after a Firm link from a department, where lastPlace is still that department).
-  const shown: Place = current === 'motor' && lastPlace !== 'motor' && places.includes('all') ? 'all' : current;
+  // Without the Motor module, / can never be Motor, whatever lastPlace says.
+  const shown: Place = current === 'motor' && (lastPlace !== 'motor' || !modules.includes('motor')) ? 'all' : current;
 
   const CurrentIcon = placeIcon(shown);
   const onKeyDown = (e: KeyboardEvent) => {

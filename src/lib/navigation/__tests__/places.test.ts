@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { placesFor, placeHref, placeLabel } from '../places';
+import { placesFor, placeHref, placeLabel, invoicesPlace } from '../places';
+
+describe('invoicesPlace', () => {
+  it('department last place gives all', () => expect(invoicesPlace('marine', ['motor', 'marine'])).toBe('all'));
+  it('motor with motor gives motor', () => expect(invoicesPlace('motor', ['motor'])).toBe('motor'));
+  it('motor without motor gives all', () => expect(invoicesPlace('motor', ['marine'])).toBe('all'));
+});
 
 describe('placesFor', () => {
   it('motor first, then enabled departments within rights', () => {

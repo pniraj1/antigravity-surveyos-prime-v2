@@ -18,6 +18,11 @@ export function placesFor(
   return opts?.withAll && places.length >= 2 ? ['all', ...places] : places;
 }
 
+/** Which invoices the Claims screen's Invoices tab lists: Motor's only when Motor was chosen and is in the plan. */
+export function invoicesPlace(lastPlace: Place, modules: AppModule[]): 'motor' | 'all' {
+  return lastPlace === 'motor' && modules.includes('motor') ? 'motor' : 'all';
+}
+
 export function placeHref(p: Place): string {
   return p === 'motor' || p === 'all' ? '/' : `/w/${p}/`;
 }

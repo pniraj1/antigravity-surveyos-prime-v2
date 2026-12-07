@@ -13,6 +13,8 @@ vi.mock('@/lib/claims/open-claim', () => ({ openClaim: (...a: unknown[]) => m.op
 vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('@/lib/invoices/repo', () => ({ watchInvoicesInRange: (...a: unknown[]) => m.watch(...a) }));
 vi.mock('@/lib/invoices/register-xlsx', async (orig) => ({ ...(await orig<object>()), downloadInvoiceRegister: (...a: unknown[]) => m.download(...a) }));
+const rights = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[] }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rights.modules }) }));
 vi.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => m.toastErr(...a) } }));
 
 import { InvoicesTab } from '../InvoicesTab';
@@ -30,6 +32,7 @@ const render = async (place?: Place) => { await act(async () => { root.render(<I
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-05T06:00:00Z'));
+  rights.modules = ['motor', 'marine'];
   m.watch.mockReset(); m.download.mockReset(); m.push.mockReset(); m.getNm.mockReset(); m.listNm.mockReset(); m.openClaim.mockReset(); m.toastErr.mockReset(); m.download.mockResolvedValue(undefined);
   m.watch.mockImplementation((_d, _u, _f, _t, cb) => { cb([inv835, inv9, inv834]); return () => {}; });
   useAuthStore.setState({ activeWorkspaceUid: 'firm1' } as never);
@@ -134,6 +137,11 @@ describe('InvoicesTab place', () => {
     await render('all');
     expect(nums()).toEqual(['M1', 'N1', 'N2']);
     expect(el.querySelector('h1')!.textContent).toBe('Invoices');
+  });
+  it('place all hides motor invoices from a person without the Motor module', async () => {
+    rights.modules = ['marine', 'fire'];
+    await render('all');
+    expect(nums()).toEqual(['N1', 'N2']);
   });
   it('place motor lists motor invoices only', async () => {
     await render('motor');

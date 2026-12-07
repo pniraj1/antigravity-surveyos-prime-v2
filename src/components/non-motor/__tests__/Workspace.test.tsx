@@ -3,8 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-const rights = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[] }));
-vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rights.modules }) }));
+const rights = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[], seesEarnings: true }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rights.modules, seesEarnings: rights.seesEarnings }) }));
 const search = vi.hoisted(() => ({ q: '' }));
 const replace = vi.fn();
 const push = vi.fn();
@@ -28,6 +28,7 @@ import { useUIStore } from '@/stores/ui-store';
 vi.mock('@/components/layout/sidebar', () => ({
   Sidebar: ({ current }: { current: string }) => <nav data-testid="sidebar" data-current={current} />,
   MobileMenuButton: () => null,
+  shouldHideFees: (isTeamMember: boolean, hide: boolean | undefined) => isTeamMember && hide === true,
 }));
 import { Workspace } from '../Workspace';
 
@@ -46,6 +47,7 @@ const signIn = () => useAuthStore.setState({ user: { uid: 'u1' } as never, activ
 beforeEach(() => {
   vi.clearAllMocks();
   rights.modules = ['motor', 'marine'];
+  rights.seesEarnings = true;
   search.q = '';
   useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
   signIn();
@@ -142,6 +144,18 @@ describe('Workspace invoices page', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(container.textContent).toContain('invoices for marine');
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it('tab=invoices for staff without earnings shows the claims list, not invoices', async () => {
+    rights.modules = ['motor', 'marine', 'invoicing'];
+    rights.seesEarnings = false;
+    useAuthStore.setState({ isTeamMember: true } as never);
+    search.q = 'tab=invoices';
+    list.mockResolvedValue([]);
+    await render();
+    expect(container.textContent).not.toContain('invoices for');
+    expect(container.textContent).toContain('Marine claims');
+    useAuthStore.setState({ isTeamMember: false } as never);
   });
 
   it('not allowed page links Back to Claims', async () => {

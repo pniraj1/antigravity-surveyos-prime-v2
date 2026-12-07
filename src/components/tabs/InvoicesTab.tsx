@@ -11,6 +11,7 @@ import { downloadInvoiceRegister, ddmmyyyy } from '@/lib/invoices/register-xlsx'
 import { getFYLabel } from '@/lib/reports/irdai-summary-builder';
 import { formatRupees } from '@/lib/non-motor/money-chain';
 import { getNonMotorClaim, listNonMotorClaims } from '@/lib/non-motor/repo';
+import { useRights } from '@/hooks/useRights';
 import { placeLabel, type Place } from '@/lib/navigation/places';
 import { openClaim } from '@/lib/claims/open-claim';
 import type { InvoiceDoc } from '@/types/invoice';
@@ -21,6 +22,7 @@ const SELECT = 'border border-border rounded-lg px-2 py-1.5 text-sm bg-white';
 const AMOUNTS = ['taxable', 'cgst', 'sgst', 'igst', 'total'] as const;
 
 export function InvoicesTab({ place = 'all' }: { place?: Place }) {
+  const hasMotor = useRights().modules.includes('motor');
   const firmUid = useAuthStore((s) => s.activeWorkspaceUid);
   const router = useRouter();
   const currentFy = Number(fyStart(todayIST()).slice(0, 4));
@@ -53,9 +55,9 @@ export function InvoicesTab({ place = 'all' }: { place?: Place }) {
   }, [firmUid, fy, attempt]);
 
   const rows = useMemo(() => (list ?? [])
-    .filter((i) => place === 'all' || (place === 'motor' ? i.claimKind === 'motor' : i.claimKind === 'nonMotor' && !!deptIds?.has(i.claimId)))
+    .filter((i) => place === 'all' ? hasMotor || i.claimKind !== 'motor' : (place === 'motor' ? i.claimKind === 'motor' : i.claimKind === 'nonMotor' && !!deptIds?.has(i.claimId)))
     .filter((i) => (month === 'all' || Number(i.date.slice(5, 7)) === Number(month)) && (status === 'all' || i.status === status))
-    .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })), [list, place, deptIds, month, status]);
+    .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })), [list, place, hasMotor, deptIds, month, status]);
 
   const totals = useMemo(() => AMOUNTS.reduce((t, k) => ({
     ...t, [k]: rows.filter((i) => i.status === 'issued').reduce((s, i) => s + i[k], 0),

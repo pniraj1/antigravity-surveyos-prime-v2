@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 const rightsState = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[] }));
 vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rightsState.modules, seesEarnings: true, invoicing: true }) }));
+vi.mock('@/components/onboarding/GettingStartedCard', () => ({ GettingStartedCard: () => <p>getting-started</p> }));
 vi.mock('@/components/dashboard/OtherDepartmentsList', () => ({ OtherDepartmentsList: () => <p>other-list</p> }));
 
 import { DashboardContent } from '../Dashboard';
@@ -60,6 +61,12 @@ describe('Claims screen: without the Motor module', () => {
     expect(container.textContent).not.toContain('Fees overview');
     expect(container.textContent).toContain('Claims');
     expect(container.textContent).toContain('other-list');
+  });
+  it('no motor: no getting-started card (its buttons open the motor dialog)', async () => {
+    rightsState.modules = ['marine'];
+    useUIStore.setState({ lastPlace: 'all' });
+    await render();
+    expect(container.textContent).not.toContain('getting-started');
   });
   it('motor user unchanged', async () => {
     rightsState.modules = ['motor', 'marine'];
