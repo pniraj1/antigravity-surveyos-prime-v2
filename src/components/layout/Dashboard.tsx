@@ -442,6 +442,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
 
 // ─── Tab Router ──────────────────────────────────────────
 export function TabPlaceholder({ tab }: { tab: string }) {
+  const lastPlace = useUIStore((s) => s.lastPlace);
   const auth = useAuthStore();
   const isTeamMember = typeof useAuthStore?.getState === 'function' ? useAuthStore.getState().isTeamMember : auth.isTeamMember;
   const profile = (typeof useProfileStore?.getState === 'function' ? useProfileStore.getState().profile : null) ?? useProfileStore().profile;
@@ -488,7 +489,7 @@ export function TabPlaceholder({ tab }: { tab: string }) {
         </div>
       );
     }
-    return <InvoicesTab />;
+    return <InvoicesTab place={lastPlace === 'motor' ? 'motor' : 'all'} />;
   }
   if (tab === 'fees') {
     if (shouldHideFees(isTeamMember, hideEarnings)) {

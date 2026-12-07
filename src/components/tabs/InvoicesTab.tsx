@@ -10,7 +10,8 @@ import { fyStart, todayIST } from '@/lib/invoices/invoice-rules';
 import { downloadInvoiceRegister, ddmmyyyy } from '@/lib/invoices/register-xlsx';
 import { getFYLabel } from '@/lib/reports/irdai-summary-builder';
 import { formatRupees } from '@/lib/non-motor/money-chain';
-import { getNonMotorClaim } from '@/lib/non-motor/repo';
+import { getNonMotorClaim, listNonMotorClaims } from '@/lib/non-motor/repo';
+import { placeLabel, type Place } from '@/lib/navigation/places';
 import { openClaim } from '@/lib/claims/open-claim';
 import type { InvoiceDoc } from '@/types/invoice';
 
@@ -19,7 +20,7 @@ const MONTH_NUMS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3];
 const SELECT = 'border border-border rounded-lg px-2 py-1.5 text-sm bg-white';
 const AMOUNTS = ['taxable', 'cgst', 'sgst', 'igst', 'total'] as const;
 
-export function InvoicesTab() {
+export function InvoicesTab({ place = 'all' }: { place?: Place }) {
   const firmUid = useAuthStore((s) => s.activeWorkspaceUid);
   const router = useRouter();
   const currentFy = Number(fyStart(todayIST()).slice(0, 4));
@@ -29,6 +30,21 @@ export function InvoicesTab() {
   const [list, setList] = useState<InvoiceDoc[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const isDept = place !== 'all' && place !== 'motor';
+  // Claim ids of the chosen department (non-motor invoices don't store the department).
+  const [deptIds, setDeptIds] = useState<Set<string> | null>(null);
+  const [claimsFailed, setClaimsFailed] = useState(false);
+  const [claimsAttempt, setClaimsAttempt] = useState(0);
+
+  useEffect(() => {
+    setDeptIds(null); setClaimsFailed(false);
+    if (!firmUid || !isDept) return;
+    let alive = true;
+    listNonMotorClaims(firmUid, place)
+      .then((cs) => { if (alive) setDeptIds(new Set(cs.map((c) => c.id))); })
+      .catch(() => { if (alive) setClaimsFailed(true); });
+    return () => { alive = false; };
+  }, [firmUid, place, isDept, claimsAttempt]);
 
   useEffect(() => {
     if (!firmUid) return;
@@ -37,8 +53,9 @@ export function InvoicesTab() {
   }, [firmUid, fy, attempt]);
 
   const rows = useMemo(() => (list ?? [])
+    .filter((i) => place === 'all' || (place === 'motor' ? i.claimKind === 'motor' : i.claimKind === 'nonMotor' && !!deptIds?.has(i.claimId)))
     .filter((i) => (month === 'all' || Number(i.date.slice(5, 7)) === Number(month)) && (status === 'all' || i.status === status))
-    .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })), [list, month, status]);
+    .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })), [list, place, deptIds, month, status]);
 
   const totals = useMemo(() => AMOUNTS.reduce((t, k) => ({
     ...t, [k]: rows.filter((i) => i.status === 'issued').reduce((s, i) => s + i[k], 0),
@@ -70,7 +87,7 @@ export function InvoicesTab() {
   return (
     <div data-testid="invoices-tab" className="p-6 max-w-7xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center gap-3 pb-4 border-b border-border">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground mr-auto">Invoices</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground mr-auto">{place === 'all' ? 'Invoices' : `${placeLabel(place)} invoices`}</h1>
         <select data-testid="fy-select" className={SELECT} value={fy} onChange={(e) => setFy(Number(e.target.value))}>
           {[currentFy, currentFy - 1, currentFy - 2].map((y) => <option key={y} value={y}>FY {getFYLabel(y)}</option>)}
         </select>
@@ -83,9 +100,14 @@ export function InvoicesTab() {
           <option value="issued">Issued</option>
           <option value="cancelled">Cancelled</option>
         </select>
-        <button data-testid="download" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm" onClick={download} disabled={list === null}>Download Excel</button>
+        <button data-testid="download" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm" onClick={download} disabled={list === null || (isDept && deptIds === null)}>Download Excel</button>
       </div>
-      {list === null ? <p className="text-sm text-muted-foreground">Loading invoices…</p> : (
+      {isDept && claimsFailed ? (
+        <div className="text-sm">
+          <p className="text-red-600">Could not load {placeLabel(place)} claims.</p>
+          <button data-testid="retry-claims" className="mt-2 px-3 py-1.5 rounded-lg border border-border" onClick={() => setClaimsAttempt((a) => a + 1)}>Retry</button>
+        </div>
+      ) : list === null || (isDept && deptIds === null) ? <p className="text-sm text-muted-foreground">Loading invoices…</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
