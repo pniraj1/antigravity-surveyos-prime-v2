@@ -9,9 +9,8 @@ import { useUIStore } from '@/stores/ui-store';
 import { Button } from '@/components/ui/button';
 import { NewNonMotorClaimDialog } from '@/components/non-motor/NewNonMotorClaimDialog';
 import { useAuthStore } from '@/stores/auth-store';
-import { useClaimStore } from '@/stores/claim-store';
 import { useProfileStore } from '@/stores/profile-store';
-import { availableDepartments } from '@/lib/non-motor/departments';
+import { availableDepartments, DEPARTMENTS } from '@/lib/non-motor/departments';
 import { useRights } from '@/hooks/useRights';
 import { confirmLeave } from '@/lib/navigation/places';
 import { cn } from '@/lib/utils';
@@ -55,6 +54,9 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const [creating, setCreating] = useState(false);
 
   const claimId = params?.get('claim') ?? null;
+  const tab = params?.get('tab') ?? null;
+  // Claims and Invoices are this department's own pages, so they can be the current one.
+  const isCurrent = (id: string) => (id === 'dashboard' ? !claimId && !tab : id === 'invoices' && tab === 'invoices' && !claimId);
 
   const closeDrawer = () => useUIStore.getState().setSidebarMobileOpen(false);
   const startClaim = () => {
@@ -69,8 +71,9 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const go = (item: NavItem) => {
     if (!confirmLeave()) return;
     closeDrawer();
-    if (item.id === 'dashboard') useClaimStore.getState().closeClaim(); // as the motor sidebar's Claims does
-    router.push(item.id === 'dashboard' ? '/' : `/?tab=${item.id}`);
+    router.push(
+      item.id === 'dashboard' ? `/w/${dept}/` : item.id === 'invoices' ? `/w/${dept}/?tab=invoices` : `/?tab=${item.id}`,
+    );
   };
   const views = [
     { id: 'report', label: 'Report', Icon: FileText },
@@ -86,7 +89,13 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
         {title && !collapsed && groupLabel(title)}
         <div className="space-y-0.5">
           {list.map((item) => (
-            <button key={item.id} onClick={() => go(item)} title={item.tooltip || item.label} className={itemClass(false, collapsed)}>
+            <button
+              key={item.id}
+              onClick={() => go(item)}
+              title={item.tooltip || item.label}
+              aria-current={isCurrent(item.id) ? 'page' : undefined}
+              className={itemClass(isCurrent(item.id), collapsed)}
+            >
               <span>{item.icon}</span>
               {!collapsed && <span className="truncate">{item.label}</span>}
             </button>
@@ -107,7 +116,7 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
         </div>
       )}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-4">
-        {section('main', 'FIRM')}
+        {section('main', DEPARTMENTS[dept].label.toUpperCase())}
         {claimId && allowed && (
           <div>
             {!collapsed && groupLabel('This claim')}

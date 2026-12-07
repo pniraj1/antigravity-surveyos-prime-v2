@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
@@ -16,9 +17,12 @@ import { ClaimEditor } from './ClaimEditor';
 import { Button } from '@/components/ui/button';
 import type { Department, NonMotorClaim } from '@/types/non-motor';
 
+const InvoicesTab = dynamic(() => import('@/components/tabs/InvoicesTab').then((m) => ({ default: m.InvoicesTab })), { ssr: false });
+
 function WorkspaceBody({ dept }: { dept: Department }) {
   const router = useRouter();
-  const claimId = useSearchParams().get('claim');
+  const params = useSearchParams();
+  const claimId = params.get('claim');
   const { isAuthenticated, loading } = useAuthStore();
   const uid = useAuthStore((s) => s.activeWorkspaceUid); // the firm's workspace, so staff share claims
   const enabled = useProfileStore((s) => s.profile.enabledDepartments);
@@ -26,6 +30,7 @@ function WorkspaceBody({ dept }: { dept: Department }) {
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);
   const { modules } = useRights();
+  const showInvoices = params.get('tab') === 'invoices' && !claimId && modules.includes('invoicing');
   const info = DEPARTMENTS[dept];
   const allowed = availableDepartments(enabled, modules).includes(dept);
   const outsidePlan = info.available && !modules.includes(dept);
@@ -40,8 +45,8 @@ function WorkspaceBody({ dept }: { dept: Department }) {
     listNonMotorClaims(uid, dept).then(setClaims, () => setFailed(true));
   }, [uid, dept]);
   useEffect(() => {
-    if (allowed && !claimId) load(); // reload when returning from a claim
-  }, [allowed, claimId, load]);
+    if (allowed && !claimId && !showInvoices) load(); // reload when returning from a claim
+  }, [allowed, claimId, showInvoices, load]);
 
   if (loading || !isAuthenticated || !uid) return <p className="p-8 text-sm text-[var(--color-neutral-600)]">Loading...</p>;
 
@@ -51,7 +56,7 @@ function WorkspaceBody({ dept }: { dept: Department }) {
         <p className="text-sm text-[var(--color-neutral-900)]">
           {outsidePlan ? `${info.label} is not part of your plan.` : info.available ? `Turn ${info.label} on in Profile to use this workspace.` : `${info.label} is coming soon.`}
         </p>
-        <Link href="/" className="text-sm text-primary underline">Back to Motor</Link>
+        <Link href="/" className="text-sm text-primary underline">Back to Claims</Link>
       </div>
     );
   }
@@ -59,6 +64,8 @@ function WorkspaceBody({ dept }: { dept: Department }) {
   if (claimId && uid) {
     return <ClaimEditor key={claimId} uid={uid} claimId={claimId} dept={dept} backHref={`/w/${dept}/`} backLabel={`Back to ${info.label} claims`} />;
   }
+
+  if (showInvoices) return <InvoicesTab key={dept} place={dept} />;
 
   return (
     <div className="mx-auto max-w-4xl">

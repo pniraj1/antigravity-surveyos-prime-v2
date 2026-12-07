@@ -96,16 +96,57 @@ describe('Sidebar in a department', () => {
     expect(container.textContent).toContain('MH12AB1234');
   });
 
-  it('Invoices pushes /?tab=invoices', async () => {
+  const btn = (text: string) =>
+    Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim().startsWith(text));
+
+  it('Invoices goes to department invoices', async () => {
     await render('marine');
     await click('Invoices');
-    expect(nav.push).toHaveBeenCalledWith('/?tab=invoices');
+    expect(nav.push).toHaveBeenCalledWith('/w/marine/?tab=invoices');
   });
 
-  it('Claims goes to /', async () => {
+  it('Claims goes to the department list', async () => {
     await render('marine');
     await click('Claims');
-    expect(nav.push).toHaveBeenCalledWith('/');
+    expect(nav.push).toHaveBeenCalledWith('/w/marine/');
+  });
+
+  it('no Payment Reconciliation on department pages', async () => {
+    await render('marine');
+    expect(has('Payment Reconciliation')).toBe(false);
+  });
+
+  it('group is labelled with the department', async () => {
+    await render('marine');
+    expect(container.textContent).toContain('MARINE');
+    expect(container.textContent).not.toContain('FIRM');
+  });
+
+  it('Claims is current on the list', async () => {
+    await render('marine');
+    expect(btn('Claims')!.getAttribute('aria-current')).toBe('page');
+    expect(btn('Invoices')!.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('Invoices is current with tab=invoices', async () => {
+    nav.search = 'tab=invoices';
+    await render('marine');
+    expect(btn('Invoices')!.getAttribute('aria-current')).toBe('page');
+    expect(btn('Claims')!.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('dirty claim asks before Invoices', async () => {
+    useUIStore.getState().setNonMotorDirty(true);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await render('marine');
+    await click('Invoices');
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it('Profile still goes to /?tab=profile', async () => {
+    await render('marine');
+    await click('Profile');
+    expect(nav.push).toHaveBeenCalledWith('/?tab=profile');
   });
 
   it('does not leave when dirty and the surveyor cancels', async () => {
@@ -228,9 +269,4 @@ describe('Sidebar in a department', () => {
     expect(nav.replace).toHaveBeenCalledWith('/w/marine/?claim=c1&view=fee');
   });
 
-  it('Firm Claims closes the loaded motor claim, as the motor Claims does (Minor 6)', async () => {
-    await render('marine');
-    await click('Claims');
-    expect(useClaimStore.getState().currentClaim).toBeNull();
-  });
 });

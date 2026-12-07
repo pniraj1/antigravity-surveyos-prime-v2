@@ -130,6 +130,29 @@ describe('Workspace', () => {
   });
 });
 
+vi.mock('@/components/tabs/InvoicesTab', () => ({
+  InvoicesTab: ({ place }: { place: string }) => <p>invoices for {place}</p>,
+}));
+
+describe('Workspace invoices page', () => {
+  it('tab=invoices renders the department invoices', async () => {
+    rights.modules = ['motor', 'marine', 'invoicing'];
+    search.q = 'tab=invoices';
+    await render();
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(container.textContent).toContain('invoices for marine');
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('not allowed page links Back to Claims', async () => {
+    useProfileStore.getState().updateProfile({ enabledDepartments: [] });
+    await render();
+    const a = container.querySelector('a')!;
+    expect(a.textContent).toBe('Back to Claims');
+    expect(a.getAttribute('href')).toBe('/');
+  });
+});
+
 describe('Workspace shell', () => {
   it('renders the sidebar for the department on the list page', async () => {
     list.mockResolvedValue([]);

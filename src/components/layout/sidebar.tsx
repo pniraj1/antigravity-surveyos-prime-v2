@@ -157,7 +157,8 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
   // Department pages show only Firm and Settings, filtered exactly like the motor list below.
   const deptItems = NAV_ITEMS.filter((item) => {
     if (item.group !== 'main' && item.group !== 'settings') return false;
-    if ((item.id === 'fees' || item.id === 'payment-reconciliation' || item.id === 'invoices') && shouldHideFees(isTeamMember, hideEarnings)) return false;
+    if (item.id === 'payment-reconciliation') return false; // motor-only page
+    if ((item.id === 'fees' || item.id === 'invoices') && shouldHideFees(isTeamMember, hideEarnings)) return false;
     if (item.id === 'invoices' && !rights.modules.includes('invoicing')) return false;
     if (item.adminOnly && !profile.isAdmin) return false;
     return isNavItemVisible(item.id, undefined);
