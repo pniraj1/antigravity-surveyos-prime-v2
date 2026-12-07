@@ -1,4 +1,4 @@
-## 2026-12-06 (Claude Code) — One app shell (NOT DEPLOYED, NOT PUSHED, not browser-tested)
+## 2026-12-06 (Claude Code) — One app shell (DEPLOYED 2026-12-07 hosting to -in, NOT PUSHED, not browser-tested)
 - feat(shell): sidebar labels "Dashboard" → "Claims" and "Survey Fees Bill" → "Fee bill", new "FIRM" group. AppTab IDs and URLs unchanged. Motor-only people see only the label change.
 - feat(shell): `DepartmentPicker` replaces the `DepartmentSwitch` strip (button with `aria-expanded`, in-place list of links, `aria-current="page"`, Esc returns focus). Places helper `src/lib/navigation/places.ts`.
 - feat(shell): Sidebar `current` prop and department mode in `DepartmentNav.tsx` (Firm and Settings links to `/?tab=`; This claim: Report and Fee bill; New claim dialog portalled to body). Leaving a dirty non-motor claim asks "Changes are not saved yet. Leave anyway?" first.
