@@ -154,6 +154,7 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
   const marks = currentClaim ? tabMarks(claimProgress(currentClaim)) : {};
   const groups = ['main', 'claim', 'output', 'settings'] as const;
   const isDept = current !== 'motor';
+  const hasMotor = rights.modules.includes('motor');
   // Department pages show only Firm and Settings, filtered exactly like the motor list below.
   const deptItems = NAV_ITEMS.filter((item) => {
     if (item.group !== 'main' && item.group !== 'settings') return false;
@@ -294,7 +295,7 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
           <DepartmentNav dept={current} items={deptItems} collapsed={sidebarCollapsed} />
         ) : (<>
         {/* ─── Quick Actions ────────────────────────────── */}
-        <div
+        {hasMotor && <div
           className={`flex gap-2 px-4 py-4 border-b border-[var(--color-neutral-100)] ${sidebarCollapsed ? 'flex-col items-center' : ''}`}
         >
           <Button
@@ -314,10 +315,10 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
               <FolderOpen size={16} />
             </button>
           )}
-        </div>
+        </div>}
 
         {/* ─── Active Claim Badge ───────────────────────── */}
-        {hasClaim && !sidebarCollapsed && (
+        {hasMotor && hasClaim && !sidebarCollapsed && (
           <div
             className="mx-4 mt-4 px-4 py-3 rounded-lg relative overflow-hidden bg-[var(--color-neutral-50)] border border-[var(--color-neutral-200)]"
           >
@@ -339,6 +340,7 @@ export function Sidebar({ current = 'motor' }: { current?: 'motor' | Department 
           {groups.map((group) => {
             const items = NAV_ITEMS.filter((item) => {
               if (item.group !== group) return false;
+              if (!hasMotor && (group === 'claim' || group === 'output' || item.id === 'payment-reconciliation')) return false;
               if ((item.id === 'fees' || item.id === 'payment-reconciliation' || item.id === 'invoices') && shouldHideFees(isTeamMember, hideEarnings)) return false;
               if (item.id === 'invoices' && !rights.modules.includes('invoicing')) return false;
               return isNavItemVisible(item.id, currentClaim?.surveyType);

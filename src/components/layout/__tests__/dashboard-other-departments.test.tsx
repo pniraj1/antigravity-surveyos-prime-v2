@@ -4,7 +4,8 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
-vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: ['motor', 'marine'], seesEarnings: true, invoicing: true }) }));
+const rightsState = vi.hoisted(() => ({ modules: ['motor', 'marine'] as string[] }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rightsState.modules, seesEarnings: true, invoicing: true }) }));
 vi.mock('@/components/dashboard/OtherDepartmentsList', () => ({ OtherDepartmentsList: () => <p>other-list</p> }));
 
 import { DashboardContent } from '../Dashboard';
@@ -21,6 +22,7 @@ const render = async (archived = false) => {
 };
 
 beforeEach(() => {
+  rightsState.modules = ['motor', 'marine'];
   useAuthStore.setState({ activeWorkspaceUid: 'u1' } as never);
   useProfileStore.getState().updateProfile({ enabledDepartments: ['marine'] });
   container = document.createElement('div');
@@ -44,5 +46,27 @@ describe('Claims screen: Other departments', () => {
     useUIStore.setState({ lastPlace: 'all' });
     await render(true);
     expect(container.textContent).not.toContain('Other departments');
+  });
+});
+
+describe('Claims screen: without the Motor module', () => {
+  it('no motor: no motor table, stats or New claim', async () => {
+    rightsState.modules = ['marine', 'fire'];
+    useUIStore.setState({ lastPlace: 'all' });
+    await render();
+    expect(container.querySelector('#claims-table')).toBeNull();
+    expect(container.textContent).not.toContain('New claim');
+    expect(container.textContent).not.toContain('Recent claims');
+    expect(container.textContent).not.toContain('Fees overview');
+    expect(container.textContent).toContain('Claims');
+    expect(container.textContent).toContain('other-list');
+  });
+  it('motor user unchanged', async () => {
+    rightsState.modules = ['motor', 'marine'];
+    useUIStore.setState({ lastPlace: 'all' });
+    await render();
+    expect(container.querySelector('#claims-table')).not.toBeNull();
+    expect(container.textContent).toContain('Recent claims');
+    expect(container.textContent).toContain('Other departments');
   });
 });

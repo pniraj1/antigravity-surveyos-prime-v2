@@ -79,6 +79,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
   const lastPlace = useUIStore((s) => s.lastPlace);
   const workspaceUid = useAuthStore((s) => s.activeWorkspaceUid);
   const otherDepartments = availableDepartments(profile.enabledDepartments, rights.modules);
+  const hasMotor = rights.modules.includes('motor');
 
   // The sidebar folder button raises this flag; bring the claims table into view.
   useEffect(() => {
@@ -177,7 +178,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
         <GettingStartedCard />
 
         {/* Fees Overview */}
-        {!shouldHideFees(isTeamMember, hideEarnings) && (
+        {hasMotor && !shouldHideFees(isTeamMember, hideEarnings) && (
           <div>
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
@@ -238,8 +239,17 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
         )}
 
 
+        {!hasMotor && (
+          <div>
+            <h2 className="mb-3 text-sm font-medium text-[var(--color-neutral-900)]">Claims</h2>
+            {workspaceUid && otherDepartments.length > 0
+              ? <OtherDepartmentsList uid={workspaceUid} departments={otherDepartments} />
+              : <p className="text-sm text-[var(--color-neutral-600)]">No departments are turned on for you. Ask the firm owner.</p>}
+          </div>
+        )}
+
         {/* Recent Claims Table */}
-        <div id="claims-table" data-tour="claims-table">
+        {hasMotor && <div id="claims-table" data-tour="claims-table">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-5 gap-4">
             <div className="flex items-center space-x-4">
               <h2 className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--color-neutral-400)]">
@@ -318,7 +328,7 @@ export function DashboardContent({ initialShowArchived = false }: { initialShowA
               <OtherDepartmentsList uid={workspaceUid} departments={otherDepartments} />
             </section>
           )}
-        </div>
+        </div>}
       </div>
 
       {showReconcile && <BankReconcileDialog onClose={() => setShowReconcile(false)} />}

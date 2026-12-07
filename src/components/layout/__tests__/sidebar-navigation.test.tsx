@@ -1,7 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+const rightsState = vi.hoisted(() => ({ modules: ['motor', 'marine', 'fire', 'invoicing'] as string[] }));
+vi.mock('@/hooks/useRights', () => ({ useRights: () => ({ modules: rightsState.modules, seesEarnings: true, invoicing: true }) }));
+
 import { NAV_ITEMS, Sidebar } from '../sidebar';
+
+beforeEach(() => { rightsState.modules = ['motor', 'marine', 'fire', 'invoicing']; });
 
 describe('Sidebar Navigation Items', () => {
   it('defines tooltip and subtitle for cloud-vault and recovered-claims', () => {
@@ -52,5 +57,18 @@ describe('Sidebar Navigation Items', () => {
     const html = renderToStaticMarkup(<Sidebar />);
     expect(html).toContain('FIRM');
     expect(html.indexOf('FIRM')).toBeLessThan(html.indexOf('>Claims<'));
+  });
+
+  it('no motor: no motor steps or quick actions', () => {
+    rightsState.modules = ['marine', 'fire'];
+    const html = renderToStaticMarkup(<Sidebar />);
+    for (const t of ['New claim', 'Documents', 'Report Center', 'Payment Reconciliation']) expect(html).not.toContain(t);
+    expect(html).toContain('Claims');
+    expect(html).toContain('Profile');
+  });
+
+  it('motor user sees the motor steps', () => {
+    const html = renderToStaticMarkup(<Sidebar />);
+    for (const t of ['New claim', 'Documents', 'Report Center', 'Payment Reconciliation']) expect(html).toContain(t);
   });
 });
