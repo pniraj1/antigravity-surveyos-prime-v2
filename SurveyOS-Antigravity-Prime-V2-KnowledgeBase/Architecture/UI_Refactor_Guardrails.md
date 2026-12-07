@@ -56,6 +56,8 @@
 - **Sidebar `current` prop** (`Sidebar`): drives department mode in `DepartmentNav.tsx` and the picker's `aria-current`. Labels only changed ("Claims", "Fee bill"); AppTab IDs did not. Keep the IDs.
 - **`lastPlace` (ui-store, persisted, default `'all'`):** the place the user left from; `useLandOnLastPlace` (called from `app/page.tsx`, before `Dashboard` mounts, once per page load and only when the first document load was bare `/`) reads it on landing. Persisted keys are a contract (section 6, listed there): never rename it.
 - **`nonMotorDirty` (ui-store, NOT persisted):** set by the open non-motor claim; sidebar and picker ask "Changes are not saved yet. Leave anyway?" before leaving. Do not persist it, or a stale flag blocks navigation after reload.
+- **Department URLs (2026-12-07):** a department's pages are `/w/{dept}/` (Claims) and `/w/{dept}/?tab=invoices` (Invoices, rendered as `InvoicesTab place={dept}`). Keep these query/path shapes; the sidebar and picker build them. Profile and Settings still use `/?tab=<id>`.
+- **Invoices follow the place (2026-12-07):** All = every invoice, Motor = motor only, a department = that department's invoices (matched by claim ids from `listNonMotorClaims`). Totals and the Excel register use the filtered rows. No invoice data or Firestore rules change, so this is UI-only.
 
 ---
 

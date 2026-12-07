@@ -1,3 +1,10 @@
+## 2026-12-07 (Claude Code) — Departments own their pages, invoices follow the place (NOT DEPLOYED, NOT PUSHED, not browser-tested)
+- feat(invoices): the Invoices list follows the department picker's place. All = every invoice; Motor = motor invoices only; a department = that department's invoices only, found by its claim ids from `listNonMotorClaims`. On `/` the place is motor when lastPlace is Motor, else all. Heading "Invoices" / "Motor invoices" / "{Dept} invoices". Totals and the Excel register use the filtered rows. A failed department claims load shows "Could not load {Dept} claims." with Retry. No invoice data or Firestore rules change.
+- feat(shell): department pages own Claims and Invoices. Sidebar group labelled with the department name; Claims → `/w/{dept}/`, Invoices → `/w/{dept}/?tab=invoices` (Workspace renders InvoicesTab with place={dept}). Payment Reconciliation is not on department pages. Current item has `aria-current`. Profile and Settings still go to `/?tab=<id>`. Not-allowed page says "Back to Claims".
+- feat(shell): without the Motor module, `/` hides the motor stat cards, motor table, archived toggle and motor New claim; the other-departments list shows under the heading "Claims". Sidebar hides motor New claim and Open claim, the claim badge, the claim/output groups and Payment Reconciliation.
+- Commits `514fb2697`, `25e034e8f`, `db5e9e7db` on main. Prime ↔ Scan impact: none.
+- Parked (cosmetic / test-only): Claims not highlighted when tab=invoices without the invoicing module; empty state "No departments are turned on" untested.
+
 ## 2026-12-06 (Claude Code) — One app shell (DEPLOYED 2026-12-07 hosting to -in, NOT PUSHED, not browser-tested)
 - feat(shell): sidebar labels "Dashboard" → "Claims" and "Survey Fees Bill" → "Fee bill", new "FIRM" group. AppTab IDs and URLs unchanged. Motor-only people see only the label change.
 - feat(shell): `DepartmentPicker` replaces the `DepartmentSwitch` strip (button with `aria-expanded`, in-place list of links, `aria-current="page"`, Esc returns focus). Places helper `src/lib/navigation/places.ts`.

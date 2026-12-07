@@ -1,3 +1,7 @@
+## Done: Departments own their pages (2026-12-07, Claude Code) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-12-07-departments-own-their-pages.md` · **Spec:** `docs/superpowers/specs/2026-12-07-departments-own-their-pages-design.md` · **Plan:** `docs/superpowers/plans/2026-12-07-departments-own-their-pages.md` · Commits `514fb2697`, `25e034e8f`, `db5e9e7db` on main.
+- Open: owner try-out in the browser (Invoices follow the picker, department sidebar group with Claims and Invoices, Motor-less view of `/`); deploy when approved. Parked: Claims highlight on tab=invoices without the invoicing module; "No departments are turned on" empty state untested. Prime ↔ Scan coupling: none.
+
 ## Done: One app shell (2026-12-06, Claude Code) — BUILT ON MAIN, DEPLOYED 2026-12-07 (hosting, -in), NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-06-one-app-shell.md` · **Spec:** `docs/superpowers/specs/2026-12-06-one-app-shell-design.md` · **Plan:** `docs/superpowers/plans/2026-12-06-one-app-shell.md` · Commits `e6450cc04`..`f8190794e` on main.
 - Open: owner try-out in the browser (picker, department pages in the shell, leave-unsaved prompt, Claims "Other departments" list, land on last place); deploy when approved. Prime ↔ Scan coupling: none.
