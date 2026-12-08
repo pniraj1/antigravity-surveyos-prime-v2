@@ -1,5 +1,13 @@
-## Open: Owner's issue list (2026-12-08) — NOT STARTED
-Raised by the owner; nothing built yet. Prime ↔ Scan coupling: none for all.
+## Open: Owner's issue list (2026-12-08) — ITEMS 1–4 + PARTS OF 6–7 BUILT, DEPLOYED 2026-12-08 (hosting, -in), PUSHED; NOT BROWSER-TESTED
+Raised by the owner. Prime ↔ Scan coupling: none for all. Session log: `Sessions/2026-12-08-owner-issue-list.md`.
+**Status 2026-12-08 (Claude Code, commits aec89a603..ac9601861):**
+- 1 DONE: every preview opens screen-high at whole-page zoom. Owner chose NOT to fold the format cards/preamble ("scroll down and the preview takes the space").
+- 2 + 3 DONE (non-motor only): fee bill typed on the A4 page; Assign number in the Invoice No box; + Add charge (saved name+amount in Profile), + Add deduction (before GST, bill never below nil), Note (prints only when filled). No advance/balance lines (owner: not needed).
+- 4 DONE: Profile → Logo, printed left of the name; no logo = old letterhead. Staff logos work like signatures (each person's own Profile).
+- 5: nothing to build (Export Word).
+- 6 PARTLY: first-page JS 3.61 MB → 2.23 MB (ExcelJS + pdf-lib off the first page). Still open, need owner's go-ahead / a real measurement: 5–7 serial Firestore round trips before the spinner clears (`useAuth.ts`), claims list reads every claim with all photos after every save (`useClaimsLoader.ts`), landing page + framer-motion loaded for signed-in users (`AuthGate.tsx`).
+- 7 PARTLY: Drive downloads now shrunk to upload size (was full-size originals, the biggest current filler); service worker drops old deploys' chunks. Still open: old PNG photos never re-compressed; Recovered copies keep full photos forever; Drive queue keeps originals when the token expires; legacy `surveyos-v2` DB and other accounts' DBs never removed; Storage Cleanup shows counts not MB. Side issue found: **archiving a claim deletes its annexure (document) pages, which are never on Drive** although the dialog says they are backed up.
+
 1. **All report previews are too small (do first).** Owner chose (2026-12-08) **option B: make each existing preview bigger** — each fits the screen width and height so one whole A4 page is readable; no new shared full-screen viewer, no new browser tab. Surgical: change only sizing/zoom/layout. The six previews:
    - Report Center `components/tabs/ReportTab.tsx` (~line 420): box `h-[calc(100dvh-340px)]` sits below format cards + preamble, 90% zoom, scroll inside scroll. Also fold format cards + preamble once a format is chosen.
    - Motor fee bill `components/tabs/FeesTab.tsx` (`FeeBillPreview`) and Re-inspection `components/tabs/ReinspectionTab.tsx` — both use `components/shared/ReportPreviewPanel.tsx`: fixed 520px height, `zoom: 0.52`.

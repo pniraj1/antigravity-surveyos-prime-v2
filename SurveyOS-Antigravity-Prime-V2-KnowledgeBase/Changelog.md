@@ -1,3 +1,12 @@
+## 2026-12-08 (Claude Code) — Owner's issue list: bigger previews, one-page non-motor fee bill, logo, lighter start, storage (DEPLOYED 2026-12-08 hosting to -in, PUSHED, not browser-tested)
+- feat(previews): Report Center, fee bill / re-inspection panel, floating preview, photo sheet and annexure previews fill the screen height and open at whole-page zoom (`aec89a603`).
+- feat(non-motor): fee bill typed on the page; invoice number assigned from the page; extra charges (saved for next time), deductions before GST, note (`fbb58b8cb`, `2e3a59598`).
+- feat(profile): logo printed left of the name on every letterhead, synced like the stamp (`fac4e6aff`).
+- fix: review fixes — saved Invoice To no longer overwrites typed edits, zero rows don't print, bill never below nil, letterhead images must be plain base64 (`a58b5e3dc`).
+- perf(startup): ExcelJS and pdf-lib off the first page; first-load JS 3.61 → 2.23 MB (`7882c29ca`).
+- fix(storage): Drive downloads kept at upload size; service worker drops old deploys' chunks (`ac9601861`).
+- test: `tsc --noEmit` clean; vitest 461 files passed, 1 skipped / 4,186 tests. Prime ↔ Scan impact: none.
+
 ## 2026-12-07 (Claude Code) — Departments own their pages, invoices follow the place (DEPLOYED 2026-12-07 hosting to -in incl. fixes b30bfd49a, NOT PUSHED, not browser-tested)
 - feat(invoices): the Invoices list follows the department picker's place. All = every invoice; Motor = motor invoices only; a department = that department's invoices only, found by its claim ids from `listNonMotorClaims`. On `/` the place is motor when lastPlace is Motor, else all. Heading "Invoices" / "Motor invoices" / "{Dept} invoices". Totals and the Excel register use the filtered rows. A failed department claims load shows "Could not load {Dept} claims." with Retry. No invoice data or Firestore rules change.
 - feat(shell): department pages own Claims and Invoices. Sidebar group labelled with the department name; Claims → `/w/{dept}/`, Invoices → `/w/{dept}/?tab=invoices` (Workspace renders InvoicesTab with place={dept}). Payment Reconciliation is not on department pages. Current item has `aria-current`. Profile and Settings still go to `/?tab=<id>`. Not-allowed page says "Back to Claims".
