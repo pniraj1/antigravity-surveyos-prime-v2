@@ -25,7 +25,8 @@ import {
 import { claimStage } from '@/lib/claims/stage';
 import { ClaimsTable } from '@/components/dashboard/ClaimsTable';
 import { BankReconcileDialog } from '@/components/dialogs/BankReconcileDialog';
-import { IRDAISummaryDialog } from '@/components/dialogs/IRDAISummaryDialog';
+// Lazy: the IRDAI summary pulls in ExcelJS (~0.9 MB), needed only when the dialog opens.
+const IRDAISummaryDialog = dynamicImport(() => import('@/components/dialogs/IRDAISummaryDialog').then(m => ({ default: m.IRDAISummaryDialog })), { ssr: false });
 import { NewClaimDialog } from '@/components/dialogs/NewClaimDialog';
 import { ClaimFolderPromptHost } from '@/components/layout/ClaimFolderPromptDialog';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';

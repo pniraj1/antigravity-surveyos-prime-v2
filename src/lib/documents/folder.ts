@@ -13,7 +13,7 @@ import { fingerprintOf, reconcileKnown } from './kit/fingerprint';
 import { pageCountOf } from './kit/page-text';
 import { getAllClaims } from '@/lib/storage/indexeddb';
 import { getClaimFolderHandle, verifyHandlePermission, getClaimFolderPath } from '@/lib/storage/claim-folder-store';
-import { sha256Hex } from './kit/build';
+import { sha256Hex } from './sha256';
 import { sanitizeSegment } from '@/lib/local-sync/nomenclature';
 
 export class NoFolderError extends Error { constructor() { super('No claim folder is connected.'); } }
