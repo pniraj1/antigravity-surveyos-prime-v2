@@ -14,7 +14,7 @@
  *   printLabel – Label on the print button (default "Print / Export").
  */
 
-import { useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import { Printer, FileText, Download } from 'lucide-react';
 import { downloadAsWord } from '@/lib/reports/word-export';
@@ -80,8 +80,20 @@ export function ReportPreviewPanel({
   footerLeft = '',
   beforeExport,
 }: ReportPreviewPanelProps) {
-  const [height, setHeight] = useState(520);
+  // As tall as the screen (minus the 44 px header and 14 px grip), opening at the zoom
+  // where one whole A4 page (1123 px + 60 px margins) fits; later pages scroll inside.
+  const [height, setHeight] = useState(() =>
+    typeof window === 'undefined' ? 520 : Math.max(520, window.innerHeight - 60));
+  const [boxWidth, setBoxWidth] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([entry]) => setBoxWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const zoom = Math.max(0.3, Math.min(height / 1183, boxWidth ? boxWidth / 794 : 1));
   const htmlRef = useRef(html);
   htmlRef.current = html;
   const srcDoc = useMemo(() => {
@@ -173,10 +185,9 @@ export function ReportPreviewPanel({
             style={{
               border: 'none',
               display: 'block',
-              zoom: 0.52,
-              width: '210mm',
-              height: `${Math.ceil(height / 0.52) + 400}px`,
-              transformOrigin: 'top left',
+              zoom,
+              width: boxWidth ? `${Math.floor(boxWidth / zoom)}px` : '210mm',
+              height: `${Math.floor(height / zoom)}px`,
             }}
           />
         ) : (

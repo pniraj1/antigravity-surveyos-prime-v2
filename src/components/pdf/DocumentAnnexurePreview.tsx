@@ -18,11 +18,13 @@ export function DocumentAnnexurePreview({ claim }: Props) {
   return (
     <PDFViewer
       style={{
-        width:        '100%',
-        height:       '72vh',
+        // A4-shaped box as tall as the screen, so the viewer's fit-to-width shows one whole page.
+        width:        'min(100%, calc((100dvh - 156px) / 1.414 + 32px))',
+        height:       'calc(100dvh - 100px)',
         border:       'none',
         borderRadius: '6px',
       }}
+      className="block mx-auto"
       showToolbar
     >
       <DocumentAnnexureDocument claim={claim} profile={annexureProfile} />

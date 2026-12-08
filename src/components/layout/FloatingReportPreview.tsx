@@ -38,9 +38,17 @@ export function printKindFor(format: ReportFormat): PrintedKind | null {
   }
 }
 
+// Opens as tall as the screen and as wide as one whole A4 page at that height
+// (48 px header, 20 px for the scrollbar; A4 is 794 × 1123 px).
+function defaultSize() {
+  if (typeof window === 'undefined') return { width: 460, height: 580 };
+  const height = Math.max(400, window.innerHeight - 32);
+  return { width: Math.round(((height - 48) / 1123) * 794) + 20, height };
+}
+
 function safePos() {
   if (typeof window === 'undefined') return { x: 200, y: 100 };
-  return { x: window.innerWidth - 480, y: window.innerHeight - 620 };
+  return { x: Math.max(0, window.innerWidth - defaultSize().width - 20), y: 16 };
 }
 
 function sanitizeReport(html: string): string {
@@ -65,7 +73,7 @@ export function FloatingReportPreview({ defaultOpen = false }: { defaultOpen?: b
   const [format, setFormat] = useState<ReportFormat>('standard');
   const [html, setHtml] = useState('');
   const [pos, setPos] = useState(safePos);
-  const [size, setSize] = useState({ width: 460, height: 580 });
+  const [size, setSize] = useState(defaultSize);
 
   const dragging = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });

@@ -48,6 +48,8 @@ function sanitizeReport(html: string): string {
 
 // Tab padding (p-3 each side on phones) + card border + a little slack.
 const PHONE_GUTTER_PX = 40;
+// Preview box is the screen height minus 48 px; its header bar (~34 px) and padding (64 px) sit inside it.
+const PREVIEW_CHROME_PX = 48 + 34 + 64;
 
 function PDFLoadingFallback() {
   return (
@@ -86,10 +88,13 @@ export function ReportTab() {
   );
   const [format, setFormat] = useState<'standard' | 'uiic'>('standard');
   const [isExportingWord, setIsExportingWord] = useState(false);
-  // A4 is 210 mm ≈ 794 px; on a phone start at the zoom that fits the screen width
+  // A4 is 210 × 297 mm ≈ 794 × 1123 px. On a phone start at the zoom that fits the screen width;
+  // elsewhere the zoom that fits one whole page in the screen-high preview box
   // (the 0.4 floor matches the zoom-out button's minimum).
-  const [zoom, setZoom] = useState<number>(() =>
-    isNarrowViewport() ? Math.max(0.4, Math.floor(((window.innerWidth - PHONE_GUTTER_PX) / 794) * 100) / 100) : 0.9,
+  const [zoom, setZoom] = useState<number>(() => typeof window === 'undefined' ? 0.9 :
+    Math.max(0.4, Math.floor((isNarrowViewport()
+      ? (window.innerWidth - PHONE_GUTTER_PX) / 794
+      : (window.innerHeight - PREVIEW_CHROME_PX) / 1123) * 100) / 100),
   );
   const [insuredDialogStage, setInsuredDialogStage] = useState<InsuredReportStage | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -435,7 +440,7 @@ export function ReportTab() {
             <span>A4 (210 × 297 mm)</span>
           </div>
         </div>
-        <CardContent className="p-0 w-full h-[calc(100dvh-340px)] min-h-[520px]" style={{ background: '#525659' }}>
+        <CardContent className="p-0 w-full h-[calc(100dvh-48px)] min-h-[520px]" style={{ background: '#525659' }}>
           <div className="w-full h-full overflow-auto py-8 px-2 md:px-4">
             {/* Block + mx-auto, not flex centring: a centred flex child wider than
                 its box overflows to the left, where scrolling can't reach. */}
