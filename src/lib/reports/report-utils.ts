@@ -67,6 +67,11 @@ export function formatSurveyDateTime(
  * Renders the surveyor letterhead header block.
  * @param marginBottom Override the bottom margin (default '6px'). spot-fee-bill uses '8px'.
  */
+/** Only a plain base64 image data URL goes into an img src; anything else (e.g. a quote-breaking string) is left out. */
+function safeImage(url: string | null | undefined): string | null {
+  return url && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : null;
+}
+
 export function getSurveyorHeader(profile: SurveyorProfile | null, marginBottom = '6px'): string {
   const name   = profile?.name           || 'SURVEYOR NAME';
   const qual   = profile?.qualifications || 'B.Sc., Dip. in Auto Engg.';
@@ -85,7 +90,7 @@ export function getSurveyorHeader(profile: SurveyorProfile | null, marginBottom 
     </div>`;
   // Logo sits left of the name; an equal empty cell on the right keeps the name centred.
   // A table (not flex/absolute) so Word export lays it out the same.
-  const logo = profile?.logoDataUrl;
+  const logo = safeImage(profile?.logoDataUrl);
   const top = logo
     ? `<table style="width:100%;border-collapse:collapse;"><tr>
       <td style="width:18%;vertical-align:middle;padding:0;"><img src="${logo}" alt="" style="max-height:48px;max-width:110px;object-fit:contain;"/></td>
@@ -109,8 +114,8 @@ export function getSurveyorHeader(profile: SurveyorProfile | null, marginBottom 
  */
 export function getSigBlock(profile: SurveyorProfile | null, marginTop = '14px'): string {
   const name = profile?.name || 'SURVEYOR NAME';
-  const sig = profile?.signatureDataUrl;
-  const stamp = profile?.stampDataUrl;
+  const sig = safeImage(profile?.signatureDataUrl);
+  const stamp = safeImage(profile?.stampDataUrl);
 
   return `<div style="display:flex;justify-content:flex-end;align-items:flex-end;margin-top:${marginTop};gap:15px;">
     ${stamp ? `<img src="${stamp}" style="max-height:80px;max-width:80px;object-fit:contain;margin-bottom:-5px;"/>` : ''}

@@ -45,11 +45,11 @@ export const DEFAULT_FEE_INPUT: FeeBillInput = {
 export interface FeeLine { label: string; amount: number }
 export interface FeeBill { lines: FeeLine[]; deductionLines: FeeLine[]; subTotal: number; taxLines: FeeLine[]; total: number }
 
-/** Typed rows, rounded; a row with no label and no amount is a blank the surveyor never filled. */
+/** Typed rows, rounded; a row with no amount prints nothing (like the standard rows). */
 const typedRows = (rows: FeeLine[] | undefined): FeeLine[] =>
   (rows ?? [])
     .map((r) => ({ label: r.label.trim(), amount: Math.round(r.amount) }))
-    .filter((r) => r.label !== '' || r.amount !== 0);
+    .filter((r) => r.amount !== 0);
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -78,7 +78,8 @@ export function buildFeeBill(
     .concat(typedRows(input.extras));
   const deductionLines = typedRows(input.deductions);
 
-  const subTotal = lines.reduce((s, l) => s + l.amount, 0) - deductionLines.reduce((s, l) => s + l.amount, 0);
+  // Deductions larger than the charges bring the bill to nil, never below.
+  const subTotal = Math.max(0, lines.reduce((s, l) => s + l.amount, 0) - deductionLines.reduce((s, l) => s + l.amount, 0));
   const taxLines: FeeLine[] =
     input.gst === 'none' ? []
     : input.gst === 'igst'

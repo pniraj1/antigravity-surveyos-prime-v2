@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -36,9 +36,12 @@ function FeeView({ claimId, claim, profile, setClaim, invoice, onBillTo, billFor
 }) {
   const rights = useRights();
   const updateProfile = useProfileStore((s) => s.updateProfile);
+  // The saved Invoice To can arrive after the surveyor has typed; apply it to the latest claim, not the first one.
+  const latest = useRef(claim);
+  latest.current = claim;
   const a = useInvoiceAssign({
     claimId, claimKind: 'nonMotor', claimLabel: claim.insuredName, insurer: claim.insurerName,
-    billTo: claim.billTo ?? EMPTY_BILL_TO, onBillTo: (b) => onBillTo(claim, b),
+    billTo: claim.billTo ?? EMPTY_BILL_TO, onBillTo: (b) => onBillTo(latest.current, b),
     amounts: nonMotorInvoiceAmounts(billFor(claim), claim.fee.gst),
   });
   const invoicing = rights.modules.includes('invoicing');

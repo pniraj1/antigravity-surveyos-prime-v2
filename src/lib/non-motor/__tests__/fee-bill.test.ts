@@ -85,3 +85,14 @@ describe('buildFeeBill', () => {
     expect(b.lines[0].amount).toBe(26213);
   });
 });
+
+describe('typed rows edge cases', () => {
+  it('drops a named row with no amount and never goes below nil', () => {
+    const input = { ...DEFAULT_FEE_INPUT, misc: 0, conveyancePerVisit: 0, feeOverride: 100, gst: 'igst' as const,
+      extras: [{ label: 'Lab test', amount: 0 }], deductions: [{ label: 'Advance', amount: 500 }] };
+    const bill = buildFeeBill('marine', 0, input, S);
+    expect(bill.lines.map((l) => l.label)).not.toContain('Lab test');
+    expect(bill.subTotal).toBe(0);
+    expect(bill.total).toBe(0);
+  });
+});

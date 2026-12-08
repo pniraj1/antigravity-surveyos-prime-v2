@@ -93,7 +93,7 @@ export function ReportPreviewPanel({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const zoom = Math.max(0.3, Math.min(height / 1183, boxWidth ? boxWidth / 794 : 1));
+  const zoom = Math.max(0.3, Math.min(height / 1183, boxWidth ? (boxWidth - 20) / 794 : 1));
   const htmlRef = useRef(html);
   htmlRef.current = html;
   const srcDoc = useMemo(() => {

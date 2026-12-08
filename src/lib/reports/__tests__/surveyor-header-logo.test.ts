@@ -17,3 +17,11 @@ describe('getSurveyorHeader logo', () => {
     expect(html).not.toContain('<table');
   });
 });
+
+describe('letterhead images', () => {
+  it('leaves out an image that is not a plain base64 data URL', () => {
+    const html = getSurveyorHeader({ ...profile, logoDataUrl: 'x" onerror="alert(1)' });
+    expect(html).not.toContain('onerror');
+    expect(html).not.toContain('<img');
+  });
+});
