@@ -15,11 +15,12 @@ import { useUIStore } from '@/stores/ui-store';
 import { db } from '@/lib/firebase/config';
 import { refreshInvoiceOnPrint } from '@/lib/invoices/repo';
 import { suggestGstMode } from '@/lib/invoices/invoice-rules';
-import { buildFeeBill, GIPSA_FALLBACK_SCHEDULE, nonMotorInvoiceAmounts } from '@/lib/non-motor/fee-bill';
+import { buildFeeBill, GIPSA_FALLBACK_SCHEDULE, nonMotorInvoiceAmounts, type FeeBill } from '@/lib/non-motor/fee-bill';
 import { computeChain } from '@/lib/non-motor/money-chain';
-import { InvoicePanel } from '@/components/invoices/InvoicePanel';
-import type { BillTo } from '@/types/invoice';
-import type { Department, NonMotorClaim } from '@/types/non-motor';
+import { AssignControl, InvoiceList, useInvoiceAssign } from '@/components/invoices/InvoicePanel';
+import type { BillTo, InvoiceDoc } from '@/types/invoice';
+import type { SurveyorProfile } from '@/types/vehicle';
+import type { Department, FeeExtraLine, NonMotorClaim } from '@/types/non-motor';
 import { ReportPage } from './report/ReportPage';
 import { FeeBillPage } from './FeeBillPage';
 import { useRights } from '@/hooks/useRights';
@@ -27,6 +28,35 @@ import { useRights } from '@/hooks/useRights';
 const STATUS_TEXT = { idle: '', saving: 'Saving...', saved: 'All changes saved', error: 'Could not save' } as const;
 
 const EMPTY_BILL_TO: BillTo = { office: '', address: '', gstin: '' };
+
+/** The fee bill with its invoice controls; mounted once the claim is loaded. */
+function FeeView({ claimId, claim, profile, setClaim, invoice, onBillTo, billFor }: {
+  claimId: string; claim: NonMotorClaim; profile: SurveyorProfile; setClaim: (c: NonMotorClaim) => void;
+  invoice: InvoiceDoc | null; onBillTo: (c: NonMotorClaim, b: BillTo) => void; billFor: (c: NonMotorClaim) => FeeBill;
+}) {
+  const rights = useRights();
+  const updateProfile = useProfileStore((s) => s.updateProfile);
+  const a = useInvoiceAssign({
+    claimId, claimKind: 'nonMotor', claimLabel: claim.insuredName, insurer: claim.insurerName,
+    billTo: claim.billTo ?? EMPTY_BILL_TO, onBillTo: (b) => onBillTo(claim, b),
+    amounts: nonMotorInvoiceAmounts(billFor(claim), claim.fee.gst),
+  });
+  const invoicing = rights.modules.includes('invoicing');
+  const saveCharge = (c: FeeExtraLine) => {
+    const list = profile.savedFeeCharges ?? [];
+    const same = (x: FeeExtraLine) => x.label.toLowerCase() === c.label.toLowerCase();
+    if (list.some((x) => same(x) && x.amount === c.amount && x.label === c.label)) return;
+    updateProfile({ savedFeeCharges: list.some(same) ? list.map((x) => (same(x) ? c : x)) : [...list, c] });
+  };
+  return (
+    <>
+      <FeeBillPage claim={claim} profile={profile} mode="edit" onChange={setClaim} invoice={invoice}
+        onBillTo={(b) => onBillTo(claim, b)} onSaveCharge={saveCharge}
+        assignSlot={invoicing ? <AssignControl a={a} /> : undefined} />
+      {invoicing && <div className="mx-auto mt-4 w-full px-4 pb-6 md:max-w-[210mm] md:px-0"><InvoiceList a={a} /></div>}
+    </>
+  );
+}
 
 export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
   uid: string; claimId: string; dept: Department; backHref: string; backLabel: string;
@@ -92,12 +122,8 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
       ) : (
         view === 'fee' && seesEarnings
           ? (
-            <>
-              <InvoicePanel claimId={claimId} claimKind="nonMotor" claimLabel={claim.insuredName} insurer={claim.insurerName}
-                billTo={claim.billTo ?? EMPTY_BILL_TO} onBillTo={(b) => onBillTo(claim, b)}
-                amounts={nonMotorInvoiceAmounts(billFor(claim), claim.fee.gst)} />
-              <FeeBillPage claim={claim} profile={profile} mode="edit" onChange={setClaim} invoice={live} />
-            </>
+            <FeeView claimId={claimId} claim={claim} profile={profile} setClaim={setClaim} invoice={live}
+              onBillTo={onBillTo} billFor={billFor} />
           )
           : <ReportPage claim={claim} profile={profile} mode="edit" onChange={setClaim} />
       )}

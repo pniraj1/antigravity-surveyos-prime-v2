@@ -15,7 +15,7 @@ import { readCounter, setNextNumber } from '@/lib/numbering/counter';
 import { incrementReportNo } from '@/lib/numbering/next-number';
 import type { BillTo, InvoiceAmounts, InvoiceDoc } from '@/types/invoice';
 
-interface Props {
+export interface InvoiceAssignProps {
   claimId: string;
   claimKind: 'motor' | 'nonMotor';
   claimLabel: string;
@@ -33,7 +33,7 @@ const GHOST = 'cursor-pointer rounded-lg border border-border bg-card px-4 text-
 const LBL = 'flex flex-col gap-1 text-xs font-medium text-[var(--color-neutral-600)]';
 const LEGEND = 'text-xs font-semibold uppercase tracking-wide text-[var(--color-neutral-600)]';
 
-export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, onBillTo, amounts }: Props) {
+export function useInvoiceAssign({ claimId, claimKind, claimLabel, insurer, billTo, onBillTo, amounts }: InvoiceAssignProps) {
   const firmUid = useAuthStore(s => s.activeWorkspaceUid);
   const email = useAuthStore(s => s.user?.email) ?? '';
   const { invoices, live, error } = useClaimInvoices(claimId);
@@ -114,8 +114,74 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
   };
 
   const after = form?.value.trim() ? incrementReportNo(form.value.trim()) : null;
-  const set = (k: keyof BillTo) => (e: { target: { value: string } }) => onBillTo({ ...billTo, [k]: e.target.value });
+  return { invoices, live, error, rights, form, setForm, busy, start, confirmForm, changeDate, cancel, after };
+}
 
+export type InvoiceAssign = ReturnType<typeof useInvoiceAssign>;
+
+/** Number form / "Assign invoice number" button / "can't assign" text. */
+export function AssignControl({ a }: { a: InvoiceAssign }) {
+  const { form, setForm, busy, start, confirmForm, after, rights } = a;
+  return form ? (
+    <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+      <p className="text-sm font-semibold text-foreground">{form.title}</p>
+      <input aria-label="Invoice number" placeholder="e.g. DIS/26-27/001" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} className={`${FIELD} font-mono`} style={{ minHeight: 44 }} autoFocus />
+      {form.value.trim() && (
+        <p className="text-xs text-[var(--color-neutral-600)]">{after ? `After that: ${after}` : 'No running number found in this'}</p>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={confirmForm} disabled={busy || !form.value.trim()} className={`${BTN} cursor-pointer transition-opacity duration-200 disabled:cursor-not-allowed`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy || !form.value.trim() ? 0.5 : 1 }}>Confirm</button>
+        <button type="button" onClick={() => setForm(null)} disabled={busy} className={GHOST} style={{ minHeight: 44 }}>Cancel</button>
+      </div>
+    </div>
+  ) : !rights.canAssignInvoice ? (
+    <p className="text-sm text-[var(--color-neutral-600)]">You can&apos;t assign invoice numbers. Ask the firm owner.</p>
+  ) : (
+    <button type="button" onClick={start} disabled={busy} className={`${BTN} flex cursor-pointer items-center gap-2 transition-opacity duration-200 disabled:cursor-not-allowed`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy ? 0.5 : 1 }}>
+      {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Hash size={14} aria-hidden />}
+      {busy ? 'Getting number…' : 'Assign invoice number'}
+    </button>
+  );
+}
+
+/** "This claim's invoices" list. */
+export function InvoiceList({ a }: { a: InvoiceAssign }) {
+  const { invoices, error, rights, changeDate, cancel } = a;
+  return (
+    <div className="space-y-2">
+        <p className={LEGEND}>This claim&apos;s invoices</p>
+        {error && <p className="text-xs text-[var(--color-status-danger)]">Invoices could not be loaded</p>}
+        {!error && invoices.length === 0 && <p className="text-xs text-[var(--color-neutral-600)]">None yet. The bill prints as DRAFT until a number is assigned.</p>}
+        {invoices.length > 0 && (
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {invoices.map(inv => {
+              const cancelled = inv.status === 'cancelled';
+              return (
+                <li key={inv.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
+                  <span className={`font-mono font-medium ${cancelled ? 'text-[var(--color-neutral-600)] line-through' : 'text-foreground'}`}>{inv.number}</span>
+                  <input type="date" aria-label={`Date of ${inv.number}`} value={inv.date} onChange={e => changeDate(inv, e.target.value)} disabled={cancelled}
+                    className="rounded-lg border border-border bg-card px-2 text-sm disabled:opacity-60" style={{ minHeight: 36 }} />
+                  <span className={`ml-auto tabular-nums ${cancelled ? 'text-[var(--color-neutral-600)] line-through' : 'font-medium'}`}>₹{formatRupees(inv.total)}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${cancelled ? 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]' : 'bg-[var(--color-status-success)]/10 text-[var(--color-status-success)]'}`}>
+                    {cancelled ? 'Cancelled' : 'Issued'}
+                  </span>
+                  {!cancelled && rights.canCancelInvoice && (
+                    <button type="button" onClick={() => cancel(inv)} className={`${GHOST} text-xs`} style={{ minHeight: 36 }}>Cancel</button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+    </div>
+  );
+}
+
+export function InvoicePanel(props: InvoiceAssignProps) {
+  const { billTo, onBillTo } = props;
+  const a = useInvoiceAssign(props);
+  const { live, rights } = a;
+  const set = (k: keyof BillTo) => (e: { target: { value: string } }) => onBillTo({ ...billTo, [k]: e.target.value });
   const gstinBad = !!billTo.gstin.trim() && !gstinLooksValid(billTo.gstin);
 
   if (!rights.modules.includes('invoicing')) return null;
@@ -150,53 +216,9 @@ export function InvoicePanel({ claimId, claimKind, claimLabel, insurer, billTo, 
           </div>
         </fieldset>
 
-        {form ? (
-          <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
-            <p className="text-sm font-semibold text-foreground">{form.title}</p>
-            <input aria-label="Invoice number" placeholder="e.g. DIS/26-27/001" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} className={`${FIELD} font-mono`} style={{ minHeight: 44 }} autoFocus />
-            {form.value.trim() && (
-              <p className="text-xs text-[var(--color-neutral-600)]">{after ? `After that: ${after}` : 'No running number found in this'}</p>
-            )}
-            <div className="flex gap-2">
-              <button type="button" onClick={confirmForm} disabled={busy || !form.value.trim()} className={`${BTN} cursor-pointer transition-opacity duration-200 disabled:cursor-not-allowed`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy || !form.value.trim() ? 0.5 : 1 }}>Confirm</button>
-              <button type="button" onClick={() => setForm(null)} disabled={busy} className={GHOST} style={{ minHeight: 44 }}>Cancel</button>
-            </div>
-          </div>
-        ) : !rights.canAssignInvoice ? (
-          <p className="text-sm text-[var(--color-neutral-600)]">You can&apos;t assign invoice numbers. Ask the firm owner.</p>
-        ) : (
-          <button type="button" onClick={start} disabled={busy} className={`${BTN} flex cursor-pointer items-center gap-2 transition-opacity duration-200 disabled:cursor-not-allowed`} style={{ minHeight: 44, background: 'var(--color-primary)', opacity: busy ? 0.5 : 1 }}>
-            {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Hash size={14} aria-hidden />}
-            {busy ? 'Getting number…' : 'Assign invoice number'}
-          </button>
-        )}
+        <AssignControl a={a} />
 
-        <div className="space-y-2">
-          <p className={LEGEND}>This claim&apos;s invoices</p>
-          {error && <p className="text-xs text-[var(--color-status-danger)]">Invoices could not be loaded</p>}
-          {!error && invoices.length === 0 && <p className="text-xs text-[var(--color-neutral-600)]">None yet. The bill prints as DRAFT until a number is assigned.</p>}
-          {invoices.length > 0 && (
-            <ul className="divide-y divide-border rounded-xl border border-border">
-              {invoices.map(inv => {
-                const cancelled = inv.status === 'cancelled';
-                return (
-                  <li key={inv.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
-                    <span className={`font-mono font-medium ${cancelled ? 'text-[var(--color-neutral-600)] line-through' : 'text-foreground'}`}>{inv.number}</span>
-                    <input type="date" aria-label={`Date of ${inv.number}`} value={inv.date} onChange={e => changeDate(inv, e.target.value)} disabled={cancelled}
-                      className="rounded-lg border border-border bg-card px-2 text-sm disabled:opacity-60" style={{ minHeight: 36 }} />
-                    <span className={`ml-auto tabular-nums ${cancelled ? 'text-[var(--color-neutral-600)] line-through' : 'font-medium'}`}>₹{formatRupees(inv.total)}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${cancelled ? 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]' : 'bg-[var(--color-status-success)]/10 text-[var(--color-status-success)]'}`}>
-                      {cancelled ? 'Cancelled' : 'Issued'}
-                    </span>
-                    {!cancelled && rights.canCancelInvoice && (
-                      <button type="button" onClick={() => cancel(inv)} className={`${GHOST} text-xs`} style={{ minHeight: 36 }}>Cancel</button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        <InvoiceList a={a} />
       </div>
     </section>
   );

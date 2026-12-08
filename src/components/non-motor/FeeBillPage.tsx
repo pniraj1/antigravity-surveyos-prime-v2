@@ -1,10 +1,14 @@
-import type { NonMotorClaim, FeeBillInput } from '@/types/non-motor';
+import type { ReactNode } from 'react';
+import { X } from 'lucide-react';
+import type { NonMotorClaim, FeeBillInput, FeeExtraLine } from '@/types/non-motor';
+import type { BillTo } from '@/types/invoice';
 import type { SurveyorProfile } from '@/types/vehicle';
 import type { InvoiceDoc } from '@/types/invoice';
 import { getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
-import { GIPSA_FALLBACK_SCHEDULE, buildFeeBill } from '@/lib/non-motor/fee-bill';
+import { GIPSA_FALLBACK_SCHEDULE, buildFeeBill, computeGipsaFee } from '@/lib/non-motor/fee-bill';
+import { gstinLooksValid } from '@/lib/invoices/invoice-rules';
 import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
-import { NumInput, cellInput, moneyCls } from './report/ui';
+import { IconButton, NumInput, TextButton, cellInput, moneyCls, removeAt, replaceAt } from './report/ui';
 
 // Pure: props only. Printed by renderToStaticMarkup with mode="print" (rule R12).
 export interface FeeBillPageProps {
@@ -13,24 +17,19 @@ export interface FeeBillPageProps {
   mode: 'edit' | 'print';
   onChange?: (claim: NonMotorClaim) => void;
   invoice?: InvoiceDoc | null;
+  onBillTo?: (b: BillTo) => void;
+  /** Shown in the Invoice No cell (edit mode) while the claim has no invoice yet. */
+  assignSlot?: ReactNode;
+  /** Called when a filled extra-charge row is left, so the app can remember name + amount. */
+  onSaveCharge?: (c: FeeExtraLine) => void;
 }
 
 // ISO YYYY-MM-DD -> DD/MM/YYYY; anything else prints as typed.
 const dmy = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10).split('-').reverse().join('/') : v);
 
-type NumField = Exclude<keyof FeeBillInput, 'gst' | 'feeOverride' | 'visits' | 'extras' | 'deductions' | 'note'>;
-const INPUTS: { field: NumField; label: string }[] = [
-  { field: 'conveyancePerVisit', label: 'Conveyance per visit' },
-  { field: 'travelKm', label: 'Outstation km' },
-  { field: 'travelRatePerKm', label: 'Rate per km' },
-  { field: 'daDays', label: 'Allowance days' },
-  { field: 'daPerDay', label: 'Allowance per day' },
-  { field: 'photos', label: 'Photographs' },
-  { field: 'photoRate', label: 'Rate per photograph' },
-  { field: 'misc', label: 'Misc. charges' },
-];
+type NumField = Exclude<keyof FeeBillInput, 'gst' | 'feeOverride' | 'extras' | 'deductions' | 'note'>;
 
-export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBillPageProps) {
+export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo, assignSlot, onSaveCharge }: FeeBillPageProps) {
   const edit = mode === 'edit';
   const setFee = (patch: Partial<FeeBillInput>) => onChange?.({ ...claim, fee: { ...claim.fee, ...patch } });
   const schedule = profile.nonMotorFeeSchedule ?? GIPSA_FALLBACK_SCHEDULE;
@@ -46,8 +45,8 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBill
     ? `${claim.fee.visits} visits × ₹${formatRupees(schedule.marinePerVisit)} per visit`
     : `₹${formatRupees(gross)}`;
   // Pairs read across: left label/value, right label/value.
-  const meta: [string, string][] = [
-    ['Invoice No', invoice?.number ?? 'DRAFT'],
+  const meta: [string, ReactNode][] = [
+    ['Invoice No', invoice?.number ?? (edit && assignSlot ? assignSlot : 'DRAFT')],
     ['Date of Issue', invoice ? dmy(invoice.date) : '—'],
     ['Claim No', head('claimNo') || '—'],
     ['Policy No', head('certificatePolicyNo') || '—'],
@@ -65,49 +64,44 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBill
     ['GST No.', profile.gstNumber],
     ['PAN', profile.panNumber || '—'],
   ];
+  const extras = claim.fee.extras ?? [];
+  const deductions = claim.fee.deductions ?? [];
+  const saved = profile.savedFeeCharges ?? [];
+  const setBillTo = (k: keyof BillTo, v: string) => onBillTo?.({ ...billTo, [k]: v });
+  const gstinBad = !!billTo.gstin.trim() && !gstinLooksValid(billTo.gstin);
+  const fee = claim.fee;
+  const computedFee = marine ? schedule.marinePerVisit * fee.visits : computeGipsaFee(gross, schedule);
+  const num = (label: string, field: NumField) => (
+    <span className="mx-1 inline-block w-20 align-middle">
+      <NumInput label={label} value={fee[field]} onValue={(n) => setFee({ [field]: n ?? 0 })} />
+    </span>
+  );
+  const setExtra = (list: 'extras' | 'deductions', i: number, patch: Partial<FeeExtraLine>) => {
+    const rows = list === 'extras' ? extras : deductions;
+    setFee({ [list]: replaceAt(rows, i, { ...rows[i], ...patch }) });
+  };
+  const pickLabel = (i: number, label: string) => {
+    const hit = saved.find((c) => c.label.toLowerCase() === label.trim().toLowerCase());
+    setExtra('extras', i, hit && !extras[i].amount ? { label, amount: hit.amount } : { label });
+  };
+  const saveRow = (r: FeeExtraLine) => { if (r.label.trim() && r.amount) onSaveCharge?.({ label: r.label.trim(), amount: r.amount }); };
+  const money = (n: number) => formatRupees(Math.round(n));
+  const stdRows: { key: string; left: ReactNode; amount: number }[] = [
+    { key: 'prof', amount: bill.lines[0].amount, left: (
+      <>Professional fees{marine && ` (${fee.visits} visits × ₹${formatRupees(schedule.marinePerVisit)})`}
+        <span className="ml-2 inline-block w-28 align-middle">
+          <NumInput label="Fee override" value={fee.feeOverride} placeholder={`Computed ${money(computedFee)}`} onValue={(n) => setFee({ feeOverride: n })} />
+        </span></>) },
+    { key: 'conv', amount: fee.visits * fee.conveyancePerVisit, left: <>Local conveyance ({num('Visits', 'visits')} visits × ₹{num('Conveyance per visit', 'conveyancePerVisit')})</> },
+    { key: 'trav', amount: fee.travelKm * fee.travelRatePerKm, left: <>Outstation travel ({num('Outstation km', 'travelKm')} km @ ₹{num('Rate per km', 'travelRatePerKm')})</> },
+    { key: 'da', amount: fee.daDays * fee.daPerDay, left: <>Daily allowance ({num('Allowance days', 'daDays')} days @ ₹{num('Allowance per day', 'daPerDay')})</> },
+    { key: 'photo', amount: fee.photos * fee.photoRate, left: <>Photographs ({num('Photographs', 'photos')} nos. @ ₹{num('Rate per photograph', 'photoRate')})</> },
+    { key: 'misc', amount: fee.misc, left: <>Misc. charges ₹{num('Misc. charges', 'misc')}</> },
+  ];
   const billToLines = [billTo.office, ...billTo.address.split(/\r?\n/)].filter((l) => l.trim());
 
   return (
     <div className={edit ? 'bg-[var(--color-neutral-100)] p-0 md:p-6' : ''}>
-      {edit && (
-        <section aria-label="Bill details" className="mx-auto mb-4 w-full rounded-xl border border-border bg-card p-4 md:max-w-[210mm]">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-neutral-600)]">Bill details</p>
-          <div className="grid grid-cols-2 gap-3 text-xs text-[var(--color-neutral-600)] md:grid-cols-4">
-            {marine && (
-              <label className="flex flex-col gap-1">
-                Visits
-                <NumInput label="Visits" value={claim.fee.visits} onValue={(n) => setFee({ visits: n ?? 0 })} />
-              </label>
-            )}
-            {INPUTS.map(({ field, label }) => (
-              <label key={field} className="flex flex-col gap-1">
-                {label}
-                <NumInput label={label} value={claim.fee[field]} onValue={(n) => setFee({ [field]: n ?? 0 })} />
-              </label>
-            ))}
-            <label className="flex flex-col gap-1">
-              Fee override
-              <NumInput label="Fee override" value={claim.fee.feeOverride} placeholder="Computed"
-                onValue={(n) => setFee({ feeOverride: n })} />
-            </label>
-            <label className="flex flex-col gap-1">
-              GST
-              <select aria-label="GST type" className={cellInput} value={claim.fee.gst}
-                onChange={(e) => setFee({ gst: e.target.value as FeeBillInput['gst'] })}>
-                <option value="igst">IGST 18%</option>
-                <option value="cgst-sgst">CGST 9% + SGST 9%</option>
-                <option value="none">No GST</option>
-              </select>
-            </label>
-            <label className="col-span-2 flex flex-col gap-1">
-              Insured contact person
-              <input aria-label="Insured contact person" placeholder="Contact person" className={cellInput}
-                value={claim.insuredContact ?? ''} onChange={(e) => onChange?.({ ...claim, insuredContact: e.target.value })} />
-            </label>
-          </div>
-        </section>
-      )}
-
       <article
         className={`mx-auto w-full bg-white text-[var(--color-neutral-900)] ${
           edit ? 'p-4 md:min-h-[297mm] md:max-w-[210mm] md:p-[15mm] md:shadow-lg' : ''
@@ -125,14 +119,27 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBill
         <div className="mb-4 grid grid-cols-2 gap-3 text-sm">
           <div className="rounded border border-[var(--color-neutral-400)] p-3">
             <p className={LABEL}>Invoice To</p>
-            {billToLines.map((l, i) => <p key={i} className={i === 0 ? 'font-semibold' : ''}>{l}</p>)}
-            {billTo.gstin && <p className="mt-1">GST – {billTo.gstin}</p>}
-            {edit && billToLines.length === 0 && <p className="text-xs text-[var(--color-neutral-600)]">Fill Invoice To in the panel above.</p>}
+            {edit ? (
+              <div className="space-y-1.5">
+                <input aria-label="Office" placeholder="Office, e.g. IFFCO Tokio, Vadodara" className={cellInput} value={billTo.office} onChange={(e) => setBillTo('office', e.target.value)} />
+                <textarea aria-label="Address" placeholder="Office address" rows={2} className={cellInput} value={billTo.address} onChange={(e) => setBillTo('address', e.target.value)} />
+                <input aria-label="GSTIN" placeholder="GSTIN (15 characters)" aria-invalid={gstinBad} className={`${cellInput} font-mono uppercase`} value={billTo.gstin} onChange={(e) => setBillTo('gstin', e.target.value)} />
+                {gstinBad && <p className="text-xs text-[var(--color-status-warning)]">This GSTIN doesn&apos;t look right</p>}
+              </div>
+            ) : (
+              <>
+                {billToLines.map((l, i) => <p key={i} className={i === 0 ? 'font-semibold' : ''}>{l}</p>)}
+                {billTo.gstin && <p className="mt-1">GST – {billTo.gstin}</p>}
+              </>
+            )}
           </div>
           <div className="rounded border border-[var(--color-neutral-400)] p-3">
             <p className={LABEL}>Insured</p>
             <p className="font-semibold">{insured}</p>
-            {claim.insuredContact && <p>Contact Person: {claim.insuredContact}</p>}
+            {edit
+              ? <input aria-label="Insured contact person" placeholder="Contact person" className={`${cellInput} mt-1`}
+                  value={claim.insuredContact ?? ''} onChange={(e) => onChange?.({ ...claim, insuredContact: e.target.value })} />
+              : claim.insuredContact && <p>Contact Person: {claim.insuredContact}</p>}
           </div>
         </div>
 
@@ -153,14 +160,80 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBill
             </tr>
           </thead>
           <tbody>
-            {bill.lines.map((l) => (
-              <tr key={l.label} className="border-b border-[var(--color-neutral-200)]">
-                <td className={CELL}>{l.label}</td><td className={`${CELL} ${moneyCls}`}>{formatRupees(l.amount)}</td>
-              </tr>
-            ))}
+            {edit ? (
+              <>
+                {stdRows.map((r) => (
+                  <tr key={r.key} className="border-b border-[var(--color-neutral-200)]">
+                    <td className={CELL}>{r.left}</td><td className={`${CELL} ${moneyCls}`}>{money(r.amount)}</td>
+                  </tr>
+                ))}
+                {extras.map((x, i) => (
+                  <tr key={`x${i}`} className="border-b border-[var(--color-neutral-200)]" onBlur={() => saveRow(x)}>
+                    <td className={CELL}>
+                      <input aria-label="Charge name" list="fee-saved-charges" placeholder="Charge name" className={cellInput} value={x.label} onChange={(e) => pickLabel(i, e.target.value)} />
+                    </td>
+                    <td className={CELL}>
+                      <div className="flex items-center gap-1">
+                        <NumInput label="Charge amount" value={x.amount || null} onValue={(n) => setExtra('extras', i, { amount: n ?? 0 })} />
+                        <IconButton label="Remove charge" onClick={() => setFee({ extras: removeAt(extras, i) })}><X size={14} aria-hidden /></IconButton>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                <tr><td className={CELL} colSpan={2}>
+                  <datalist id="fee-saved-charges">{saved.map((c) => <option key={c.label} value={c.label} />)}</datalist>
+                  <TextButton onClick={() => setFee({ extras: [...extras, { label: '', amount: 0 }] })}>+ Add charge</TextButton>
+                </td></tr>
+                {deductions.map((x, i) => (
+                  <tr key={`d${i}`} className="border-b border-[var(--color-neutral-200)]">
+                    <td className={CELL}>
+                      <div className="flex items-center gap-2">
+                        Less:
+                        <input aria-label="Deduction name" placeholder="Deduction name" className={cellInput} value={x.label} onChange={(e) => setExtra('deductions', i, { label: e.target.value })} />
+                      </div>
+                    </td>
+                    <td className={CELL}>
+                      <div className="flex items-center gap-1">
+                        <NumInput label="Deduction amount" value={x.amount || null} onValue={(n) => setExtra('deductions', i, { amount: n ?? 0 })} />
+                        <IconButton label="Remove deduction" onClick={() => setFee({ deductions: removeAt(deductions, i) })}><X size={14} aria-hidden /></IconButton>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                <tr><td className={CELL} colSpan={2}>
+                  <TextButton onClick={() => setFee({ deductions: [...deductions, { label: '', amount: 0 }] })}>+ Add deduction</TextButton>
+                </td></tr>
+              </>
+            ) : (
+              <>
+                {bill.lines.map((l, i) => (
+                  <tr key={i} className="border-b border-[var(--color-neutral-200)]">
+                    <td className={CELL}>{l.label}</td><td className={`${CELL} ${moneyCls}`}>{formatRupees(l.amount)}</td>
+                  </tr>
+                ))}
+                {bill.deductionLines.map((l, i) => (
+                  <tr key={`d${i}`} className="border-b border-[var(--color-neutral-200)]">
+                    <td className={CELL}>Less: {l.label}</td><td className={`${CELL} ${moneyCls}`}>− {formatRupees(l.amount)}</td>
+                  </tr>
+                ))}
+              </>
+            )}
             <tr className="border-b border-[var(--color-neutral-400)] font-semibold">
               <td className={CELL}>Sub total</td><td className={`${CELL} ${moneyCls}`}>{formatRupees(bill.subTotal)}</td>
             </tr>
+            {edit && (
+              <tr className="border-b border-[var(--color-neutral-200)]">
+                <td className={CELL}>Tax</td>
+                <td className={CELL}>
+                  <select aria-label="GST type" className={cellInput} value={fee.gst}
+                    onChange={(e) => setFee({ gst: e.target.value as FeeBillInput['gst'] })}>
+                    <option value="igst">IGST 18%</option>
+                    <option value="cgst-sgst">CGST 9% + SGST 9%</option>
+                    <option value="none">No GST</option>
+                  </select>
+                </td>
+              </tr>
+            )}
             {bill.taxLines.map((l) => (
               <tr key={l.label} className="border-b border-[var(--color-neutral-200)]">
                 <td className={CELL}>{l.label}</td><td className={`${CELL} ${moneyCls}`}>{formatRupees(l.amount)}</td>
@@ -173,6 +246,11 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice }: FeeBill
         </table>
 
         <p className="mt-2 text-xs italic">RUPEES {numberToWords(bill.total)} ONLY</p>
+
+        {edit
+          ? <textarea aria-label="Note" placeholder="Note (optional)" rows={2} className={`${cellInput} mt-2`}
+              value={fee.note ?? ''} onChange={(e) => setFee({ note: e.target.value })} />
+          : fee.note?.trim() && <p className="mt-2 whitespace-pre-line text-xs">Note: {fee.note.trim()}</p>}
 
         <div className="mt-4 rounded border border-[var(--color-neutral-400)] p-3 text-xs">
           <p className={LABEL}>Payment Details</p>

@@ -36,10 +36,18 @@ vi.mock('@/lib/invoices/repo', () => ({ refreshInvoiceOnPrint: (...a: unknown[])
 vi.mock('@/lib/non-motor/print-fee-bill', () => ({ printFeeBill: (...a: unknown[]) => { m.order.push('print'); m.print(...a); } }));
 vi.mock('@/lib/non-motor/print-report', () => ({ printReport: (...a: unknown[]) => m.printReport(...a) }));
 vi.mock('@/components/invoices/InvoicePanel', () => ({
-  InvoicePanel: ({ billTo, onBillTo }: { billTo: { office: string; address: string; gstin: string }; onBillTo: (b: unknown) => void }) => (
+  useInvoiceAssign: () => ({}),
+  AssignControl: () => <i data-testid="assign" />,
+  InvoiceList: () => <i data-testid="invoice-list" />,
+}));
+vi.mock('../FeeBillPage', () => ({
+  FeeBillPage: ({ claim, onBillTo, onSaveCharge, assignSlot }: { claim: { billTo?: { office: string; address: string; gstin: string } };
+    onBillTo: (b: unknown) => void; onSaveCharge: (c: { label: string; amount: number }) => void; assignSlot?: React.ReactNode }) => (
     <>
-      <button data-testid="gstin" onClick={() => onBillTo({ ...billTo, gstin: (window as unknown as { __g: string }).__g })} />
-      <button data-testid="office" onClick={() => onBillTo({ ...billTo, office: 'New Office' })} />
+      <button data-testid="gstin" onClick={() => onBillTo({ ...claim.billTo, gstin: (window as unknown as { __g: string }).__g })} />
+      <button data-testid="office" onClick={() => onBillTo({ ...claim.billTo, office: 'New Office' })} />
+      <button data-testid="save" onClick={() => onSaveCharge({ label: (window as unknown as { __l: string }).__l, amount: 500 })} />
+      {assignSlot}
     </>
   ),
 }));
@@ -132,6 +140,29 @@ describe('ClaimEditor invoice wiring', () => {
     await mount(); await click(button('Print'));
     expect(m.print).toHaveBeenCalled();
     expect(m.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClaimEditor fee view controls', () => {
+  it('shows the assign control and invoice list with the invoicing right', async () => {
+    await mount();
+    expect(byTid('assign')).not.toBeNull();
+    expect(byTid('invoice-list')).not.toBeNull();
+  });
+  it('hides them without the invoicing right', async () => {
+    rightsMock.value = { ...rightsMock.value, modules: ['marine'] };
+    await mount();
+    expect(container.querySelector('[data-testid="assign"]')).toBeNull();
+    expect(container.querySelector('[data-testid="invoice-list"]')).toBeNull();
+  });
+  it('remembers a charge by label and updates the amount case-insensitively', async () => {
+    useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, savedFeeCharges: [{ label: 'Lab test', amount: 100 }] } });
+    (window as unknown as { __l: string }).__l = 'lab TEST';
+    await mount(); await click(byTid('save'));
+    expect(useProfileStore.getState().profile.savedFeeCharges).toEqual([{ label: 'lab TEST', amount: 500 }]);
+    (window as unknown as { __l: string }).__l = 'Courier';
+    await click(byTid('save'));
+    expect(useProfileStore.getState().profile.savedFeeCharges).toEqual([{ label: 'lab TEST', amount: 500 }, { label: 'Courier', amount: 500 }]);
   });
 });
 

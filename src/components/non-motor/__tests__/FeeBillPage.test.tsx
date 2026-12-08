@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React, { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useProfileStore } from '@/stores/profile-store';
@@ -19,13 +19,19 @@ const base = (gst: 'igst' | 'cgst-sgst' | 'none' = 'cgst-sgst'): NonMotorClaim =
   return { ...c, fee: { ...c.fee, visits: 1, conveyancePerVisit: 1200, travelKm: 0, daDays: 0, photos: 20, photoRate: 10, misc: 300, gst, feeOverride: null } };
 };
 
+const extraProps: { onBillTo?: (b: unknown) => void; onSaveCharge?: (c: unknown) => void; assignSlot?: React.ReactNode } = {};
 function Harness({ initial, mode = 'edit' }: { initial: NonMotorClaim; mode?: 'edit' | 'print' }) {
   const [claim, setClaim] = useState(initial);
-  return <FeeBillPage claim={claim} profile={useProfileStore.getState().profile} mode={mode} onChange={setClaim} />;
+  return <FeeBillPage claim={claim} profile={useProfileStore.getState().profile} mode={mode} onChange={setClaim} {...extraProps} />;
 }
+let mounts = 0;
 const mount = async (c: NonMotorClaim, mode: 'edit' | 'print' = 'edit') => {
-  await act(async () => { root.render(<Harness initial={c} mode={mode} />); });
+  await act(async () => { root.render(<Harness key={++mounts} initial={c} mode={mode} />); });
 };
+const click = async (el: Element) => { await act(async () => { (el as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })); }); };
+const blur = async (el: Element) => { await act(async () => { el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
+const button = (text: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(text))!;
+const total = () => container.querySelector('[data-testid="fee-total"]')!.textContent;
 const cells = (text: string) => Array.from(container.querySelectorAll('td')).filter((t) => t.textContent === text);
 const setValue = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -36,7 +42,7 @@ const setValue = async (el: HTMLInputElement | HTMLSelectElement, value: string)
 };
 const byLabel = (l: string) => container.querySelector(`[aria-label="${l}"]`) as HTMLInputElement | HTMLSelectElement;
 
-beforeEach(() => { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
+beforeEach(() => { delete extraProps.onBillTo; delete extraProps.onSaveCharge; delete extraProps.assignSlot; container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('FeeBillPage', () => {
@@ -69,7 +75,7 @@ describe('FeeBillPage', () => {
 
   it('No GST has no tax lines and total equals sub total', async () => {
     await mount(base('none'));
-    expect(Array.from(container.querySelectorAll('td')).some((t) => /GST/.test(t.textContent ?? ''))).toBe(false);
+    expect(Array.from(container.querySelectorAll('td')).filter((t) => !t.querySelector('select')).some((t) => /GST/.test(t.textContent ?? ''))).toBe(false);
     expect(container.querySelector('[data-testid="fee-total"]')!.textContent).toContain('10,700');
   });
 
@@ -96,6 +102,91 @@ describe('FeeBillPage', () => {
     await mount(base(), 'print');
     expect(container.querySelectorAll('input, select, button, svg')).toHaveLength(0);
     expect(container.textContent).toContain('SAC 997162');
+  });
+
+  describe('one page', () => {
+    it('has no Bill details card and shows every standard row at zero', async () => {
+      await mount(base());
+      expect(container.querySelector('[aria-label="Bill details"]')).toBeNull();
+      for (const l of ['Visits', 'Conveyance per visit', 'Outstation km', 'Rate per km', 'Allowance days', 'Allowance per day', 'Photographs', 'Rate per photograph', 'Misc. charges', 'Fee override']) {
+        expect(byLabel(l), l).not.toBeNull();
+      }
+    });
+    it('typing a quantity in its row changes the total', async () => {
+      await mount(base('none'));
+      await setValue(byLabel('Outstation km') as HTMLInputElement, '10');
+      expect(total()).toContain('10,870');
+    });
+    it('an added charge changes the total', async () => {
+      await mount(base('none'));
+      await click(button('+ Add charge'));
+      await setValue(byLabel('Charge name') as HTMLInputElement, 'Lab');
+      await setValue(byLabel('Charge amount') as HTMLInputElement, '1000');
+      expect(total()).toContain('11,700');
+      await click(byLabel('Remove charge'));
+      expect(total()).toContain('10,700');
+    });
+    it('a deduction lowers the taxable value and so the GST', async () => {
+      await mount(base('igst'));
+      await click(button('+ Add deduction'));
+      await setValue(byLabel('Deduction name') as HTMLInputElement, 'Advance');
+      await setValue(byLabel('Deduction amount') as HTMLInputElement, '700');
+      expect(cells('10,000')).toHaveLength(1);
+      expect(cells('1,800')).toHaveLength(1);
+      expect(total()).toContain('11,800');
+    });
+    it('choosing a saved charge name fills its amount, and leaving a filled row saves it', async () => {
+      const onSaveCharge = vi.fn();
+      extraProps.onSaveCharge = onSaveCharge;
+      useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, savedFeeCharges: [{ label: 'Lab test', amount: 750 }] } });
+      await mount(base('none'));
+      await click(button('+ Add charge'));
+      await setValue(byLabel('Charge name') as HTMLInputElement, 'lab test');
+      expect((byLabel('Charge amount') as HTMLInputElement).value).toBe('750');
+      await blur(byLabel('Charge amount'));
+      expect(onSaveCharge).toHaveBeenCalledWith({ label: 'lab test', amount: 750 });
+      useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, savedFeeCharges: undefined } });
+    });
+    it('does not save a blank charge row', async () => {
+      const onSaveCharge = vi.fn();
+      extraProps.onSaveCharge = onSaveCharge;
+      await mount(base('none'));
+      await click(button('+ Add charge'));
+      await blur(byLabel('Charge name'));
+      expect(onSaveCharge).not.toHaveBeenCalled();
+    });
+    it('Invoice To inputs call onBillTo', async () => {
+      const onBillTo = vi.fn();
+      extraProps.onBillTo = onBillTo;
+      await mount(base());
+      await setValue(byLabel('Office') as HTMLInputElement, 'IFFCO');
+      expect(onBillTo).toHaveBeenLastCalledWith({ office: 'IFFCO', address: '', gstin: '' });
+      await mount({ ...base(), billTo: { office: '', address: '', gstin: 'bad' } });
+      expect(container.textContent).toContain("doesn't look right");
+    });
+    it('shows the assign slot in the Invoice No cell while there is no invoice', async () => {
+      extraProps.assignSlot = <i data-testid="slot" />;
+      await mount(base());
+      expect(container.querySelector('[data-testid="slot"]')).not.toBeNull();
+    });
+    it('the note prints only when filled', async () => {
+      const c = base();
+      await mount(c, 'print');
+      expect(container.textContent).not.toContain('Note:');
+      await mount({ ...c, fee: { ...c.fee, note: '  Paid by cheque ' } }, 'print');
+      expect(container.textContent).toContain('Note: Paid by cheque');
+      await mount({ ...c, fee: { ...c.fee, note: '   ' } }, 'print');
+      expect(container.textContent).not.toContain('Note:');
+    });
+    it('print mode shows extras, Less: deductions with a minus, and still has no controls', async () => {
+      const c = base('none');
+      await mount({ ...c, fee: { ...c.fee, extras: [{ label: 'Lab', amount: 1000 }], deductions: [{ label: 'Advance', amount: 700 }] } }, 'print');
+      expect(container.textContent).toContain('Lab');
+      expect(container.textContent).toContain('Less: Advance');
+      expect(cells('− 700')).toHaveLength(1);
+      expect(cells('11,000')).toHaveLength(1);
+      expect(container.querySelectorAll('input, select, textarea, button, svg')).toHaveLength(0);
+    });
   });
 
   describe('invoice layout', () => {
