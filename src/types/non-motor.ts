@@ -46,6 +46,8 @@ export type ChainStep =
       min: number | null;
     };
 
+export interface FeeExtraLine { label: string; amount: number }
+
 export interface FeeBillInput {
   visits: number;
   conveyancePerVisit: number;
@@ -58,6 +60,9 @@ export interface FeeBillInput {
   misc: number;
   gst: 'igst' | 'cgst-sgst' | 'none';
   feeOverride: number | null;
+  extras?: FeeExtraLine[];
+  deductions?: FeeExtraLine[];
+  note?: string;
 }
 
 export interface NonMotorClaim {

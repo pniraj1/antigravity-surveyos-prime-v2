@@ -43,7 +43,13 @@ export const DEFAULT_FEE_INPUT: FeeBillInput = {
 };
 
 export interface FeeLine { label: string; amount: number }
-export interface FeeBill { lines: FeeLine[]; subTotal: number; taxLines: FeeLine[]; total: number }
+export interface FeeBill { lines: FeeLine[]; deductionLines: FeeLine[]; subTotal: number; taxLines: FeeLine[]; total: number }
+
+/** Typed rows, rounded; a row with no label and no amount is a blank the surveyor never filled. */
+const typedRows = (rows: FeeLine[] | undefined): FeeLine[] =>
+  (rows ?? [])
+    .map((r) => ({ label: r.label.trim(), amount: Math.round(r.amount) }))
+    .filter((r) => r.label !== '' || r.amount !== 0);
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -68,9 +74,11 @@ export function buildFeeBill(
   // The professional-fee line always prints (an override of 0 is a real choice); other zero lines are dropped.
   const lines = candidates
     .map((l) => ({ ...l, amount: Math.round(l.amount) }))
-    .filter((l, i) => i === 0 || l.amount !== 0);
+    .filter((l, i) => i === 0 || l.amount !== 0)
+    .concat(typedRows(input.extras));
+  const deductionLines = typedRows(input.deductions);
 
-  const subTotal = lines.reduce((s, l) => s + l.amount, 0);
+  const subTotal = lines.reduce((s, l) => s + l.amount, 0) - deductionLines.reduce((s, l) => s + l.amount, 0);
   const taxLines: FeeLine[] =
     input.gst === 'none' ? []
     : input.gst === 'igst'
@@ -80,7 +88,7 @@ export function buildFeeBill(
           { label: 'SGST @ 9%', amount: Math.round(subTotal * 0.09) },
         ];
   const total = subTotal + taxLines.reduce((s, l) => s + l.amount, 0);
-  return { lines, subTotal, taxLines, total };
+  return { lines, deductionLines, subTotal, taxLines, total };
 }
 
 /** The tax figures exactly as printed on the bill (already rounded). */

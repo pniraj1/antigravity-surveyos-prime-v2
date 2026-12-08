@@ -192,6 +192,8 @@ export interface SurveyorProfile {
   enabledDepartments?: Department[];
   /** Surveyor's personal non-motor (GIPSA) fee-schedule override. Absent = GIPSA fallback. */
   nonMotorFeeSchedule?: NonMotorFeeSchedule;
+  /** Non-motor fee-bill extra charges the surveyor has typed before (name + amount), offered as suggestions. */
+  savedFeeCharges?: { label: string; amount: number }[];
   /** Epoch ms the surveyor last opened the notification bell (unread = announcements newer than this). */
   notificationsLastSeen?: number;
   // ─── Subscription & Administrative ────────────────────

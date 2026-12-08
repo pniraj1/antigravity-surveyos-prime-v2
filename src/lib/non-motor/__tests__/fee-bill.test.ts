@@ -51,6 +51,35 @@ describe('buildFeeBill', () => {
     expect(b.total).toBe(0);
   });
 
+  const bare = { ...DEFAULT_FEE_INPUT, photos: 0, misc: 0, conveyancePerVisit: 0 };
+
+  it('an extra charge adds to sub total and tax', () => {
+    const b = buildFeeBill('marine', 0, { ...bare, extras: [{ label: 'Lab test', amount: 1000 }] }, S);
+    expect(b.lines.map((l) => l.label)).toEqual(['Professional fees', 'Lab test']);
+    expect(b.subTotal).toBe(10000);
+    expect(b.taxLines[0].amount).toBe(1800);
+    expect(b.total).toBe(11800);
+  });
+
+  it('a deduction lowers the sub total before GST', () => {
+    const b = buildFeeBill('marine', 0, { ...bare, deductions: [{ label: 'Advance', amount: 2000 }] }, S);
+    expect(b.deductionLines).toEqual([{ label: 'Advance', amount: 2000 }]);
+    expect(b.subTotal).toBe(7000);
+    expect(b.taxLines[0].amount).toBe(1260);
+    expect(b.total).toBe(8260);
+  });
+
+  it('blank extra and deduction rows are ignored', () => {
+    const b = buildFeeBill('marine', 0, {
+      ...bare,
+      extras: [{ label: '', amount: 0 }],
+      deductions: [{ label: '', amount: 0 }],
+    }, S);
+    expect(b.lines).toHaveLength(1);
+    expect(b.deductionLines).toEqual([]);
+    expect(b.subTotal).toBe(9000);
+  });
+
   it('non-marine uses the GIPSA slab on gross assessed', () => {
     const b = buildFeeBill('fire', 865000, { ...DEFAULT_FEE_INPUT, photos: 0, misc: 0, conveyancePerVisit: 0 }, S);
     expect(b.lines[0].amount).toBe(26213);

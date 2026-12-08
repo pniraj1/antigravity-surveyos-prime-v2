@@ -18,7 +18,7 @@ export interface FeeBillPageProps {
 // ISO YYYY-MM-DD -> DD/MM/YYYY; anything else prints as typed.
 const dmy = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10).split('-').reverse().join('/') : v);
 
-type NumField = Exclude<keyof FeeBillInput, 'gst' | 'feeOverride' | 'visits'>;
+type NumField = Exclude<keyof FeeBillInput, 'gst' | 'feeOverride' | 'visits' | 'extras' | 'deductions' | 'note'>;
 const INPUTS: { field: NumField; label: string }[] = [
   { field: 'conveyancePerVisit', label: 'Conveyance per visit' },
   { field: 'travelKm', label: 'Outstation km' },
