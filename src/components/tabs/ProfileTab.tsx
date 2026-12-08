@@ -474,12 +474,19 @@ export function ProfileTab() {
         <div className="rounded-2xl overflow-hidden bg-card border border-border">
           <div className="px-6 py-4 flex items-center gap-2 border-b border-border" style={{ background: 'var(--color-neutral-100)' }}>
             <Camera size={14} className="text-primary" />
-            <span className="text-sm font-medium text-foreground">Signature &amp; Stamp</span>
+            <span className="text-sm font-medium text-foreground">Logo, Signature &amp; Stamp</span>
             <span className="ml-2 text-[9px] font-medium px-2 py-0.5 rounded-full uppercase tracking-wider bg-primary/12 text-primary">
               Printed on reports
             </span>
           </div>
           <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <ImageUploader
+              label="Logo"
+              dataUrl={profile.logoDataUrl ?? null}
+              onUpload={(url) => updateProfile({ logoDataUrl: url })}
+              onClear={() => updateProfile({ logoDataUrl: null })}
+              hint="Upload PNG/JPG — printed left of your name on every report and fee bill"
+            />
             <ImageUploader
               label="Signature"
               dataUrl={profile.signatureDataUrl}

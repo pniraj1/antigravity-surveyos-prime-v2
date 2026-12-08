@@ -236,6 +236,8 @@ export interface SurveyorProfile {
   // ─── Signature & Stamp ────────────────────────────────
   signatureDataUrl: string | null;
   stampDataUrl: string | null;
+  /** Firm logo printed left of the name on every letterhead; synced like the stamp. */
+  logoDataUrl?: string | null;
   // ─── Access Request ────────────────────────────────────
   /** Set to true once the surveyor submits the registration form */
   accessRequestSubmitted: boolean;

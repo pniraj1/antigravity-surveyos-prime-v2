@@ -129,10 +129,20 @@ export const SpotPrintReport = React.forwardRef<HTMLDivElement, SpotPrintReportP
 
       {/* SURVEYOR HEADER */}
       <div style={{ borderBottom: '1.2pt solid #000', paddingBottom: '5px', marginBottom: '6px' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '13pt', fontWeight: 700 }}>{profile.name || 'SURVEYOR NAME'}</div>
-          <div style={{ fontSize: '7pt' }}>{profile.qualifications || 'QUALIFICATIONS'}</div>
-          <div style={{ fontSize: '7.5pt', fontWeight: 700 }}>INSURANCE SURVEYOR, LOSS ASSESSOR & VALUER</div>
+        {/* Logo left of the name; the empty right cell keeps the name centred (same as getSurveyorHeader). */}
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          {profile.logoDataUrl && (
+            <div style={{ width: '18%' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={profile.logoDataUrl} alt="" style={{ maxHeight: 48, maxWidth: 110, objectFit: 'contain' }} />
+            </div>
+          )}
+          <div style={{ textAlign: 'center', flex: 1 }}>
+            <div style={{ fontSize: '13pt', fontWeight: 700 }}>{profile.name || 'SURVEYOR NAME'}</div>
+            <div style={{ fontSize: '7pt' }}>{profile.qualifications || 'QUALIFICATIONS'}</div>
+            <div style={{ fontSize: '7.5pt', fontWeight: 700 }}>INSURANCE SURVEYOR, LOSS ASSESSOR & VALUER</div>
+          </div>
+          {profile.logoDataUrl && <div style={{ width: '18%' }} />}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px', fontSize: fs.labelFont }}>
           <div>

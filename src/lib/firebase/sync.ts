@@ -416,6 +416,7 @@ export async function pushProfileToCloud(uid: string, profile: SurveyorProfile) 
   const {
     signatureDataUrl: _sig,
     stampDataUrl: _stamp,
+    logoDataUrl: _logo,
     geminiApiKeys: _gKeys,
     groqApiKeys: _rKeys,
     nvidiaApiKeys: _nKeys,
@@ -462,6 +463,7 @@ export async function pullProfileFromCloud(uid: string) {
         : {}),
       signatureDataUrl: local.signatureDataUrl,
       stampDataUrl: local.stampDataUrl,
+      logoDataUrl: local.logoDataUrl,
       geminiApiKeys: local.geminiApiKeys,
       groqApiKeys: local.groqApiKeys,
       nvidiaApiKeys: local.nvidiaApiKeys,

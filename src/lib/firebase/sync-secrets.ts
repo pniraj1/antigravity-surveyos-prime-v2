@@ -17,6 +17,7 @@ const SECRET_GROUPS = {
   aiKeys: ['geminiApiKeys', 'groqApiKeys', 'nvidiaApiKeys', 'ollamaApiKeys'],
   signature: ['signatureDataUrl'],
   stamp: ['stampDataUrl'],
+  logo: ['logoDataUrl'],
 } as const;
 type GroupId = keyof typeof SECRET_GROUPS;
 const GROUP_IDS = Object.keys(SECRET_GROUPS) as GroupId[];
@@ -93,7 +94,9 @@ export async function pullSecretsFromCloud(uid: string): Promise<void> {
   });
 
   for (const { g, cloud, values } of merged) {
-    if (JSON.stringify(values) === JSON.stringify(cloud)) lastSynced.set(`${uid}/${g}`, JSON.stringify(values));
+    // No cloud doc and nothing set here (e.g. no logo yet): nothing to write.
+    const nothing = !cloud && Object.values(values).every((v) => v == null);
+    if (nothing || JSON.stringify(values) === JSON.stringify(cloud)) lastSynced.set(`${uid}/${g}`, JSON.stringify(values));
     else await writeGroup(uid, g, values);
   }
   pulledUids.add(uid);

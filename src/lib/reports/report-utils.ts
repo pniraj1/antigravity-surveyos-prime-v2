@@ -78,12 +78,24 @@ export function getSurveyorHeader(profile: SurveyorProfile | null, marginBottom 
   const mob    = profile?.mobile         || '—';
   const cats   = profile?.categories     || 'MOTOR';
 
-  return `<div style="border-bottom:1.2pt solid #000;padding-bottom:5px;margin-bottom:${marginBottom};">
-    <div style="text-align:center;">
+  const title = `<div style="text-align:center;">
       <div style="font-size:13pt;font-weight:700;">${name}</div>
       <div style="font-size:7pt;">${qual}</div>
       <div style="font-size:7.5pt;font-weight:700;">INSURANCE SURVEYOR, LOSS ASSESSOR &amp; VALUER</div>
-    </div>
+    </div>`;
+  // Logo sits left of the name; an equal empty cell on the right keeps the name centred.
+  // A table (not flex/absolute) so Word export lays it out the same.
+  const logo = profile?.logoDataUrl;
+  const top = logo
+    ? `<table style="width:100%;border-collapse:collapse;"><tr>
+      <td style="width:18%;vertical-align:middle;padding:0;"><img src="${logo}" alt="" style="max-height:48px;max-width:110px;object-fit:contain;"/></td>
+      <td style="vertical-align:middle;padding:0;">${title}</td>
+      <td style="width:18%;padding:0;"></td>
+    </tr></table>`
+    : title;
+
+  return `<div style="border-bottom:1.2pt solid #000;padding-bottom:5px;margin-bottom:${marginBottom};">
+    ${top}
     <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:6.8pt;">
       <div>Lic. No.: <b>${lic}</b> &nbsp;|&nbsp; Expiry: <b>${exp}</b> &nbsp;|&nbsp; IIISLA: <b>${iiisla}</b> &nbsp;|&nbsp; E-mail: ${email} &nbsp;|&nbsp; Cell: ${mob}</div>
       <div style="text-align:right;font-weight:700;">${cats}<br/><span style="font-weight:400;">${addr}</span></div>
