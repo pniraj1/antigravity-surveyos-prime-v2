@@ -1,5 +1,6 @@
 import { downloadFileAsBase64 } from '@/lib/drive';
-import { isDocumentFileName } from '@/lib/photos/document-annexure';
+import { isDocumentFileName, DOC_MAX_WIDTH, DOC_JPEG_QUALITY } from '@/lib/photos/document-annexure';
+import { compressImage } from '@/lib/photos/compress-image';
 import type { ClaimSlice } from '@/stores/slices/claimSlice';
 import type { DriveFileLite } from './drive-photo-diff';
 import { useClaimStore } from '@/stores/claim-store';
@@ -14,6 +15,23 @@ function imageSize(dataUrl: string): Promise<{ w: number; h: number }> {
     img.onerror = () => resolve({ w: 800, h: 600 });
     img.src = dataUrl;
   });
+}
+
+/**
+ * Drive holds the full-size originals (often 3–10 MB each). The claim keeps the same size an upload
+ * keeps (damage: 600 px JPEG 0.85; documents: annexure size), so a download can't fill the browser's storage.
+ * If the browser can't decode the image, the original is kept: nothing is lost, it is only bigger.
+ */
+async function shrinkForClaim(dataUrl: string, name: string, kind: 'damage' | 'document'): Promise<{ dataUrl: string; w: number; h: number }> {
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const file = new File([blob], name, { type: blob.type });
+    return kind === 'document'
+      ? await compressImage(file, DOC_MAX_WIDTH, DOC_JPEG_QUALITY, 'image/jpeg')
+      : await compressImage(file, 600, 0.85, 'image/jpeg');
+  } catch {
+    return { dataUrl, ...(await imageSize(dataUrl)) };
+  }
 }
 
 export interface DownloadResult { added: number; failed: DriveFileLite[] }
@@ -40,11 +58,11 @@ export async function downloadDrivePhotos(
     const file = files[i];
     try {
       const dataUrl = await downloadFileAsBase64(file.id, file.mimeType);
-      const { w, h } = await imageSize(dataUrl);
+      const kind = isDocumentFileName(file.name) ? 'document' : 'damage';
+      const small = await shrinkForClaim(dataUrl, file.name, kind);
       if (!isStillCurrent()) break;
       const name = file.name.replace(/\.[^.]+$/, '').substring(0, 30);
-      const kind = isDocumentFileName(file.name) ? 'document' : 'damage';
-      addPhoto(dataUrl, name, w, h, kind, file.name);
+      addPhoto(small.dataUrl, name, small.w, small.h, kind, file.name);
       added++;
       if (kind === 'damage' && !inFolder.has(file.id)) {
         toSave.push({ blob: await (await fetch(dataUrl)).blob(), name: file.name, driveFileId: file.id });

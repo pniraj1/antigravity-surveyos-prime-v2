@@ -30,3 +30,14 @@ describe('downloadDrivePhotos', () => {
     expect(saves).toEqual([{ type: 'damagePhotos', names: ['Bumper.jpg'], ids: ['p1'], claimId: 'c1' }]);
   });
 });
+
+describe('downloadDrivePhotos size', () => {
+  it('keeps the shrunk copy in the claim, not the full-size Drive original', async () => {
+    vi.doMock('@/lib/photos/compress-image', () => ({ compressImage: async () => ({ dataUrl: 'data:image/jpeg;base64,SMALL', w: 600, h: 450 }) }));
+    vi.resetModules();
+    const { downloadDrivePhotos: dl } = await import('../download-drive-photos');
+    const addPhoto = vi.fn();
+    await dl([{ id: 'p9', name: 'Door.jpg', mimeType: 'image/jpeg' }] as never, addPhoto, () => true);
+    expect(addPhoto).toHaveBeenCalledWith('data:image/jpeg;base64,SMALL', 'Door', 600, 450, 'damage', 'Door.jpg');
+  });
+});

@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@react-pdf/renderer', 'file-saver', 'pdfjs-dist'],
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
+    // Changes every build; the service worker drops old builds' chunks when it changes.
+    NEXT_PUBLIC_BUILD_ID: String(Date.now()),
   },
 };
 

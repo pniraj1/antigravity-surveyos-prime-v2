@@ -24,7 +24,7 @@ export function ServiceWorkerRegistrar() {
             const u = new URL(name);
             return u.origin === location.origin && u.pathname.startsWith('/_next/static/');
           });
-        registration.active?.postMessage({ type: 'CACHE_URLS', urls });
+        registration.active?.postMessage({ type: 'CACHE_URLS', urls, build: process.env.NEXT_PUBLIC_BUILD_ID });
       })
       .catch(() => { /* app keeps working exactly as before without a SW */ });
     // Asks the browser not to evict unsynced photos under storage pressure.

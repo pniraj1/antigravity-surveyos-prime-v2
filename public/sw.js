@@ -20,11 +20,24 @@ self.addEventListener('activate', (event) => {
 });
 
 // The page posts the hashed chunks it loaded before this worker took control.
+// On a new deploy (build id changed) the old deploy's chunks are dropped first: hashed
+// names never repeat, so without this every deploy's ~10 MB stayed in storage for good.
+const BUILD_KEY = '/__surveyos-build';
+async function dropOldBuild(c, build) {
+  if (!build) return;
+  const seen = await c.match(BUILD_KEY);
+  if (seen && (await seen.text()) === build) return;
+  const keys = await c.keys();
+  await Promise.all(keys.filter((r) => new URL(r.url).pathname.startsWith('/_next/static/')).map((r) => c.delete(r)));
+  await c.put(BUILD_KEY, new Response(build));
+}
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.type !== 'CACHE_URLS' || !Array.isArray(data.urls)) return;
   event.waitUntil(
-    caches.open(CACHE).then((c) => Promise.all(data.urls.map((u) => caches.match(u).then((hit) => hit || c.add(u)).catch(() => {})))),
+    caches.open(CACHE)
+      .then((c) => dropOldBuild(c, data.build).catch(() => {}).then(() => c))
+      .then((c) => Promise.all(data.urls.map((u) => c.match(u).then((hit) => hit || c.add(u)).catch(() => {})))),
   );
 });
 
