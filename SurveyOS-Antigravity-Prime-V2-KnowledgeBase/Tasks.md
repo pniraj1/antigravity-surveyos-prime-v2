@@ -1,6 +1,10 @@
 ## Open: Owner's issue list (2026-12-08) — NOT STARTED
 Raised by the owner; nothing built yet. Prime ↔ Scan coupling: none for all.
-1. **Report Center preview is too small (do first).** The A4 preview sits in a short box under format cards and the preamble, at 90%, scrolling inside a scrolling page; you never see one whole page. Fix: once a format is chosen, show at least one full A4 page (e.g. an "Open full page" button that opens the report in its own browser tab, or a preview that fills the screen). Owner screenshots: Spot report, Final survey report.
+1. **All report previews are too small (do first).** Owner chose (2026-12-08) **option B: make each existing preview bigger** — each fits the screen width and height so one whole A4 page is readable; no new shared full-screen viewer, no new browser tab. Surgical: change only sizing/zoom/layout. The six previews:
+   - Report Center `components/tabs/ReportTab.tsx` (~line 420): box `h-[calc(100dvh-340px)]` sits below format cards + preamble, 90% zoom, scroll inside scroll. Also fold format cards + preamble once a format is chosen.
+   - Motor fee bill `components/tabs/FeesTab.tsx` (`FeeBillPreview`) and Re-inspection `components/tabs/ReinspectionTab.tsx` — both use `components/shared/ReportPreviewPanel.tsx`: fixed 520px height, `zoom: 0.52`.
+   - Photo sheet `components/pdf/PhotoSheetPreview.tsx` and Document annexure `components/pdf/DocumentAnnexurePreview.tsx`: `height: '72vh'`.
+   - Floating preview `components/layout/FloatingReportPreview.tsx`: 460×580 default, zoom = width/794.
 2. **Non-motor fee bill as one page.** Drop the "Invoice" and "Bill details" cards above the page; Invoice To, quantities, rates, GST, contact are typed on the A4 page (like the Marine report). Invoice number box on the page holds "Assign number" (DRAFT until then). Issued invoices as one thin line under the page.
 3. **Fee bill: add charge / deduction / note.** "+ Add charge" (own saved list, or type a new one, saved for next time); "+ Add deduction" before GST; a Note under the total, printed only when filled. Open: is "Less: advance received / Balance payable" needed?
 4. **Logo on top.** Firm uploads a logo in Profile; it prints in the letterhead of every report and fee bill. Today `getSurveyorHeader` is text only.
