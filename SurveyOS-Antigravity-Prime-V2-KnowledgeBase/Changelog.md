@@ -1,3 +1,12 @@
+## 2026-12-09 (Claude Code) — Slow load and storage: remaining causes (NOT DEPLOYED, not pushed, not browser-tested)
+- perf(sign-in): Firestore reads at sign-in start together; session write not awaited; profile read once, not twice.
+- perf(claims): cloud badge, claims list, delta push, pull merge, flush and Drive backup no longer read every claim with its photos (`getClaimStamps`, `getClaimsWhere`; `saveClaim` sends the saved claim and a per-tab message).
+- perf(startup): landing page loaded only when signed out.
+- fix(storage): recovered copies after a sync conflict leave out photos (live claim keeps them); max 3 per claim.
+- feat(storage): Storage Cleanup shows MB; Shrink old photos; Remove old data from other sign-ins.
+- Skipped: Firestore persistent cache (adds storage); Drive queue shrink (files still due to Drive).
+- test: `tsc --noEmit` clean; vitest 463 files passed, 1 skipped / 4,195 tests. Prime ↔ Scan impact: none. Session: `Sessions/2026-12-09-slow-load-and-storage.md`.
+
 ## 2026-12-08 (Claude Code) — Owner's issue list: bigger previews, one-page non-motor fee bill, logo, lighter start, storage (DEPLOYED 2026-12-08 hosting to -in, PUSHED, not browser-tested)
 - feat(previews): Report Center, fee bill / re-inspection panel, floating preview, photo sheet and annexure previews fill the screen height and open at whole-page zoom (`aec89a603`).
 - feat(non-motor): fee bill typed on the page; invoice number assigned from the page; extra charges (saved for next time), deductions before GST, note (`fbb58b8cb`, `2e3a59598`).
