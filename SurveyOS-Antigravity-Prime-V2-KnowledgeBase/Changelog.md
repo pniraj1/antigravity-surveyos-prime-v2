@@ -1,4 +1,4 @@
-## 2026-12-09 (Claude Code) — Slow load and storage: remaining causes (NOT DEPLOYED, not pushed, not browser-tested)
+## 2026-12-09 (Claude Code) — Slow load and storage: remaining causes (DEPLOYED 2026-12-09 hosting to -in, PUSHED, not browser-tested)
 - perf(sign-in): Firestore reads at sign-in start together; session write not awaited; profile read once, not twice.
 - perf(claims): cloud badge, claims list, delta push, pull merge, flush and Drive backup no longer read every claim with its photos (`getClaimStamps`, `getClaimsWhere`; `saveClaim` sends the saved claim and a per-tab message).
 - perf(startup): landing page loaded only when signed out.
