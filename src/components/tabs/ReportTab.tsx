@@ -254,7 +254,7 @@ export function ReportTab() {
   const totalHeightMm = totalPages * 297 + (sections.length - 1) * 32;
 
   return (
-    <div className="p-3 md:p-6 lg:p-8 max-w-7xl mx-auto h-full flex flex-col">
+    <div className="p-3 md:p-6 lg:p-8 max-w-7xl mx-auto flex flex-col">
       {currentClaim.surveyType === 'final' && <PolicyCheckStrip />}
 
       <ProfileGapBanner />
@@ -423,8 +423,10 @@ export function ReportTab() {
       </div>
 
       {/* ── PDF Viewer / Live HTML Preview ───────────────────────────────────────── */}
+      {/* No flex-1 / h-full parent: the preview sets its own screen-high size, and
+          squeezing it into the space left under the controls clipped it to a strip. */}
       <Card
-        className="flex-1 overflow-hidden shadow-lg border-border"
+        className="overflow-hidden shadow-lg border-border"
       >
         <div className="bg-neutral-800 text-neutral-200 px-4 py-2 border-b border-neutral-700 flex items-center justify-between text-xs select-none">
           <div className="flex items-center gap-2">
