@@ -19,7 +19,7 @@ import {
   getDriveQueueCount,
   getClaim,
   saveClaim,
-  getAllClaims,
+  getClaimsWhere,
   setDriveBackedAt,
   getAllDriveBackedAt,
 } from '@/lib/storage/indexeddb';
@@ -776,8 +776,9 @@ async function performClaimBackup(claim: ClaimData): Promise<'ok' | 'error'> {
 export async function backupAllPendingToDrive(): Promise<{ total: number; backedUp: number; failed: number }> {
   if (!getDriveToken()) return { total: 0, backedUp: 0, failed: 0 };
 
-  const [claims, driveMap] = await Promise.all([getAllClaims(), getAllDriveBackedAt()]);
-  const pending = claims.filter(c => {
+  const driveMap = await getAllDriveBackedAt();
+  // Only the claims that need a backup are loaded (with their photos), not every claim.
+  const pending = await getClaimsWhere(c => {
     const backedAt = driveMap.get(c.id);
     return !backedAt || backedAt < c.updatedAt;
   });

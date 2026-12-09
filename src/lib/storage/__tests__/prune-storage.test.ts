@@ -19,6 +19,8 @@ const mockDb = vi.hoisted(() => ({
   getAll: vi.fn(),
   clear: vi.fn(),
   close: vi.fn(),
+  put: vi.fn(),
+  delete: vi.fn(),
 }));
 
 vi.mock('idb', () => ({
@@ -31,6 +33,7 @@ import {
   getStorageUsageSummary,
   clearDriveQueue,
   clearRecoveredClaims,
+  addRecoveredClaim,
 } from '../indexeddb';
 
 describe('Storage usage summary and pruning', () => {
@@ -114,6 +117,19 @@ describe('Storage usage summary and pruning', () => {
 
       expect(mockDb.clear).toHaveBeenCalledTimes(1);
       expect(mockDb.clear).toHaveBeenCalledWith('recoveredClaims');
+    });
+  });
+
+  describe('addRecoveredClaim', () => {
+    it('keeps only the newest 3 copies of the same claim', async () => {
+      const copy = (id: string, claimId: string, at: string) => ({ id, claimId, supersededAt: at });
+      mockDb.getAll.mockResolvedValue([
+        copy('a', 'c1', '2026-12-01'), copy('b', 'c1', '2026-12-04'), copy('c', 'c1', '2026-12-02'),
+        copy('d', 'c1', '2026-12-03'), copy('e', 'c1', '2026-11-30'), copy('x', 'c2', '2026-01-01'),
+      ]);
+      await addRecoveredClaim({ id: 'c1' } as never, 'test');
+      const deleted = mockDb.delete.mock.calls.map((c) => c[1]).sort();
+      expect(deleted).toEqual(['a', 'e']); // 2 oldest of c1; c2 untouched
     });
   });
 });

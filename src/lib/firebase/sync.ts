@@ -5,7 +5,7 @@
 // Uses "Latest Update Wins" (updatedAt) approach
 // ═══════════════════════════════════════════════════════════
 
-import { doc, setDoc, getDoc, collection, query, where, getDocs, runTransaction, deleteField } from 'firebase/firestore';
+import { doc, setDoc, getDoc, collection, query, where, getDocs, runTransaction, deleteField, type DocumentSnapshot } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { db } from './config';
 import { applySkewMargin } from './sync-cursor';
@@ -13,6 +13,7 @@ import { canOverwrite, ClaimConflictError, ClaimDeletedError, selectDirtyClaims 
 import { ClaimData, SurveyorProfile } from '@/types';
 import {
   getAllClaims,
+  getClaimsWhere,
   saveClaim,
   setPushedAt,
   addRecoveredClaim,
@@ -171,7 +172,9 @@ async function recoverFromRemoteDeletion(
  * tell the surveyor. Nothing is lost; the newest version becomes live.
  */
 async function recoverFromConflict(local: ClaimData, remote: ClaimData): Promise<PushResult> {
-  await addRecoveredClaim(local, 'superseded-by-newer-device');
+  // Photos stay on the live claim (adopted below keeps them), so the stash leaves them out;
+  // restoring it takes the live photos back. A full second copy of every photo filled the browser.
+  await addRecoveredClaim({ ...local, photos: [] }, 'superseded-by-newer-device');
   const adopted: ClaimData = { ...remote, photos: (local.photos ?? []) };
   await saveClaim(adopted, { preserveUpdatedAt: true });
   useClaimStore.getState().syncVersion(adopted.id, adopted.version ?? 0);
@@ -272,10 +275,10 @@ export async function deleteClaimEverywhere(
  * Batches writes in groups of 499 to stay within Firestore's batch limit.
  */
 export async function syncDeltaToCloud(uid: string, sinceTimestamp: string | null) {
-  const localClaims = await getAllClaims();
+  // Only the changed claims are loaded (with their photos), not every claim.
   const changed = sinceTimestamp
-    ? localClaims.filter(c => c.updatedAt > sinceTimestamp)
-    : localClaims;
+    ? await getClaimsWhere(s => s.updatedAt > sinceTimestamp)
+    : await getAllClaims();
 
   if (changed.length === 0) {
     logger.log('[Sync] Delta push: no local changes since last sync.');
@@ -346,7 +349,9 @@ export async function pullClaimsFromCloud(uid: string, sinceTimestamp: string | 
   logger.log(`[Sync] Pull: merging ${remoteClaims.length} claim(s) from cloud.`);
 
   // Hoist lookups once — avoids O(n²) from calling inside the loop
-  const localList = await getAllClaims();
+  // Only the local copies of the claims that came down are needed.
+  const remoteIds = new Set(remoteClaims.map(c => c.id));
+  const localList = await getClaimsWhere(s => remoteIds.has(s.id));
   const localMap = new Map(localList.map(c => [c.id, c]));
   const tombstoneIds = await getTombstoneIds();
   const pushedMap = await getAllPushedAt();
@@ -443,9 +448,10 @@ export async function pushProfileToCloud(uid: string, profile: SurveyorProfile) 
  * Keys, signature and stamp are not in this doc — they are preserved here and
  * merged separately by pullSecretsFromCloud (sync-secrets.ts).
  */
-export async function pullProfileFromCloud(uid: string) {
+/** `known`: a snapshot of the same doc the caller just read, to skip a second round trip. */
+export async function pullProfileFromCloud(uid: string, known?: DocumentSnapshot) {
   const profileRef = doc(db, `users/${uid}/profile`, 'current');
-  const profileSnap = await getDoc(profileRef);
+  const profileSnap = known ?? await getDoc(profileRef);
 
   if (profileSnap.exists()) {
     const remoteProfile = profileSnap.data() as SurveyorProfile;
@@ -487,8 +493,8 @@ export async function flushAllPendingToCloud(uid: string): Promise<{ pushed: num
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { pushed: 0, failed: 0, skipped: true };
   }
-  const [claims, pushedMap] = await Promise.all([getAllClaims(), getAllPushedAt()]);
-  const dirty = selectDirtyClaims(claims, pushedMap);
+  const pushedMap = await getAllPushedAt();
+  const dirty = await getClaimsWhere(s => selectDirtyClaims([s], pushedMap).length > 0);
   let pushed = 0;
   let failed = 0;
   for (const claim of dirty) {

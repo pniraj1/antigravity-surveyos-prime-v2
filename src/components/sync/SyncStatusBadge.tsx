@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Cloud, CloudOff } from 'lucide-react';
-import { getAllClaims, getAllPushedAt } from '@/lib/storage/indexeddb';
+import { getClaimStamps, getAllPushedAt } from '@/lib/storage/indexeddb';
 import { countUnsynced } from '@/lib/firebase/sync-guard';
 
 // A claim mid-edit and not yet pushed is normal, expected state, not a
@@ -16,7 +16,8 @@ export function SyncStatusBadge() {
   useEffect(() => {
     let alive = true;
     const refresh = async () => {
-      const [claims, pushed] = await Promise.all([getAllClaims(), getAllPushedAt()]);
+      // Stamps only: this runs every 15 s and after every save, so it must not load photos.
+      const [claims, pushed] = await Promise.all([getClaimStamps(), getAllPushedAt()]);
       if (alive) setPending(countUnsynced(claims, pushed));
     };
     refresh();

@@ -32,10 +32,10 @@ export class ClaimDeletedError extends Error {
 
 /** Claims whose current `updatedAt` is newer than the last value pushed to
  *  the cloud (or never pushed) — i.e. not yet safely in the vault. */
-export function selectDirtyClaims(
-  claims: ClaimData[],
+export function selectDirtyClaims<T extends Pick<ClaimData, 'id' | 'updatedAt'>>(
+  claims: T[],
   pushedMap: Map<string, string>,
-): ClaimData[] {
+): T[] {
   return claims.filter((c) => {
     const pushed = pushedMap.get(c.id);
     return !pushed || c.updatedAt > pushed;
@@ -44,7 +44,7 @@ export function selectDirtyClaims(
 
 /** Number of claims not yet safely in the cloud. */
 export function countUnsynced(
-  claims: ClaimData[],
+  claims: Pick<ClaimData, 'id' | 'updatedAt'>[],
   pushedMap: Map<string, string>,
 ): number {
   return selectDirtyClaims(claims, pushedMap).length;

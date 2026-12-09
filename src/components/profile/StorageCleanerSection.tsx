@@ -2,16 +2,27 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
-import { HardDrive, Trash2, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { HardDrive, Trash2, RefreshCw, CheckCircle2, AlertCircle, ImageDown } from 'lucide-react';
 import {
   getStorageUsageSummary,
+  getStorageSizes,
   clearDriveQueue,
   clearRecoveredClaims,
   type StorageSummary,
+  type StorageSizes,
 } from '@/lib/storage/indexeddb';
+import { shrinkOldPhotos, findOldDatabases, deleteDatabase } from '@/lib/storage/cleanup';
+
+const toMB = (bytes: number) => (bytes / (1024 * 1024)).toLocaleString('en-IN', { maximumFractionDigits: bytes < 10 * 1024 * 1024 ? 1 : 0 });
+const errMsg = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 export function StorageCleanerSection() {
   const [summary, setSummary] = useState<StorageSummary | null>(null);
+  const [sizes, setSizes] = useState<StorageSizes | null>(null);
+  const [browser, setBrowser] = useState<{ usage: number; quota: number } | null>(null);
+  const [oldDbs, setOldDbs] = useState<string[]>([]);
+  const [shrinkStatus, setShrinkStatus] = useState<string | null>(null);
+  const [removingOld, setRemovingOld] = useState(false);
   const [loading, setLoading] = useState(false);
   const [cleaning, setCleaning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +33,10 @@ export function StorageCleanerSection() {
     try {
       const data = await getStorageUsageSummary();
       setSummary(data);
+      setSizes(await getStorageSizes());
+      setOldDbs(await findOldDatabases());
+      const est = await navigator.storage?.estimate?.();
+      setBrowser(est?.usage != null && est.quota ? { usage: est.usage, quota: est.quota } : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to read storage data');
     } finally {
@@ -49,7 +64,39 @@ export function StorageCleanerSection() {
     }
   };
 
-  const queueMB = summary ? (summary.driveQueueBytes / (1024 * 1024)).toFixed(2) : '0.00';
+  const handleShrink = async () => {
+    setShrinkStatus('Starting…');
+    try {
+      const r = await shrinkOldPhotos((done, total) => setShrinkStatus(`Shrinking ${done} of ${total}…`));
+      const skipped = r.skippedOpen ? ' The open claim was skipped — close it and run again to shrink its photos too.' : '';
+      toast.success(r.shrunk ? `Shrunk ${r.shrunk} photos, freed about ${toMB(r.savedBytes)} MB.${skipped}` : `No old photos to shrink.${skipped}`);
+    } catch (err) {
+      toast.error(`Could not shrink photos: ${errMsg(err, 'unknown error')}`);
+    } finally {
+      setShrinkStatus(null);
+      await fetchSummary();
+    }
+  };
+
+  const handleRemoveOld = async () => {
+    const ok = window.confirm(
+      `Remove ${oldDbs.length} old ${oldDbs.length === 1 ? 'database' : 'databases'} from this browser?\n\n` +
+        'Any claims in them that were never uploaded to the cloud will be lost from this browser. Your current claims are not touched.',
+    );
+    if (!ok) return;
+    setRemovingOld(true);
+    try {
+      for (const name of oldDbs) await deleteDatabase(name);
+      toast.success('Old data removed.');
+    } catch (err) {
+      toast.error(`Could not remove old data: ${errMsg(err, 'unknown error')}`);
+    } finally {
+      setRemovingOld(false);
+      await fetchSummary();
+    }
+  };
+
+  const queueMB = summary ? toMB(summary.driveQueueBytes) : '0';
   const hasCleanableItems = summary ? summary.driveQueueCount > 0 || summary.recoveredClaimsCount > 0 : false;
 
   return (
@@ -83,6 +130,12 @@ export function StorageCleanerSection() {
           </div>
         )}
 
+        {browser && (
+          <div className="text-xs text-muted-foreground">
+            This browser: <strong className="text-foreground">{toMB(browser.usage)} MB used</strong> of {toMB(browser.quota)} MB
+          </div>
+        )}
+
         {/* 3 Metrics Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Saved Claims */}
@@ -91,10 +144,10 @@ export function StorageCleanerSection() {
               Saved Claims
             </div>
             <div className="text-sm font-medium text-foreground">
-              {summary !== null ? `${summary.claimsCount} claims` : '—'}
+              {summary !== null ? `${summary.claimsCount} claims${sizes ? ` (${toMB(sizes.claimsBytes)} MB)` : ''}` : '—'}
             </div>
             <div className="text-[10px] text-muted-foreground mt-0.5">
-              Active reports in database
+              {sizes && sizes.pngPhotoBytes > 0 ? `${toMB(sizes.pngPhotoBytes)} MB of this is old large photos` : 'Active reports in database'}
             </div>
           </div>
 
@@ -117,7 +170,7 @@ export function StorageCleanerSection() {
               Recovery Snapshots
             </div>
             <div className="text-sm font-medium text-foreground">
-              {summary !== null ? `${summary.recoveredClaimsCount} snapshots` : '—'}
+              {summary !== null ? `${summary.recoveredClaimsCount} snapshots${sizes ? ` (${toMB(sizes.recoveredBytes)} MB)` : ''}` : '—'}
             </div>
             <div className="text-[10px] text-muted-foreground mt-0.5">
               Superseded backup clones
@@ -159,6 +212,44 @@ export function StorageCleanerSection() {
             <span>{cleaning ? 'Cleaning…' : 'Clean Up Storage'}</span>
           </button>
         </div>
+
+        {/* Shrink old photos */}
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
+          <div className="text-xs text-muted-foreground">
+            Photos added before 29 Oct 2026 were saved large. Shrinking re-saves them smaller here; the photo on Drive is not touched.
+          </div>
+          <button
+            onClick={handleShrink}
+            disabled={shrinkStatus !== null || loading}
+            className="flex flex-shrink-0 items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all shadow-sm disabled:opacity-50"
+            style={{ background: 'var(--color-neutral-50)', color: 'var(--color-neutral-900)', border: '1px solid var(--color-neutral-200)' }}
+          >
+            {shrinkStatus ? <RefreshCw size={13} className="animate-spin" /> : <ImageDown size={13} />}
+            <span>{shrinkStatus ?? 'Shrink old photos'}</span>
+          </button>
+        </div>
+
+        {/* Old databases from other sign-ins */}
+        {oldDbs.length > 0 && (
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
+            <div className="text-xs text-muted-foreground">
+              {oldDbs.length} old {oldDbs.length === 1 ? 'database' : 'databases'} from earlier versions or other sign-ins.
+            </div>
+            <button
+              onClick={handleRemoveOld}
+              disabled={removingOld || loading}
+              className="flex flex-shrink-0 items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all shadow-sm disabled:opacity-50"
+              style={{
+                background: 'var(--color-status-danger-tint, #fee2e2)',
+                color: 'var(--color-status-danger, #ef4444)',
+                border: '1px solid rgba(239, 68, 68, 0.2)',
+              }}
+            >
+              {removingOld ? <RefreshCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
+              <span>{removingOld ? 'Removing…' : 'Remove old data from other sign-ins'}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

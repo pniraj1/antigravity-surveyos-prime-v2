@@ -388,6 +388,10 @@ export class StorageFullError extends Error {
   }
 }
 
+/** Identifies this browser tab in claim-saved messages. */
+export const TAB_ID = Math.random().toString(36).slice(2);
+export interface ClaimSavedMessage { type: 'CLAIM_SAVED'; id: string; tab: string }
+
 export async function saveClaim(
   claim: ClaimData,
   options: { preserveUpdatedAt?: boolean } = {}
@@ -406,11 +410,14 @@ export async function saveClaim(
   }
 
   try {
+    // Says which claim and which tab, so listeners re-read one claim, not all of them
+    // (a BroadcastChannel message also reaches other listeners in this same tab).
+    const msg: ClaimSavedMessage = { type: 'CLAIM_SAVED', id: toWrite.id, tab: TAB_ID };
     const channel = new BroadcastChannel('surveyos_claims_sync');
-    channel.postMessage('CLAIMS_UPDATED');
+    channel.postMessage(msg);
     channel.close();
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('surveyos_claims_updated'));
+      window.dispatchEvent(new CustomEvent('surveyos_claims_updated', { detail: toWrite }));
     }
   } catch {
     // BroadcastChannel unavailable in some environments — ignore
@@ -427,6 +434,32 @@ export async function getClaim(id: string): Promise<ClaimData | undefined> {
 export async function getAllClaims(): Promise<ClaimData[]> {
   const db = await getDB();
   return db.getAllFromIndex('claims', 'by-updated');
+}
+
+export interface ClaimStamp { id: string; updatedAt: string }
+
+/**
+ * Each claim's id and updatedAt, read from the 'by-updated' index keys only:
+ * no claim record (and none of its photos) is loaded. Use this to decide which
+ * claims need work, then getClaim() only those.
+ */
+export async function getClaimStamps(): Promise<ClaimStamp[]> {
+  const db = await getDB();
+  const out: ClaimStamp[] = [];
+  let cursor = await db.transaction('claims').store.index('by-updated').openKeyCursor();
+  while (cursor) {
+    out.push({ id: String(cursor.primaryKey), updatedAt: String(cursor.key) });
+    cursor = await cursor.continue();
+  }
+  return out;
+}
+
+/** Full records of only the claims whose stamp passes `keep`, oldest first. */
+export async function getClaimsWhere(keep: (s: ClaimStamp) => boolean): Promise<ClaimData[]> {
+  const ids = (await getClaimStamps()).filter(keep).map((s) => s.id);
+  const db = await getDB();
+  const found = await Promise.all(ids.map((id) => db.get('claims', id)));
+  return found.filter((c): c is ClaimData => !!c);
 }
 
 /**
@@ -740,6 +773,19 @@ export async function addRecoveredClaim(claim: ClaimData, reason: string): Promi
     supersededAt: new Date().toISOString(),
     reason,
   });
+  await pruneRecoveredCopies(claim.id);
+}
+
+/** Recovered copies kept per claim; older ones are deleted. */
+export const RECOVERED_PER_CLAIM = 3;
+
+/** Deletes all but the newest RECOVERED_PER_CLAIM copies of one claim. */
+async function pruneRecoveredCopies(claimId: string): Promise<void> {
+  const db = await getDB();
+  const mine = (await db.getAll('recoveredClaims'))
+    .filter((r) => r.claimId === claimId)
+    .sort((a, b) => (a.supersededAt < b.supersededAt ? 1 : -1));
+  for (const old of mine.slice(RECOVERED_PER_CLAIM)) await db.delete('recoveredClaims', old.id);
 }
 
 export async function getRecoveredClaims(): Promise<RecoveredClaim[]> {
@@ -780,4 +826,45 @@ export async function clearDriveQueue(): Promise<void> {
 export async function clearRecoveredClaims(): Promise<void> {
   const db = await getDB();
   await db.clear('recoveredClaims');
+}
+
+// ─── Storage sizes (Storage Cleanup card) ───────────────────────────────────
+
+/** Firebase UID whose database is open, or null when signed out. */
+export function getCurrentUserId(): string | null {
+  return currentUserId;
+}
+
+export interface StorageSizes {
+  claimsBytes: number;
+  pngPhotoBytes: number;
+  recoveredBytes: number;
+}
+
+// ponytail: JSON length ≈ bytes (base64 is ASCII). One record at a time via cursor, so all claims are never in memory together.
+export async function getStorageSizes(): Promise<StorageSizes> {
+  const db = await getDB();
+  let claimsBytes = 0;
+  let pngPhotoBytes = 0;
+  let recoveredBytes = 0;
+  let cursor = await db.transaction('claims').store.openCursor();
+  while (cursor) {
+    claimsBytes += JSON.stringify(cursor.value).length;
+    for (const p of cursor.value.photos ?? []) {
+      if (p.dataUrl?.startsWith('data:image/png')) pngPhotoBytes += p.dataUrl.length;
+    }
+    cursor = await cursor.continue();
+  }
+  let rec = await db.transaction('recoveredClaims').store.openCursor();
+  while (rec) {
+    recoveredBytes += JSON.stringify(rec.value).length;
+    rec = await rec.continue();
+  }
+  return { claimsBytes, pngPhotoBytes, recoveredBytes };
+}
+
+/** IDs of every saved claim (keys only, no records loaded). */
+export async function getClaimIds(): Promise<string[]> {
+  const db = await getDB();
+  return (await db.getAllKeys('claims')) as string[];
 }

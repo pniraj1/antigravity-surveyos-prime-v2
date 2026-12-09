@@ -87,6 +87,22 @@ export function useAuth() {
         //
         // Bootstrap is best-effort; auth is not.
         try {
+          // ── Start every network read at once ───────────────────
+          // Sign-in used to wait for 5 Firestore round trips one after another
+          // (team check, session, session write, profile, profile again). The
+          // reads below don't depend on each other, so they all start now and
+          // are awaited where they're used. Writes still happen in order, after the reads.
+          let forced = false;
+          try { forced = localStorage.getItem(FORCE_SESSION_KEY) === 'true'; } catch { /* ignore */ }
+          const sessionRead = forced ? Promise.resolve(null) : readActiveSession(user.uid);
+          const currentRef = doc(db, 'users', user.uid, 'profile', 'current');
+          const mainRef    = doc(db, 'users', user.uid, 'profile', 'main');
+          const profileReads = Promise.all([getDoc(currentRef), getDoc(mainRef)]);
+          // Awaited further down, where a failure still throws. These catches only stop
+          // a read that is never awaited (team members skip the profile) being reported as unhandled.
+          sessionRead.catch(() => {});
+          profileReads.catch(() => {});
+
           // Open the surveyor's personal IndexedDB BEFORE updating
           // Zustand. This ensures no component reads claims before
           // the DB connection is ready.
@@ -109,13 +125,10 @@ export function useAuth() {
           // is never locked out by lack of signal — the heartbeat hook
           // claims the session once connectivity returns.
           try {
-            let forced = false;
-            try { forced = localStorage.getItem(FORCE_SESSION_KEY) === 'true'; } catch { /* ignore */ }
-
             if (forced) {
               try { localStorage.removeItem(FORCE_SESSION_KEY); } catch { /* ignore */ }
             } else {
-              const existing = await readActiveSession(user.uid);
+              const existing = await sessionRead;
               if (existing && isSessionFresh(existing) && !isSessionMine(existing)) {
                 useAuthStore.getState().setSessionConflict({
                   deviceHint: existing.deviceHint || 'another device',
@@ -125,7 +138,11 @@ export function useAuth() {
               }
             }
 
-            await claimSession(user.uid);
+            // Not awaited: nothing on screen needs the write to land. The heartbeat
+            // hook claims the session again later if this one fails. The kick listener in
+            // useSessionHeartbeat still sees this device as the owner: Firestore shows a
+            // pending local write to listeners before the server confirms it.
+            claimSession(user.uid).catch((err) => logger.error('[useAuth] Session claim failed (non-fatal):', err));
             useAuthStore.getState().setSessionConflict(null);
           } catch (err) {
             logger.error('[useAuth] Session lock check failed (fail-open):', err);
@@ -139,17 +156,14 @@ export function useAuth() {
             // ── Profile bootstrap & migration ─────────────────────
           // All profiles must live at profile/current (not profile/main).
           // If a legacy profile/main doc exists, migrate it first.
-          const currentRef = doc(db, 'users', user.uid, 'profile', 'current');
-          const mainRef    = doc(db, 'users', user.uid, 'profile', 'main');
-
-          const [currentSnap, mainSnap] = await Promise.all([
-            getDoc(currentRef),
-            getDoc(mainRef),
-          ]);
+          const [currentSnap, mainSnap] = await profileReads;
 
           let profileStatus: string = 'pending';
+          // Any write below makes currentSnap stale, so the profile is read again at the end.
+          let wrote = false;
 
           if (!currentSnap.exists() && mainSnap.exists()) {
+            wrote = true;
             // ── Migrate: copy profile/main → profile/current ──
             const mainData = mainSnap.data();
             await setDoc(currentRef, mainData);
@@ -157,6 +171,7 @@ export function useAuth() {
             profileStatus = mainData?.subscriptionStatus ?? 'pending';
           } else if (!currentSnap.exists()) {
             // ── Brand new user: create pending profile ─────────
+            wrote = true;
             await setDoc(currentRef, {
               subscriptionStatus: 'pending',
               subscriptionExpiry: null,
@@ -180,6 +195,7 @@ export function useAuth() {
               try {
                 await updateDoc(currentRef, { subscriptionStatus: 'readonly' });
                 profileStatus = 'readonly';
+                wrote = true;
               } catch { /* non-fatal — SubscriptionGuard will catch it client-side */ }
             }
           }
@@ -218,6 +234,7 @@ export function useAuth() {
             if (profileData?.isAdmin !== true) {
               try {
                 await updateDoc(currentRef, { isAdmin: true });
+                wrote = true;
               } catch { /* non-fatal — field will be set on next write */ }
             }
           }
@@ -227,9 +244,9 @@ export function useAuth() {
           // Zustand BEFORE isAuthenticated flips to true, so SubscriptionGuard
           // sees the real admin flag on its very first render and does NOT
           // spuriously redirect the admin to /access-request.
-          // The Firestore doc was just read above, so the SDK serves this from
-          // its local cache — no extra network round-trip.
-            await pullProfileFromCloud(user.uid);
+          // The doc read above is passed in, so this costs no extra round trip
+          // unless something above wrote to it.
+            await pullProfileFromCloud(user.uid, wrote ? undefined : currentSnap);
           }
         } catch (err) {
           // Bootstrap failed (offline, Firestore cold-start, IndexedDB blocked).

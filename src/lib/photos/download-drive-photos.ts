@@ -22,7 +22,7 @@ function imageSize(dataUrl: string): Promise<{ w: number; h: number }> {
  * keeps (damage: 600 px JPEG 0.85; documents: annexure size), so a download can't fill the browser's storage.
  * If the browser can't decode the image, the original is kept: nothing is lost, it is only bigger.
  */
-async function shrinkForClaim(dataUrl: string, name: string, kind: 'damage' | 'document'): Promise<{ dataUrl: string; w: number; h: number }> {
+export async function shrinkForClaim(dataUrl: string, name: string, kind: 'damage' | 'document'): Promise<{ dataUrl: string; w: number; h: number }> {
   try {
     const blob = await (await fetch(dataUrl)).blob();
     const file = new File([blob], name, { type: blob.type });

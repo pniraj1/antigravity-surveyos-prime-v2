@@ -36,8 +36,12 @@ vi.mock('@/lib/firebase/sync-cursor', () => ({ applySkewMargin: (t: string | nul
 vi.mock('@/stores/profile-store', () => ({ useProfileStore: { getState: () => ({ profile: {} }) } }));
 vi.mock('@/lib/drive', () => ({ backupClaimToDrive: vi.fn().mockResolvedValue('ok') }));
 vi.mock('sonner', () => ({ toast: { warning: vi.fn(), success: vi.fn(), error: vi.fn() } }));
-vi.mock('@/lib/storage/indexeddb', () => ({
-  getAllClaims: vi.fn(),
+vi.mock('@/lib/storage/indexeddb', () => {
+  const getAllClaims = vi.fn();
+  return {
+  getAllClaims,
+  getClaimsWhere: async (keep: (s: { id: string; updatedAt: string }) => boolean) =>
+    ((await getAllClaims()) ?? []).filter(keep),
   saveClaim: vi.fn().mockResolvedValue(undefined),
   setPushedAt: vi.fn().mockResolvedValue(undefined),
   addRecoveredClaim: vi.fn().mockResolvedValue(undefined),
@@ -45,7 +49,8 @@ vi.mock('@/lib/storage/indexeddb', () => ({
   getTombstones: vi.fn(),
   getTombstoneIds: vi.fn(),
   removeTombstone: vi.fn(),
-}));
+  };
+});
 
 import { pushClaimToCloud, flushAllPendingToCloud } from '@/lib/firebase/sync';
 import { saveClaim, setPushedAt, addRecoveredClaim, getAllClaims, getAllPushedAt } from '@/lib/storage/indexeddb';
@@ -82,7 +87,7 @@ describe('pushClaimToCloud — conflict path (cloud is newer)', () => {
     const result = await pushClaimToCloud('uid', local);
 
     // 1. Local copy is stashed (Option B — never silently deleted)
-    expect(addRecoveredClaim).toHaveBeenCalledWith(local, 'superseded-by-newer-device');
+    expect(addRecoveredClaim).toHaveBeenCalledWith({ ...local, photos: [] }, 'superseded-by-newer-device');
     // 2. Ordering: stash happens BEFORE the local record is overwritten
     const stashOrder = (addRecoveredClaim as unknown as { mock: { invocationCallOrder: number[] } }).mock.invocationCallOrder[0];
     const saveOrder = (saveClaim as unknown as { mock: { invocationCallOrder: number[] } }).mock.invocationCallOrder[0];

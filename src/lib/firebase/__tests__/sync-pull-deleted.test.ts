@@ -34,6 +34,7 @@ vi.mock('@/stores/claim-store', () => ({
 }));
 vi.mock('@/lib/storage/indexeddb', () => ({
   getAllClaims: async () => [],
+  getClaimsWhere: async () => [],
   saveClaim: async (c: ClaimData) => { h.savedClaims.push(c); },
   setPushedAt: vi.fn(),
   addRecoveredClaim: vi.fn(),
