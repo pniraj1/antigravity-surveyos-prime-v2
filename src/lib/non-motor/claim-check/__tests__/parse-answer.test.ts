@@ -51,6 +51,14 @@ describe('parseDoubts / parseQuestions', () => {
       'Was the container sealed at pick-up?',
     ]);
   });
+  it('doubts keep unindented plain continuation lines and their fact IDs', () => {
+    const d = parseDoubts('PART B\n1. Date clash.\nThis matters because F54 differs.\n2. Other.');
+    expect(d[0].text).toContain('This matters because');
+    expect(d[0].factIds).toEqual(['F54']);
+  });
+  it('questions still ignore unindented sub-headings', () => {
+    expect(parseQuestions('PART C\n1. Why?\nTo the Insured (M/s. Chetan Meditech)\n2. Who?')).toEqual(['Why?', 'Who?']);
+  });
   it('works with no PART headings', () => {
     expect(parseDoubts('1. Odd date F5.')).toHaveLength(1);
     expect(parseQuestions('1. Why?')).toEqual(['Why?']);

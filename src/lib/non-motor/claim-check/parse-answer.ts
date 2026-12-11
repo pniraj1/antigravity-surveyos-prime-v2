@@ -44,7 +44,7 @@ interface Item {
 }
 
 /** Numbered list items; indented/bulleted lines continue the previous item. */
-function numberedItems(block: string[]): Item[] {
+function numberedItems(block: string[], joinPlainLines = false): Item[] {
   const items: Item[] = [];
   for (const raw of block) {
     const stripped = raw.replace(/\*\*/g, '').replace(/`/g, '');
@@ -54,8 +54,9 @@ function numberedItems(block: string[]): Item[] {
       continue;
     }
     const t = clean(raw);
-    const isContinuation = /^\s+\S/.test(raw) || /^\s*[*\-•]\s+/.test(raw);
-    if (items.length && t && isContinuation && !t.endsWith(':')) {
+    const isContinuation =
+      joinPlainLines || /^\s+\S/.test(raw) || /^\s*[*\-•]\s+/.test(raw);
+    if (items.length && t && isContinuation && (joinPlainLines || !t.endsWith(':'))) {
       const last = items[items.length - 1];
       items[items.length - 1] = { ...last, text: `${last.text} ${t}` };
     }
@@ -64,7 +65,7 @@ function numberedItems(block: string[]): Item[] {
 }
 
 export function parseDoubts(text: string): Doubt[] {
-  return numberedItems(partLines(text, 'B')).map(({ n, text: t }) => ({
+  return numberedItems(partLines(text, 'B'), true).map(({ n, text: t }) => ({
     n,
     text: t,
     factIds: Array.from(new Set(t.match(/\bF\d+\b/g) ?? [])),
