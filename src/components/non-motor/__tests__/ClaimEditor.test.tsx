@@ -196,3 +196,32 @@ describe('ClaimEditor view and dirty', () => {
     root = createRoot(container);
   });
 });
+
+vi.mock('../claim-check/ClaimCheckPage', () => ({ ClaimCheckPage: () => <i data-testid="check-page" /> }));
+
+describe('ClaimEditor check view', () => {
+  const render = () => act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+  it('?view=check shows Claim Check for Marine', async () => {
+    nav.params = new URLSearchParams('claim=c1&view=check');
+    await render();
+    expect(byTid('check-page')).not.toBeNull();
+  });
+  it('printing from the check view prints the report', async () => {
+    nav.params = new URLSearchParams('claim=c1&view=check');
+    await render();
+    await click(button('Print'));
+    expect(m.printReport).toHaveBeenCalled();
+    expect(m.print).not.toHaveBeenCalled();
+  });
+  it('?view=report still shows the report', async () => {
+    nav.params = new URLSearchParams('claim=c1&view=report');
+    await render();
+    expect(container.querySelector('[data-testid="check-page"]')).toBeNull();
+  });
+  it('another department falls back to the report', async () => {
+    nav.params = new URLSearchParams('claim=c1&view=check');
+    m.claim = { ...m.claim, department: 'fire' };
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="fire" backHref="/x" backLabel="Back" />); });
+    expect(container.querySelector('[data-testid="check-page"]')).toBeNull();
+  });
+});

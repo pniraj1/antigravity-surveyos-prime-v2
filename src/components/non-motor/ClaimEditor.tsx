@@ -22,6 +22,7 @@ import type { BillTo, InvoiceDoc } from '@/types/invoice';
 import type { SurveyorProfile } from '@/types/vehicle';
 import type { Department, FeeExtraLine, NonMotorClaim } from '@/types/non-motor';
 import { ReportPage } from './report/ReportPage';
+import { ClaimCheckPage } from './claim-check/ClaimCheckPage';
 import { FeeBillPage } from './FeeBillPage';
 import { useRights } from '@/hooks/useRights';
 
@@ -64,7 +65,9 @@ function FeeView({ claimId, claim, profile, setClaim, invoice, onBillTo, billFor
 export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
   uid: string; claimId: string; dept: Department; backHref: string; backLabel: string;
 }) {
-  const view = useSearchParams()?.get('view') === 'fee' ? 'fee' : 'report'; // the sidebar's Report / Fee bill links set it
+  const viewParam = useSearchParams()?.get('view');
+  // the sidebar's Report / Fee bill / Claim Check links set it; Claim Check is Marine only
+  const view = viewParam === 'fee' ? 'fee' : viewParam === 'check' && dept === 'marine' ? 'check' : 'report';
   const { seesEarnings } = useRights();
   const profile = useProfileStore((s) => s.profile);
   const { claim: loaded, loading, loadError, reload, setClaim, saveState, retry, isDirty, waitingForConnection } = useNonMotorClaim(uid, claimId);
@@ -123,7 +126,9 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
       ) : !claim ? (
         <p className="p-8 text-sm text-[var(--color-neutral-600)]">This claim was not found.</p>
       ) : (
-        view === 'fee' && seesEarnings
+        view === 'check'
+          ? <ClaimCheckPage uid={uid} claim={claim} setClaim={setClaim} />
+          : view === 'fee' && seesEarnings
           ? (
             <FeeView claimId={claimId} claim={claim} profile={profile} setClaim={setClaim} invoice={live}
               onBillTo={onBillTo} billFor={billFor} />

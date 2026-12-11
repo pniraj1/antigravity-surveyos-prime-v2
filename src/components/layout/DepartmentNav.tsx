@@ -78,8 +78,10 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const views = [
     { id: 'report', label: 'Report', Icon: FileText },
     ...(seesEarnings ? [{ id: 'fee', label: 'Fee bill', Icon: Receipt }] : []),
+    ...(dept === 'marine' ? [{ id: 'check', label: 'Claim Check', Icon: FileText }] : []),
   ];
-  const view = params?.get('view') === 'fee' && seesEarnings ? 'fee' : 'report'; // the view actually shown
+  const viewParam = params?.get('view');
+  const view = viewParam === 'fee' && seesEarnings ? 'fee' : viewParam === 'check' && dept === 'marine' ? 'check' : 'report'; // the view actually shown
 
   const section = (group: NavItem['group'], title?: string) => {
     const list = items.filter((i) => i.group === group);
