@@ -43,11 +43,11 @@ Rules: do not calculate any loss, excess or net figure. Do not guess values. Quo
 const MESSAGE_2_RULES = `Rules:
 - Write the report as the surveyor's final view. Sections must be SHORT and plain: most 1 to 3 sentences. Supposed Cause is ONE line.
 - Do NOT put doubts, mismatches or questions inside the sections. They stay in your PART B and PART C answer.
-- No rupee or dollar figures anywhere except in Insured's Claim, where the claimed amount is quoted exactly as printed. Calculate nothing else.
+- No rupee or dollar figures anywhere except in Insured's Claim, where the claimed amount is quoted exactly as printed. Calculate nothing else. Only money amounts (any currency), percentages and calculated values are banned elsewhere; quantities, counts, weights and dates are fine.
 - Excess: state only the excess WORDING from the policy if a source has it. No amount.
 - Do not write an Assessment of Loss section.
 - After each sentence put the fact IDs it rests on in square brackets, e.g. [F12, F20].
-- Use only facts from the fact sheet. If a section has no facts, write exactly: NO FACTS — surveyor to write.
+- Use only facts from the fact sheet. If a section has no facts, keep its === key === header and put the line below it, written exactly: NO FACTS — surveyor to write. Then go on; never leave a block out.
 - Keep "seen by us", "told to us" and "from a document" apart. Use "we observed" ONLY for things in the surveyor's Seen notes.
 - No text outside the blocks.`;
 
@@ -60,7 +60,7 @@ export function buildMessage2(claim: NonMotorClaim): string {
   const titles = sections.map((s) => `${s.key} = ${s.title}`).join('\n');
   const blocks = sections.map((s) => `=== ${s.key} ===`).join('\n');
   return [
-    'Now draft the text sections of the report, using the fact sheet above and the writing rules.',
+    'Now draft the text sections of the report, using the fact sheet and the writing rules. Use this in the SAME chat as your first answer: use the fact IDs (F1, F2 ...) from your previous answer in this chat.',
     '',
     'Answer ONLY in blocks, one block per section, in this order. Each block header is the key between === marks, written exactly as below. The title is only for the surveyor to read.',
     '',

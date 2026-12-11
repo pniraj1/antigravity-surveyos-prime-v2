@@ -69,6 +69,18 @@ describe('buildMessage2', () => {
       expect(m2).toContain(s);
     }
   });
+  it('allows quantities, counts, weights and dates', () => {
+    expect(m2).toContain('Only money amounts');
+    expect(m2).toContain('quantities, counts, weights and dates are fine');
+  });
+  it('keeps the header of an empty section', () => {
+    expect(m2).toContain('keep its === key === header and put the line below it');
+    expect(m2).toContain('never leave a block out');
+  });
+  it('must be used in the same chat as the first answer', () => {
+    expect(m2).toContain('SAME chat as your first answer');
+    expect(m2).toContain('fact IDs (F1, F2 ...) from your previous answer in this chat');
+  });
   it('round-trips through parseSectionBlocks', () => {
     const secs = draftableSections(claim.sections);
     const answer = keysIn(m2).map((k) => `=== ${k} ===\ntext for ${k} [F1]`).join('\n');
