@@ -1,0 +1,11 @@
+Sure. Short reply with no PART headings.
+
+F10 | Consignee | Demo Imports | 1. Invoice.pdf, p. 1
+
+=== natureOfPacking ===
+10 wooden cases, strapped.
+
+=== Unknown Thing ===
+ignore me
+=== Cause of Loss ===
+Rain ingress during transit.

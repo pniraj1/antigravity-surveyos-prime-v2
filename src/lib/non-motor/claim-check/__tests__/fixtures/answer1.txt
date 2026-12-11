@@ -1,0 +1,27 @@
+Here is the analysis you asked for.
+
+**PART A — FACTS**
+* F1 | Insurer name | `Acme Mutual General Insurance` | `1. Claim Form.pdf`, p. 1
+* **F2** | Vessel name | MV Test Star | 3. Bill of Lading.pdf, p. 1
+- F3 | Invoice value | USD 12,000 | 2. Invoice.pdf, p. 1
+Note: facts below are partial.
+F3 | Invoice value (again) | USD 12,500 | 5. Packing List.pdf, p. 2
+
+**PART B — DOUBTS**
+1. Claim Form signed before the shipment date — F1 vs. F2: dates disagree [F2, F3].
+2. Invoice value differs between documents [F3][F4].
+   (continued: ask for the original)
+
+PART C — QUESTIONS
+To the Insured (Test Traders Pvt Ltd):
+1. Please share the original Bill of Lading.
+2. Who packed the cargo?
+To the Transporter:
+3. Was the container sealed at pick-up?
+
+PART D — REPORT TYPE
+ORIGIN: **Import**
+LOSS: `Shortage`
+OUTCOME: Settled
+EVIDENCE: Bill of Lading, Survey Photos
+Hope this helps!

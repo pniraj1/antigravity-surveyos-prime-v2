@@ -1,0 +1,100 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  parseDoubts,
+  parseFacts,
+  parseQuestions,
+  parseSectionBlocks,
+  parseSuggestion,
+} from '../parse-answer';
+
+const fx = (n: string): string => readFileSync(join(__dirname, 'fixtures', n), 'utf8');
+const SECTIONS = [
+  { key: 'natureOfPacking', title: 'Nature of Packing' },
+  { key: 'causeOfLoss', title: 'Cause of Loss' },
+];
+
+describe('parseFacts', () => {
+  it('strips bullets and backticks', () => {
+    expect(parseFacts('* F1 | Insurer name | `IFFCO` | `1. Claim Form.pdf`, p. 1')).toEqual([
+      { id: 'F1', what: 'Insurer name', value: 'IFFCO', source: '1. Claim Form.pdf, p. 1' },
+    ]);
+  });
+  it('ignores lines without F<number>, keeps duplicate IDs', () => {
+    const r = parseFacts('hello | a | b | c\nF1 | a | b | c\nF1 | a2 | b2 | c2');
+    expect(r.map((f) => f.what)).toEqual(['a', 'a2']);
+  });
+  it('handles empty and whitespace', () => {
+    expect(parseFacts('')).toEqual([]);
+    expect(parseFacts('  \n ')).toEqual([]);
+  });
+  it('handles messy fixture 1 (CRLF, bold, dash bullets)', () => {
+    const r = parseFacts(fx('answer1.txt'));
+    expect(r.map((f) => f.id)).toEqual(['F1', 'F2', 'F3', 'F3']);
+    expect(r[1].value).toBe('MV Test Star');
+  });
+});
+
+describe('parseDoubts / parseQuestions', () => {
+  it('reads PART B only, with fact IDs', () => {
+    const d = parseDoubts(fx('answer1.txt'));
+    expect(d).toHaveLength(2);
+    expect(d[0]).toMatchObject({ n: 1, factIds: ['F1', 'F2', 'F3'], done: false, note: '' });
+    expect(d[1].factIds).toEqual(['F3', 'F4']);
+    expect(d[1].text).toContain('ask for the original');
+  });
+  it('reads PART C, skipping sub-headings', () => {
+    expect(parseQuestions(fx('answer1.txt'))).toEqual([
+      'Please share the original Bill of Lading.',
+      'Who packed the cargo?',
+      'Was the container sealed at pick-up?',
+    ]);
+  });
+  it('works with no PART headings', () => {
+    expect(parseDoubts('1. Odd date F5.')).toHaveLength(1);
+    expect(parseQuestions('1. Why?')).toEqual(['Why?']);
+  });
+  it('empty input', () => {
+    expect(parseDoubts('')).toEqual([]);
+    expect(parseQuestions('   ')).toEqual([]);
+    expect(parseDoubts(fx('answer2.txt'))).toEqual([]);
+  });
+});
+
+describe('parseSuggestion', () => {
+  it('reads all fields', () => {
+    expect(parseSuggestion('ORIGIN: Import\nLOSS: Shortage\nOUTCOME: Settled\nEVIDENCE: AWB, BOE')).toEqual({
+      origin: 'Import', loss: 'Shortage', outcome: 'Settled', evidence: 'AWB, BOE',
+    });
+  });
+  it('null when no lines', () => {
+    expect(parseSuggestion('nothing')).toBeNull();
+    expect(parseSuggestion('')).toBeNull();
+  });
+  it('unknown value stays undefined', () => {
+    expect(parseSuggestion('ORIGIN: Mars')?.origin).toBeUndefined();
+  });
+  it('handles bold/backticks in fixture', () => {
+    expect(parseSuggestion(fx('answer1.txt'))).toEqual({
+      origin: 'Import', loss: 'Shortage', outcome: 'Settled', evidence: 'Bill of Lading, Survey Photos',
+    });
+  });
+});
+
+describe('parseSectionBlocks', () => {
+  it('maps by key or title, case-insensitive', () => {
+    expect(parseSectionBlocks('=== natureOfPacking ===\n a \n', SECTIONS)).toEqual({ natureOfPacking: 'a' });
+    expect(parseSectionBlocks('=== nature of packing ===\r\nb\r\n', SECTIONS)).toEqual({ natureOfPacking: 'b' });
+  });
+  it('ignores outside text and unknown headers', () => {
+    expect(parseSectionBlocks(fx('answer2.txt'), SECTIONS)).toEqual({
+      natureOfPacking: '10 wooden cases, strapped.',
+      causeOfLoss: 'Rain ingress during transit.',
+    });
+  });
+  it('empty / no blocks', () => {
+    expect(parseSectionBlocks('', SECTIONS)).toEqual({});
+    expect(parseSectionBlocks('just text', SECTIONS)).toEqual({});
+  });
+});
