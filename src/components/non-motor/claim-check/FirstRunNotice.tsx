@@ -14,6 +14,11 @@ function wasAccepted(): boolean {
   }
 }
 const noopSubscribe = () => () => {};
+function openModal(d: HTMLDialogElement | null) {
+  if (!d || d.open) return;
+  if (typeof d.showModal === 'function') d.showModal();
+  else d.setAttribute('open', '');
+}
 function remember() {
   try {
     localStorage.setItem(KEY, 'true');
@@ -29,13 +34,7 @@ export function FirstRunNotice({ onAccept }: { onAccept: () => void }) {
   const show = !stored && !accepted;
   const ref = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (show && d && !d.open) {
-      if (typeof d.showModal === 'function') d.showModal();
-      else d.setAttribute('open', '');
-    }
-  }, [show]);
+  useEffect(() => { if (show) openModal(ref.current); }, [show]);
 
   if (!show) return null;
 
@@ -51,6 +50,8 @@ export function FirstRunNotice({ onAccept }: { onAccept: () => void }) {
       aria-labelledby="claim-check-notice-title"
       // Esc must not count as accepting, and must not silently close it either.
       onCancel={(e) => e.preventDefault()}
+      // A repeated Esc is not cancelable in Chrome and closes the dialog; keep it up until accepted.
+      onClose={(e) => openModal(e.currentTarget)}
       className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-[var(--color-neutral-900)] shadow-lg backdrop:bg-black/50"
     >
       <h1 id="claim-check-notice-title" className="text-base font-medium">Before you use Claim Check</h1>

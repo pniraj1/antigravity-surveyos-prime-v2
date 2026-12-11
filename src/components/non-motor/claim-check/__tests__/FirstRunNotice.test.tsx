@@ -75,4 +75,34 @@ describe('FirstRunNotice', () => {
     await act(async () => { btn.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(onAccept).toHaveBeenCalledTimes(1);
   });
+
+  describe('native close without accepting', () => {
+    const showModal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', ''); });
+    beforeEach(() => {
+      showModal.mockClear();
+      Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { value: showModal, configurable: true, writable: true });
+    });
+    afterEach(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal'); });
+
+    it('re-opens the dialog when it closes before acceptance', async () => {
+      await mount(vi.fn());
+      const d = container.querySelector('dialog')!;
+      expect(showModal).toHaveBeenCalledTimes(1);
+      d.removeAttribute('open');
+      await act(async () => { d.dispatchEvent(new Event('close')); });
+      expect(showModal).toHaveBeenCalledTimes(2);
+      expect(d.hasAttribute('open')).toBe(true);
+    });
+
+    it('accepting does not re-open', async () => {
+      const onAccept = vi.fn();
+      await mount(onAccept);
+      const btn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'I understand')!;
+      await act(async () => { btn.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+      expect(onAccept).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(KEY)).toBe('true');
+      expect(showModal).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('dialog')).toBeNull();
+    });
+  });
 });

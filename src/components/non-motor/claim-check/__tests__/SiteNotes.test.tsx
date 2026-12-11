@@ -63,4 +63,18 @@ describe('SiteNotes', () => {
     expect(container.textContent).toContain("What the insured's people told you");
     expect(container.textContent).toContain('What you did and advised');
   });
+
+  it('two instances on one page have unique ids and independent labels', async () => {
+    const a = vi.fn(); const b = vi.fn();
+    await act(async () => {
+      root.render(<><div id="one"><SiteNotes notes={undefined} onChange={a} /></div><div id="two"><SiteNotes notes={undefined} onChange={b} /></div></>);
+    });
+    const ids = Array.from(container.querySelectorAll('textarea, p[id]')).map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const first = container.querySelector('#one')!;
+    const l = Array.from(first.querySelectorAll('label')).find((x) => x.textContent === 'Seen by me')!;
+    await type(first.querySelector<HTMLTextAreaElement>(`[id="${l.htmlFor}"]`)!, 'x');
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).not.toHaveBeenCalled();
+  });
 });
