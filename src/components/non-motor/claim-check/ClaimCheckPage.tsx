@@ -14,22 +14,29 @@ const BTN = 'min-h-[44px] rounded-xl border border-border px-4 text-xs font-medi
 export function ClaimCheckPage({ uid, claim, setClaim }: {
   uid: string; claim: NonMotorClaim; setClaim: (c: NonMotorClaim) => void;
 }) {
-  const [run, setRun] = useState<ClaimCheckRun | null>(null);
-  const [again, setAgain] = useState(false);
-  const [message, setMessage] = useState('');
+  // The run belongs to one claim; a run held for another claim is never shown or saved.
+  const scope = `${uid}/${claim.id}`;
+  const [held, setHeld] = useState<{ scope: string; run: ClaimCheckRun } | null>(null);
+  const run = held?.scope === scope ? held.run : null;
+  // Screen state is tagged with its claim too, so it resets by itself when the claim changes.
+  const [againFor, setAgainFor] = useState('');
+  const [note, setNote] = useState({ scope: '', text: '' });
+  const again = againFor === scope;
+  const message = note.scope === scope ? note.text : '';
+  const setMessage = (text: string) => setNote({ scope, text });
 
   useEffect(() => {
     let live = true;
     latestClaimCheck(uid, claim.id)
-      .then((r) => { if (live && r) setRun((cur) => cur ?? r); })
-      .catch(() => { if (live) setMessage('Could not load your last check'); });
+      .then((r) => { if (live && r) setHeld((cur) => (cur?.scope === scope ? cur : { scope, run: r })); })
+      .catch(() => { if (live) setNote({ scope, text: 'Could not load your last check' }); });
     return () => { live = false; };
-  }, [uid, claim.id]);
+  }, [uid, claim.id, scope]);
 
   // The newest run is the current one; each call saves one run document and never merges.
   function keep(r: ClaimCheckRun) {
-    setRun(r);
-    setAgain(false);
+    setHeld({ scope, run: r });
+    setAgainFor('');
     setMessage('');
     saveClaimCheck(uid, claim.id, r).catch(() => setMessage('Could not save this check — your changes are only on this screen'));
   }
@@ -45,7 +52,7 @@ export function ClaimCheckPage({ uid, claim, setClaim }: {
       </section>
       {run && !again ? (
         <>
-          <button type="button" className={BTN} onClick={() => setAgain(true)}>Run again</button>
+          <button type="button" className={BTN} onClick={() => setAgainFor(scope)}>Run again</button>
           <ReviewPanel claim={claim} run={run} onClaim={setClaim} onRun={keep} />
         </>
       ) : (

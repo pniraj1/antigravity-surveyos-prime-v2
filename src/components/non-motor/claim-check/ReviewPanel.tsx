@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { NonMotorClaim } from '@/types/non-motor';
 import type { ClaimCheckRun, Doubt, Suggestion } from '@/lib/non-motor/claim-check/types';
 import { confirmSuggestion, insertDraft, needsConfirm } from '@/lib/non-motor/claim-check/apply';
@@ -24,6 +24,7 @@ export function ReviewPanel({ claim, run, onClaim, onRun }: {
   claim: NonMotorClaim; run: ClaimCheckRun; onClaim: (c: NonMotorClaim) => void; onRun: (r: ClaimCheckRun) => void;
 }) {
   const [message, setMessage] = useState('');
+  const draftsHeading = useRef<HTMLHeadingElement>(null);
   const draftFor = (key: string) => run.drafts.find((d) => d.key === key);
   // Template order, not the order of the pasted answer.
   const rows = claim.sections.filter((s) => isLockedSection(s) || draftFor(s.key));
@@ -49,7 +50,11 @@ export function ReviewPanel({ claim, run, onClaim, onRun }: {
   }
 
   const changeDoubt = (d: Doubt) => onRun({ ...run, doubts: run.doubts.map((x) => (x.n === d.n ? d : x)) });
-  const drop = (key: string) => onRun({ ...run, drafts: run.drafts.filter((d) => d.key !== key) });
+  const drop = (key: string) => {
+    draftsHeading.current?.focus(); // the dropped row unmounts; keep focus in the list
+    dropDraft(key);
+  };
+  const dropDraft = (key: string) => onRun({ ...run, drafts: run.drafts.filter((d) => d.key !== key) });
 
   return (
     <div className="space-y-6">
@@ -79,7 +84,7 @@ export function ReviewPanel({ claim, run, onClaim, onRun }: {
       <FactsTable facts={run.facts} />
 
       <section aria-labelledby="cc-drafts" className="space-y-2">
-        <h3 id="cc-drafts" className="text-sm font-semibold">Drafts for your report</h3>
+        <h3 id="cc-drafts" ref={draftsHeading} tabIndex={-1} className="text-sm font-semibold">Drafts for your report</h3>
         <ul className="list-none space-y-3 p-0">
           {rows.map((s) => {
             const d = draftFor(s.key);

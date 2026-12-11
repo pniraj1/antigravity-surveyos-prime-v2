@@ -111,6 +111,14 @@ describe('ReviewPanel', () => {
     expect(btn('Insert Supposed Cause')).toBeNull();
     expect(latest.run.drafts.map((d) => d.key)).not.toContain('supposedCause');
     expect(onRunSpy).toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('Cancel edit returns focus to the Edit button', async () => {
+    await mount();
+    await click(btn('Edit Supposed Cause'));
+    await click(btn('Cancel edit'));
+    expect(document.activeElement).toBe(btn('Edit Supposed Cause'));
   });
 
   it('Confirm Withdrawn sets ending only on press', async () => {

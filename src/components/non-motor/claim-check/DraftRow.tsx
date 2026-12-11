@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { DraftSection } from '@/lib/non-motor/claim-check/types';
 import { cellInput } from '../report/ui';
 
@@ -26,6 +26,13 @@ export function DraftRow({ title, draft, onInsert, onDrop }: {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const base = okText(draft);
+  const editBtn = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  // Closing the editor removes the clicked button; hand focus back to Edit.
+  useEffect(() => {
+    if (wasEditing.current && !editing) editBtn.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
   return (
     <li className="space-y-2 rounded-xl border border-border p-3">
       <h4 className="text-sm font-semibold">{title}</h4>
@@ -58,7 +65,7 @@ export function DraftRow({ title, draft, onInsert, onDrop }: {
         <div className="flex flex-wrap gap-2">
           <button type="button" className={BTN} disabled={base === ''} aria-label={`Insert ${title}`}
             onClick={() => onInsert(base)}>Insert</button>
-          <button type="button" className={BTN} aria-label={`Edit ${title}`}
+          <button type="button" ref={editBtn} className={BTN} aria-label={`Edit ${title}`}
             onClick={() => { setText(base); setEditing(true); }}>Edit</button>
           <button type="button" className={BTN} aria-label={`Drop ${title}`} onClick={onDrop}>Drop</button>
         </div>

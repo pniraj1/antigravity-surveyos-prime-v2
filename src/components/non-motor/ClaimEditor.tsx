@@ -127,7 +127,7 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
         <p className="p-8 text-sm text-[var(--color-neutral-600)]">This claim was not found.</p>
       ) : (
         view === 'check'
-          ? <ClaimCheckPage uid={uid} claim={claim} setClaim={setClaim} />
+          ? <ClaimCheckPage key={claim.id} uid={uid} claim={claim} setClaim={setClaim} />
           : view === 'fee' && seesEarnings
           ? (
             <FeeView claimId={claimId} claim={claim} profile={profile} setClaim={setClaim} invoice={live}

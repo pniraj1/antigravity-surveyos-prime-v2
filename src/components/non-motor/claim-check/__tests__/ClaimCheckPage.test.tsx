@@ -5,12 +5,16 @@ import { createRoot, type Root } from 'react-dom/client';
 import { newClaimFromTemplate } from '@/lib/non-motor/templates';
 import type { ClaimCheckRun } from '@/lib/non-motor/claim-check/types';
 
-const repo = vi.hoisted(() => ({ save: vi.fn(), latest: vi.fn() }));
+const repo = vi.hoisted(() => ({ save: vi.fn(), latest: vi.fn(), emit: null as unknown }));
 vi.mock('@/lib/non-motor/claim-check/repo', () => ({
   saveClaimCheck: (...a: unknown[]) => repo.save(...a),
   latestClaimCheck: (...a: unknown[]) => repo.latest(...a),
 }));
-vi.mock('../GuidedSteps', () => ({ GuidedSteps: () => <p>guided steps</p> }));
+vi.mock('../GuidedSteps', () => ({
+  GuidedSteps: ({ onRun }: { onRun: (r: unknown) => void }) => (
+    <button type="button" onClick={() => onRun(repo.emit)}>guided steps</button>
+  ),
+}));
 
 import { ClaimCheckPage } from '../ClaimCheckPage';
 
@@ -40,12 +44,40 @@ describe('ClaimCheckPage', () => {
     expect(container.textContent).toContain('guided steps');
   });
 
-  it('shows only the newest run that latestClaimCheck returns', async () => {
-    repo.latest.mockResolvedValue(run('new', 2, 'Newest doubt'));
+  it('shows the loaded run, then only the newest run after a new check, which is saved', async () => {
+    repo.latest.mockResolvedValue(run('old', 1, 'Old doubt'));
     await mount();
+    expect(container.textContent).toContain('Old doubt');
+    expect(repo.latest).toHaveBeenCalledWith('u1', 'c1');
+    const again = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Run again')!;
+    await act(async () => { again.click(); });
+    repo.emit = run('new', 2, 'Newest doubt');
+    await act(async () => { Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'guided steps')!.click(); });
     expect(container.textContent).toContain('Newest doubt');
     expect(container.textContent).not.toContain('Old doubt');
-    expect(repo.latest).toHaveBeenCalledWith('u1', 'c1');
+    expect(repo.save.mock.calls[0][1]).toBe('c1');
+    expect(repo.save.mock.calls[0][2].id).toBe('new');
+  });
+
+  it('a failing load shows a status message and the guided steps', async () => {
+    repo.latest.mockRejectedValue(new Error('offline'));
+    await mount();
+    const msgs = Array.from(container.querySelectorAll('[role="status"]')).map((e) => e.textContent);
+    expect(msgs.some((m) => m?.includes('Could not load'))).toBe(true);
+    expect(container.textContent).toContain('guided steps');
+  });
+
+  it('switching claims shows the new claim run and saves under the new claim id', async () => {
+    const claimB = { ...claim, id: 'c2' };
+    repo.latest.mockImplementation(async (_u: string, id: string) => (id === 'c1' ? run('a', 1, 'Doubt A') : run('b', 2, 'Doubt B')));
+    await mount();
+    expect(container.textContent).toContain('Doubt A');
+    await act(async () => { root.render(<ClaimCheckPage uid="u1" claim={claimB} setClaim={vi.fn()} />); });
+    expect(container.textContent).toContain('Doubt B');
+    expect(container.textContent).not.toContain('Doubt A');
+    await act(async () => { container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+    expect(repo.save.mock.calls[0][1]).toBe('c2');
+    expect(repo.save.mock.calls[0][2].id).toBe('b');
   });
 
   it('Run again shows the steps again', async () => {
