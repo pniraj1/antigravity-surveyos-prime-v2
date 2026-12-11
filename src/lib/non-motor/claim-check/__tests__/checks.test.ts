@@ -90,3 +90,39 @@ describe('claimedTotal', () => {
     ).toBe(110);
   });
 });
+
+describe('checkSection hardening', () => {
+  const wordFacts: Fact[] = [...facts, f('F70', 'five lakh rupees')];
+  const run = (body: string): ReturnType<typeof checkSection>[number] =>
+    checkSection(body, wordFacts, undefined, ctx)[0];
+
+  it('flags a figure hidden inside the citation brackets', () => {
+    for (const body of [
+      'Loss was Rs. 5,00,000 [F1: Rs 5,00,000].',
+      'Loss was high [F1, 500000].',
+    ]) {
+      const r = run(body);
+      expect(r.status).toBe('flagged');
+      expect(r.reason).toContain('500000');
+    }
+  });
+  it('flags a percent inside the brackets', () => {
+    const r = run('Damage was heavy [F1, 10%].');
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toContain('percentage');
+  });
+  it('flags number words unless the cited fact has the word', () => {
+    const r = run('Loss was Rs. five lakh [F1].');
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toContain('figure in words: lakh');
+    expect(run('Loss was five lakh [F70].').status).toBe('ok');
+    expect(run('Loss was two crore rupees [F70].').reason).toContain('crore');
+    expect(run('Loss was 5 per cent [F1].').status).toBe('flagged');
+  });
+  it('allows whole-token matches only (date parts allowed, partial digits flagged)', () => {
+    expect(run('Visit on 18 [F52].').status).toBe('ok');
+    const r = run('Loss was 249 [F60].');
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toContain('249');
+  });
+});

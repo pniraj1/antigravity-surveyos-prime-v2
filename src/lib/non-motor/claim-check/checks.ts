@@ -10,6 +10,7 @@ const CITATION_GROUP_RE = /\[([^\]]*)\]/g;
 const FACT_ID_RE = /F\d+/g;
 const NUMBER_RE = /\d[\d,]*(?:\.\d+)?/g;
 const WE_OBSERVED_RE = /\bwe\s+(observed|found|saw|noticed|noted|inspected|examined|witnessed)\b/i;
+const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion|percent|per\s+cent)\b/gi;
 const TRAILING_CITATIONS_RE = /^(?:[ \t]*\[[^\]]*\])*(?=\s|$)/;
 
 function isNonBreakingPeriod(text: string, index: number): boolean {
@@ -66,7 +67,8 @@ function extractCitations(sentence: string): { factIds: string[]; strippedText: 
         }
       }
     }
-    return '';
+    // only fact-ID tokens vanish; any figure or % inside the brackets stays visible to the checks
+    return inner.replace(FACT_ID_RE, '');
   });
   return { factIds, strippedText };
 }
@@ -98,9 +100,15 @@ function isAllowedClaimedTotal(numStr: string, ctx: CheckSectionContext): boolea
   return Number.isFinite(parsed) && parsed === ctx.claimedTotal;
 }
 
+function numberWords(text: string): string[] {
+  const found = (text.match(NUMBER_WORD_RE) ?? []).map((w) => w.toLowerCase().replace(/\s+/g, ' '));
+  return [...new Set(found)];
+}
+
 function collectFlagReasons(
   strippedText: string,
   allowedNumbers: ReadonlySet<string>,
+  factText: string,
   notes: SiteNotes | undefined,
   ctx: CheckSectionContext,
 ): string[] {
@@ -116,6 +124,11 @@ function collectFlagReasons(
       seenInvalid.add(num);
       reasons.push(`number ${num} not in cited facts`);
     }
+  }
+
+  const allowedWords = new Set(numberWords(factText));
+  for (const word of numberWords(strippedText)) {
+    if (!allowedWords.has(word)) reasons.push(`figure in words: ${word}`);
   }
 
   if (WE_OBSERVED_RE.test(strippedText) && !notes?.seen?.trim()) {
@@ -146,7 +159,8 @@ function checkSentence(
   }
 
   const allowedNumbers = buildAllowedNumbers(factIds, factMap);
-  const reasons = collectFlagReasons(strippedText, allowedNumbers, notes, ctx);
+  const factText = factIds.map((id) => factMap.get(id)?.value ?? '').join(' ');
+  const reasons = collectFlagReasons(strippedText, allowedNumbers, factText, notes, ctx);
   if (reasons.length > 0) {
     return { text, factIds, status: 'flagged', reason: reasons.join('; ') };
   }
