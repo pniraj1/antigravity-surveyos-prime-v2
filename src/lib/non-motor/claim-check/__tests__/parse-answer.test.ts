@@ -83,6 +83,10 @@ describe('parseSuggestion', () => {
   it('unknown value stays undefined', () => {
     expect(parseSuggestion('ORIGIN: Mars')?.origin).toBeUndefined();
   });
+  it('"not clear" leaves the field undefined and keeps the others', () => {
+    const s = parseSuggestion('ORIGIN: not clear\nLOSS: Damage\nOUTCOME: not clear\nEVIDENCE: x');
+    expect(s).toEqual({ origin: undefined, loss: 'Damage', outcome: undefined, evidence: 'x' });
+  });
   it('handles bold/backticks in fixture', () => {
     expect(parseSuggestion(fx('answer1.txt'))).toEqual({
       origin: 'Import', loss: 'Shortage', outcome: 'Settled', evidence: 'Bill of Lading, Survey Photos',

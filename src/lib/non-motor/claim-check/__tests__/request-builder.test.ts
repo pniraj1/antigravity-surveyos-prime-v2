@@ -57,7 +57,7 @@ describe('buildMessage2', () => {
       'Supposed Cause is ONE line',
       'most 1 to 3 sentences',
       'doubts, mismatches or questions',
-      'excess WORDING',
+      'Write only the sections listed above; add no other section.',
       'Do not write an Assessment of Loss',
       'No text outside the blocks',
       '[F12, F20]',
@@ -95,5 +95,27 @@ describe('both messages', () => {
     expect(m.length).toBeGreaterThan(100);
     expect(m).not.toContain('undefined');
     expect(m).not.toContain('Consent');
+  });
+});
+
+describe('wording fixes round 2', () => {
+  const m1 = buildMessage1();
+  const m2 = buildMessage2(fresh());
+  it('message 2 has no excess rule and forbids extra sections', () => {
+    expect(m2).not.toContain('Excess:');
+    expect(m2).not.toContain('excess WORDING');
+    expect(m2).toContain('add no other section');
+    expect(m2).toContain('Calculate nothing.');
+    expect(m2).not.toContain('Calculate nothing else');
+  });
+  it('message 1 allows "not clear" and is source-title independent', () => {
+    expect(m1).toContain('ORIGIN: domestic, import or not clear');
+    expect(m1).toContain('LOSS: damage, shortage, non-delivery or not clear');
+    expect(m1).toContain('OUTCOME: settled, withdrawn or not clear');
+    expect(m1).toContain('Follow the writing-rules source in this notebook.');
+    expect(m1).not.toContain('Marine survey report — writing rules');
+  });
+  it('message 1 puts each numbered item on its own line', () => {
+    expect(m1.match(/own new line \(never put two numbered items on one line\)/g)).toHaveLength(2);
   });
 });

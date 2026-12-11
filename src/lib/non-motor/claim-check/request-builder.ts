@@ -2,7 +2,7 @@ import type { NonMotorClaim } from '@/types/non-motor';
 import { draftableSections } from './locks';
 
 const MESSAGE_1 = `You are helping a licensed marine cargo surveyor in India prepare a survey report.
-Use ONLY the sources in this notebook. Follow the source "Marine survey report — writing rules".
+Use ONLY the sources in this notebook. Follow the writing-rules source in this notebook.
 The surveyor's own site notes (Seen / Told / Done) are in a source. A fact taken from them must say so in the source column, for example "Surveyor's site notes — Seen".
 No assessment, excess amount or net figure exists yet. Do not compute one.
 
@@ -18,14 +18,14 @@ If two sources give different values for the same thing, list both as separate l
 If a fact a Marine report needs is not in any source, write it under "Not found" at the end.
 
 PART B — DOUBTS
-A numbered list (1., 2., 3. …). List anything that does not agree across sources or does not make sense: dates out of order,
+A numbered list (1., 2., 3. …). Each numbered item must start on its own new line (never put two numbered items on one line). List anything that does not agree across sources or does not make sense: dates out of order,
 quantities that change between invoice, transit document, delivery and claim, amounts that do not match,
 names or numbers spelled differently, a basis of valuation applied the wrong way, freight claimed on top
 of a +10% basis. For each: what differs, the fact IDs, and why it matters.
 Do not decide anything. Just point at it.
 
 PART C — QUESTIONS
-A numbered list (continue the numbers across groups). Questions the surveyor should ask before finishing,
+A numbered list (continue the numbers across groups). Each numbered item must start on its own new line (never put two numbered items on one line). Questions the surveyor should ask before finishing,
 each tied to fact IDs, grouped under these headings:
 To the Insured
 To the Carrier
@@ -33,9 +33,9 @@ To the Insurer
 
 PART D — REPORT TYPE
 Give exactly these four lines, nothing else:
-ORIGIN: domestic or import
-LOSS: damage, shortage or non-delivery
-OUTCOME: settled or withdrawn
+ORIGIN: domestic, import or not clear
+LOSS: damage, shortage, non-delivery or not clear
+OUTCOME: settled, withdrawn or not clear
 EVIDENCE: one line saying what in the documents shows this
 
 Rules: do not calculate any loss, excess or net figure. Do not guess values. Quote numbers exactly as printed.`;
@@ -43,8 +43,8 @@ Rules: do not calculate any loss, excess or net figure. Do not guess values. Quo
 const MESSAGE_2_RULES = `Rules:
 - Write the report as the surveyor's final view. Sections must be SHORT and plain: most 1 to 3 sentences. Supposed Cause is ONE line.
 - Do NOT put doubts, mismatches or questions inside the sections. They stay in your PART B and PART C answer.
-- No rupee or dollar figures anywhere except in Insured's Claim, where the claimed amount is quoted exactly as printed. Calculate nothing else. Only money amounts (any currency), percentages and calculated values are banned elsewhere; quantities, counts, weights and dates are fine.
-- Excess: state only the excess WORDING from the policy if a source has it. No amount.
+- No rupee or dollar figures anywhere except in Insured's Claim, where the claimed amount is quoted exactly as printed. Calculate nothing. Only money amounts (any currency), percentages and calculated values are banned elsewhere; quantities, counts, weights and dates are fine.
+- Write only the sections listed above; add no other section.
 - Do not write an Assessment of Loss section.
 - After each sentence put the fact IDs it rests on in square brackets, e.g. [F12, F20].
 - Use only facts from the fact sheet. If a section has no facts, keep its === key === header and put the line below it, written exactly: NO FACTS — surveyor to write. Then go on; never leave a block out.
