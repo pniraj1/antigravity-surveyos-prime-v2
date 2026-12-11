@@ -151,10 +151,39 @@ describe('GuidedSteps', () => {
   });
 
   it('never throws on garbage', async () => {
-    await mount(fresh());
+    const onRun = vi.fn();
+    await mount(fresh(), onRun);
     const junk = Array.from({ length: 100000 }, (_, i) => '!@#$%^&*()[]{}|=-_+;:,.<>?/~`'[i % 29]).join('');
     await check(PASTE1, junk);
     await check(PASTE2, junk);
     expect(text()).toContain('No facts found');
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it('garbage in step 6 after a valid step 4 shows no sections and does not run', async () => {
+    const onRun = vi.fn();
+    await mount(fresh(), onRun);
+    await check(PASTE1, ANSWER1);
+    const junk = Array.from({ length: 100000 }, (_, i) => '!@#$%^&*()[]{}|=-_+;:,.<>?/~`'[i % 29]).join('');
+    await check(PASTE2, junk);
+    expect(text()).toContain('No sections found');
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it('re-checking step 4 clears step 6 and the next run uses the new facts', async () => {
+    const onRun = vi.fn();
+    await mount(fresh(), onRun);
+    await check(PASTE1, ANSWER1);
+    await check(PASTE2, ANSWER2);
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Step 6: Paste the answer here (done)');
+    await check(PASTE1, `${ANSWER1}\nF999 | Extra | thing | x.pdf, p. 1\n`);
+    expect(text()).not.toContain('Step 6: Paste the answer here (done)');
+    expect(text()).not.toMatch(/\d+ sections? found/);
+    await check(PASTE2, ANSWER2);
+    expect(onRun).toHaveBeenCalledTimes(2);
+    const [first, second] = onRun.mock.calls.map((c) => c[0] as ClaimCheckRun);
+    expect(second.facts).not.toEqual(first.facts);
+    expect(second.facts.length).toBeGreaterThan(first.facts.length);
   });
 });
