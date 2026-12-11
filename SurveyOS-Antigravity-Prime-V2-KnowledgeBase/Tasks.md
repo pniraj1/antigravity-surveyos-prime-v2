@@ -1,3 +1,8 @@
+## Done: Claim Check Plan 1, guided mode for Marine (2026-12-11, Claude Code) — BUILT ON MAIN (539a141ac..HEAD), NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-12-11-claim-check-guided-mode.md` · **Spec:** `docs/superpowers/specs/2026-12-11-claim-check-marine-design.md` · **Plan:** `docs/superpowers/plans/2026-12-11-claim-check-guided-mode.md` · Parser check on the two real trials: `docs/ideas/marine-gemini-trial/04-parser-check.md`.
+- Built: print snapshot, parsers (facts, doubts, questions, suggestion, section blocks), draft checks (citations, numbers, percent and number words, "we observed" needs a Seen note, locked sections), the two NotebookLM messages, apply and confirm, Firestore `claimChecks` subcollection, Guided steps and review screen at `?view=check` (Marine only), first-run notice. Prime <-> Scan impact: none.
+- Open: owner browser check, then deploy when approved. NOT built yet (later plans): transport spike + Chrome Web Store check, extension module, claim files in Drive + local backup, PC backup, health check + repair loop, sub-type to sections table, other departments. Marine wording and writing rules are hard-coded (need a department parameter). Deferred minors: `.superpowers/sdd/2026-12-11-claim-check-guided-mode/progress.md` (git-ignored).
+
 ## Open: Owner's issue list (2026-12-08) — ITEMS 1–4 + PARTS OF 6–7 BUILT, DEPLOYED 2026-12-08 (hosting, -in), PUSHED; NOT BROWSER-TESTED
 Raised by the owner. Prime ↔ Scan coupling: none for all. Session log: `Sessions/2026-12-08-owner-issue-list.md`.
 **Status 2026-12-08 (Claude Code, commits aec89a603..ac9601861):**

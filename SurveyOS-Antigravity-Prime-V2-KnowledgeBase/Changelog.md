@@ -1,3 +1,8 @@
+## 2026-12-11 (Claude Code) — Claim Check Plan 1: guided mode for Marine (BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, not browser-tested)
+- feat(claim-check): parsers for the NotebookLM answers (facts, doubts, questions, suggestion, section blocks); draft checks (citations, numbers, percent and number words, "we observed" needs a Seen note, locked sections); the two NotebookLM messages; apply and confirm of the suggested origin / loss / outcome.
+- feat(claim-check): Firestore `users/{uid}/nonMotorClaims/{claimId}/claimChecks/{runId}`; Guided steps and review screen at `?view=check` (Marine only); first-run privacy notice.
+- test: print snapshot locked and unchanged; both real trials run through the parsers and checks (`docs/ideas/marine-gemini-trial/04-parser-check.md`). `tsc --noEmit` clean; vitest 478 files passed, 1 skipped / 4,347 tests; eslint on the new folders: only the existing ClaimEditor `react-hooks/refs` error. Prime <-> Scan impact: none. Session: `Sessions/2026-12-11-claim-check-guided-mode.md`.
+
 ## 2026-12-09 (Claude Code) — Slow load and storage: remaining causes (DEPLOYED 2026-12-09 hosting to -in, PUSHED, not browser-tested)
 - perf(sign-in): Firestore reads at sign-in start together; session write not awaited; profile read once, not twice.
 - perf(claims): cloud badge, claims list, delta push, pull merge, flush and Drive backup no longer read every claim with its photos (`getClaimStamps`, `getClaimsWhere`; `saveClaim` sends the saved claim and a per-tab message).
