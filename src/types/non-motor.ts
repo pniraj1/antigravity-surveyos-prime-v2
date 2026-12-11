@@ -65,6 +65,12 @@ export interface FeeBillInput {
   note?: string;
 }
 
+export interface SiteNotes {
+  seen: string;
+  told: string;
+  done: string;
+}
+
 export interface NonMotorClaim {
   id: string;
   department: Department;
@@ -86,4 +92,5 @@ export interface NonMotorClaim {
   fee: FeeBillInput;
   billTo?: BillTo;
   insuredContact?: string;
+  siteNotes?: SiteNotes;
 }
