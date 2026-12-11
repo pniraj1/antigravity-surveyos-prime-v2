@@ -187,3 +187,11 @@ describe('GuidedSteps', () => {
     expect(second.facts.length).toBeGreaterThan(first.facts.length);
   });
 });
+
+describe('GuidedSteps I3', () => {
+  it('step 2 calls the finished reports examples of style', async () => {
+    await mount(fresh());
+    expect(text()).toContain('Also add two of your own finished reports of other claims, as examples of your style.');
+    expect(text()).not.toContain('of the same kind');
+  });
+});

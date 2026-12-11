@@ -110,3 +110,23 @@ describe('parseSectionBlocks', () => {
     expect(parseSectionBlocks('just text', SECTIONS)).toEqual({});
   });
 });
+
+describe('parseSectionBlocks: headings end a block', () => {
+  const ALL = [
+    { key: 'insuredsClaim', title: "Insured's Claim" },
+    { key: 'assessmentOfLoss', title: 'Assessment of Loss' },
+    { key: 'liabilityUnderPolicy', title: 'Liability Under Policy' },
+  ];
+  const DRAFT = ALL.slice(0, 1);
+  it('discards text under a markdown heading or whole-line bold after a block', () => {
+    const t = '=== insuredsClaim ===\nClaim is 5 [F1].\n## Assessment of Loss\nThe net loss is assessed at INR 2,49,804/- [F30].\n**Liability Under Policy**\nThe loss is admissible under the policy [F30].';
+    expect(parseSectionBlocks(t, DRAFT, ALL)).toEqual({ insuredsClaim: 'Claim is 5 [F1].' });
+  });
+  it('a plain-line locked title ends the block', () => {
+    const t = '=== insuredsClaim ===\nClaim is 5 [F1].\nLiability Under Policy:\nAdmissible [F30].\n=== insuredsClaim ===\nAgain [F2].';
+    expect(parseSectionBlocks(t, DRAFT, ALL)).toEqual({ insuredsClaim: 'Again [F2].' });
+  });
+  it('an unknown === header discards following text', () => {
+    expect(parseSectionBlocks('=== insuredsClaim ===\na\n=== other ===\nb', DRAFT, ALL)).toEqual({ insuredsClaim: 'a' });
+  });
+});

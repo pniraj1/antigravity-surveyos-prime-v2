@@ -160,3 +160,45 @@ describe('ReviewPanel', () => {
     expect(latest.run.doubts[0].note).toBe('checked');
   });
 });
+
+describe('ReviewPanel final review fixes', () => {
+  const cited = () => runOf({
+    drafts: [{ key: 'supposedCause', sentences: [
+      { text: 'We visited on 18/06/2026 [F1].', factIds: ['F1'], status: 'ok' },
+      { text: 'Rain entered the hold [F1] and wetted cartons [F1].', factIds: ['F1'], status: 'ok' },
+    ] }],
+  });
+  it('I1: Insert writes no fact-ID brackets; the review screen still shows them', async () => {
+    await mount(claim0(), cited());
+    expect(container.textContent).toContain('[F1]');
+    await click(btn('Insert Supposed Cause'));
+    const b = body(latest.claim, 'supposedCause');
+    expect(b).not.toContain('[F');
+    expect(b).toBe('We visited on 18/06/2026. Rain entered the hold and wetted cartons.');
+  });
+  it('I1: the Edit prefill has no brackets', async () => {
+    await mount(claim0(), cited());
+    await click(btn('Edit Supposed Cause'));
+    const ta = container.querySelector<HTMLTextAreaElement>('textarea[id$="-e"]')!;
+    expect(ta.value).not.toContain('[F');
+    expect(ta.value).toContain('We visited on 18/06/2026.');
+  });
+  it('minor: edit mode says the edited text is not checked, linked to the textarea', async () => {
+    await mount();
+    await click(btn('Edit Supposed Cause'));
+    const ta = container.querySelector<HTMLTextAreaElement>('textarea[id$="-e"]')!;
+    const note = document.getElementById(ta.getAttribute('aria-describedby') ?? '');
+    expect(note?.textContent).toBe('Your edited text is not checked.');
+  });
+  it('I4: duplicate doubt numbers: a tick changes only that doubt and the run keeps all', async () => {
+    const doubts = [
+      { n: 1, text: 'First one', factIds: [], done: false, note: '' },
+      { n: 1, text: 'Second one', factIds: [], done: false, note: '' },
+      { n: 2, text: 'Third one', factIds: [], done: false, note: '' },
+    ];
+    await mount(claim0(), runOf({ doubts }));
+    await click(container.querySelector<HTMLInputElement>('input[type="checkbox"]'));
+    expect(latest.run.doubts.map((d) => d.text)).toEqual(['First one', 'Second one', 'Third one']);
+    expect(latest.run.doubts.map((d) => d.done)).toEqual([true, false, false]);
+  });
+});

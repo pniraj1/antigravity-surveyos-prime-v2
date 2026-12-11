@@ -56,7 +56,10 @@ export function ClaimCheckPage({ uid, claim, setClaim }: {
           <ReviewPanel claim={claim} run={run} onClaim={setClaim} onRun={keep} />
         </>
       ) : (
-        <GuidedSteps claim={claim} onRun={keep} />
+        <>
+          {run && <button type="button" className={BTN} onClick={() => setAgainFor('')}>Back to last check</button>}
+          <GuidedSteps claim={claim} onRun={keep} />
+        </>
       )}
     </div>
   );

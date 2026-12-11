@@ -9,7 +9,15 @@ interface CheckSectionContext {
 const CITATION_GROUP_RE = /\[([^\]]*)\]/g;
 const FACT_ID_RE = /F\d+/g;
 const NUMBER_RE = /\d[\d,]*(?:\.\d+)?/g;
-const WE_OBSERVED_RE = /\bwe\s+(observed|found|saw|noticed|noted|inspected|examined|witnessed)\b/i;
+const SEEN_VERBS = 'observed|found|saw|noticed|noted|inspected|examined|witnessed|verified|checked|counted|opened';
+// "we (also) observed", impersonal "it was observed", "our inspection revealed", "on inspection"
+const WE_OBSERVED_RE = new RegExp(
+  `\\bwe\\s+(?:\\w+\\s+){0,2}?(?:${SEEN_VERBS})\\b` +
+    '|\\b(?:was|were)\\s+(?:observed|found|noticed|noted)\\b' +
+    '|\\bour\\s+inspection\\s+(?:revealed|showed|found)\\b|\\bon\\s+inspection\\b',
+  'i',
+);
+const SENTENCE_END_RE = /[.?!]["'\u201d\u2019)\s]*(?:\[[^\]]*\]\s*)*$/;
 const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion|percent|per\s+cent)\b/gi;
 const CITATION_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]?/g;
 
@@ -25,7 +33,18 @@ function splitSentences(text: string): string[] {
   }
   const tail = text.slice(start).trim();
   if (tail) sentences.push(tail);
-  return sentences;
+  // A piece with no final punctuation continues into the next one: one sentence, judged as a whole.
+  const joined: string[] = [];
+  let open = '';
+  for (const piece of sentences) {
+    open = open ? `${open} ${piece}` : piece;
+    if (SENTENCE_END_RE.test(open)) {
+      joined.push(open);
+      open = '';
+    }
+  }
+  if (open) joined.push(open);
+  return joined;
 }
 
 function extractCitations(sentence: string): { factIds: string[]; strippedText: string } {

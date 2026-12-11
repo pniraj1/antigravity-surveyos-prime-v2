@@ -52,7 +52,7 @@ export function FirstRunNotice({ onAccept }: { onAccept: () => void }) {
       onCancel={(e) => e.preventDefault()}
       // A repeated Esc is not cancelable in Chrome and closes the dialog; keep it up until accepted.
       onClose={(e) => openModal(e.currentTarget)}
-      className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-[var(--color-neutral-900)] shadow-lg backdrop:bg-black/50"
+      className="m-auto w-full max-w-md space-y-4 rounded-xl bg-white p-6 text-[var(--color-neutral-900)] shadow-lg backdrop:bg-black/50"
     >
       <h1 id="claim-check-notice-title" className="text-base font-medium">Before you use Claim Check</h1>
       <div className="space-y-2 text-sm">

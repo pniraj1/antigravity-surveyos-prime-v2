@@ -105,3 +105,21 @@ describe('ClaimCheckPage', () => {
     expect(msgs.some((m) => m?.includes('Could not save'))).toBe(true);
   });
 });
+
+describe('ClaimCheckPage back to last check', () => {
+  const btnText = (t: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === t);
+  it('Run again offers Back to last check, which restores the review without saving', async () => {
+    repo.latest.mockResolvedValue(run('r', 2, 'Kept doubt'));
+    await mount();
+    await act(async () => { btnText('Run again')!.click(); });
+    expect(container.textContent).toContain('guided steps');
+    await act(async () => { btnText('Back to last check')!.click(); });
+    expect(container.textContent).toContain('Kept doubt');
+    expect(btnText('Back to last check')).toBeUndefined();
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+  it('no Back button on first visit with no saved run', async () => {
+    await mount();
+    expect(btnText('Back to last check')).toBeUndefined();
+  });
+});

@@ -103,12 +103,19 @@ export function parseSuggestion(text: string): Suggestion | null {
 export function parseSectionBlocks(
   text: string,
   sections: Pick<ReportSection, 'key' | 'title'>[],
+  allSections: Pick<ReportSection, 'key' | 'title'>[] = sections,
 ): Record<string, string> {
   const byName = new Map<string, string>();
   for (const s of sections) {
     byName.set(s.key.toLowerCase(), s.key);
     byName.set(s.title.toLowerCase(), s.key);
   }
+  // Any section's name (locked ones too) on a line of its own ends the block.
+  const anyName = new Set(allSections.flatMap((s) => [s.key.toLowerCase(), s.title.toLowerCase()]));
+  const endsBlock = (raw: string): boolean =>
+    /^\s{0,3}#{1,6}\s/.test(raw) ||
+    /^\s*\*\*[^*]+\*\*\s*:?\s*$/.test(raw) ||
+    anyName.has(clean(raw).replace(/:\s*$/, '').trim().toLowerCase());
   const result: Record<string, string> = {};
   let current: string | null = null;
   let body: string[] = [];
@@ -120,6 +127,10 @@ export function parseSectionBlocks(
     if (h) {
       flush();
       current = byName.get(h[1].toLowerCase()) ?? null;
+      body = [];
+    } else if (endsBlock(raw)) {
+      flush();
+      current = null;
       body = [];
     } else if (current) body.push(raw);
   }

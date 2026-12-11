@@ -106,3 +106,10 @@ describe('FirstRunNotice', () => {
     });
   });
 });
+
+describe('FirstRunNotice layout', () => {
+  it('centres the dialog (Tailwind preflight resets its margin)', async () => {
+    await mount(vi.fn());
+    expect(container.querySelector('dialog')!.className).toContain('m-auto');
+  });
+});

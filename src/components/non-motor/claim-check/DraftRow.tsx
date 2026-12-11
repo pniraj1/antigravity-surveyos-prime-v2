@@ -6,8 +6,12 @@ import { cellInput } from '../report/ui';
 
 const BTN = 'min-h-[44px] rounded-xl border border-border px-4 text-xs font-medium hover:bg-muted';
 
+// Fact IDs are for the review screen only; they never go into the report.
+const CITATION_RE = /\s*\[[^\]]*F\d+[^\]]*\]/g;
+export const stripCitations = (t: string): string => t.replace(CITATION_RE, '').replace(/ {2,}/g, ' ').trim();
+
 export const okText = (d: DraftSection): string =>
-  d.sentences.filter((s) => s.status === 'ok').map((s) => s.text).join(' ');
+  stripCitations(d.sentences.filter((s) => s.status === 'ok').map((s) => s.text).join(' '));
 
 /** Yours: the surveyor writes this section; no draft text, no Insert. */
 export function LockedRow({ title }: { title: string }) {
@@ -53,7 +57,9 @@ export function DraftRow({ title, draft, onInsert, onDrop }: {
       {editing && (
         <div className="space-y-2">
           <label htmlFor={`${id}-e`} className="block text-xs font-medium">Edit the text for {title}</label>
-          <textarea id={`${id}-e`} rows={5} className={cellInput} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id={`${id}-e`} rows={5} className={cellInput} aria-describedby={`${id}-u`}
+            value={text} onChange={(e) => setText(e.target.value)} />
+          <p id={`${id}-u`} className="text-xs">Your edited text is not checked.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BTN} disabled={text.trim() === ''}
               onClick={() => { onInsert(text.trim()); setEditing(false); }}>Insert edited text</button>

@@ -108,7 +108,7 @@ export function GuidedSteps({ claim, onRun }: { claim: NonMotorClaim; onRun: (ru
   function checkAnswer2() {
     if (!parsed1) { setMsg2('Finish step 4 first'); return; }
     // Only draftable sections are passed, so a locked header in the paste is ignored.
-    const blocks = parseSectionBlocks(text2, draftableSections(claim.sections));
+    const blocks = parseSectionBlocks(text2, draftableSections(claim.sections), claim.sections);
     const total = claimedTotal(claim);
     const built: DraftSection[] = Object.entries(blocks)
       .filter(([, body]) => body.trim() !== '')
@@ -159,7 +159,7 @@ export function GuidedSteps({ claim, onRun }: { claim: NonMotorClaim; onRun: (ru
           {warnings.map((w) => <p key={w} className="text-xs font-medium text-amber-700">{w}</p>)}
           <p className="text-xs font-semibold">Do not upload your own calculation or consent mail</p>
           <p className={HELP}>Excel or Word files: save them as PDF first. NotebookLM takes at most 50 files per notebook; merge scans if you have more.</p>
-          <p className={HELP}>Also add two of your own finished reports of the same kind, as examples of your style.</p>
+          <p className={HELP}>Also add two of your own finished reports of other claims, as examples of your style.</p>
           <p className={HELP}>Site notes: in NotebookLM choose Add source, then Copied text, and paste this.</p>
           <CopyButton text={formatSiteNotes(claim.siteNotes)} label="Copy site notes" />
           <p className={HELP}>Writing rules: in NotebookLM choose Add source, then Copied text, and paste this.</p>

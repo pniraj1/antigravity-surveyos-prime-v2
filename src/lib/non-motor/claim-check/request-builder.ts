@@ -3,6 +3,7 @@ import { draftableSections } from './locks';
 
 const MESSAGE_1 = `You are helping a licensed marine cargo surveyor in India prepare a survey report.
 Use ONLY the sources in this notebook. Follow the writing-rules source in this notebook.
+The finished reports and the writing rules are examples of style from other claims. Take no facts from them.
 The surveyor's own site notes (Seen / Told / Done) are in a source. A fact taken from them must say so in the source column, for example "Surveyor's site notes — Seen".
 No assessment, excess amount or net figure exists yet. Do not compute one.
 

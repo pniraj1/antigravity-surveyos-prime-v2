@@ -148,3 +148,41 @@ describe('checkSection splits at citations, not full stops', () => {
     expect(r[0].status).toBe('dropped');
   });
 });
+
+describe('final review fixes: citation splits and we-observed', () => {
+  const all = (b: string, notes?: { seen: string; told: string; done: string }) => checkSection(b, facts, notes, ctx);
+  const seen = { seen: 'Cartons crushed', told: '', done: '' };
+  it('C1: a sentence with two citation groups stays one sentence and is flagged as a whole', () => {
+    const r = all('We observed that the outer box was crushed [F1] and the inner cartons were torn [F2].', { seen: '', told: '', done: '' });
+    expect(r).toHaveLength(1);
+    expect(r[0].status).toBe('flagged');
+    expect(r[0].factIds).toEqual(['F1', 'F2']);
+  });
+  it('C1: flagged number in part 1 keeps the tail out of the ok set', () => {
+    const r = all('The loss was 5,000 [F1] and the cartons were torn [F2].');
+    expect(r).toHaveLength(1);
+    expect(r[0].status).toBe('flagged');
+    expect(r.filter((s) => s.status === 'ok').map((s) => s.text).join(' ')).toBe('');
+  });
+  it('C1: two normal sentences each with their own citation still split', () => {
+    const r = all('Alpha is the insurer [F1]. Beta is the insured [F2].');
+    expect(r.map((s) => s.text)).toEqual(['Alpha is the insurer [F1].', 'Beta is the insured [F2].']);
+  });
+  it('C2: everyday we-observed wordings are flagged with an empty Seen note', () => {
+    for (const t of [
+      'We also observed that the box was crushed [F1].',
+      'We have noted torn cartons [F1].',
+      'During our inspection, it was observed that cartons were torn [F1].',
+      'On inspection the cartons were torn [F1].',
+      'Our inspection revealed torn cartons [F1].',
+    ]) expect(all(t, { seen: ' ', told: '', done: '' })[0].status, t).toBe('flagged');
+  });
+  it('C2: the same wordings are ok when the Seen note has text', () => {
+    expect(all('We also observed that the box was crushed [F1].', seen)[0].status).toBe('ok');
+    expect(all('During our inspection, it was observed that cartons were torn [F1].', seen)[0].status).toBe('ok');
+  });
+  it('C2: document facts and told-not-seen are not flagged', () => {
+    expect(all('As per the Invoice, the value is Alpha [F1].')[0].status).toBe('ok');
+    expect(all('We were informed by the consignee\'s representative [F1].')[0].status).toBe('ok');
+  });
+});

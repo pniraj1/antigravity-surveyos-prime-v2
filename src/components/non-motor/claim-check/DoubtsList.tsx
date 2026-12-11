@@ -25,11 +25,11 @@ function DoubtItem({ doubt, onChange }: { doubt: Doubt; onChange: (d: Doubt) => 
   );
 }
 
-export function DoubtsList({ doubts, onChange }: { doubts: Doubt[]; onChange: (d: Doubt) => void }) {
+export function DoubtsList({ doubts, onChange }: { doubts: Doubt[]; onChange: (i: number, d: Doubt) => void }) {
   if (doubts.length === 0) return <p className="text-xs">No doubts raised.</p>;
   return (
     <ul className="list-none space-y-3 p-0">
-      {doubts.map((d) => <DoubtItem key={d.n} doubt={d} onChange={onChange} />)}
+      {doubts.map((d, i) => <DoubtItem key={i} doubt={d} onChange={(x) => onChange(i, x)} />)}
     </ul>
   );
 }

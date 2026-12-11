@@ -119,3 +119,10 @@ describe('wording fixes round 2', () => {
     expect(m1.match(/own new line \(never put two numbered items on one line\)/g)).toHaveLength(2);
   });
 });
+
+describe('final review fixes', () => {
+  it('I3: message 1 says examples give no facts', async () => {
+    const { buildMessage1 } = await import('../request-builder');
+    expect(buildMessage1()).toContain('Use ONLY the sources in this notebook. Follow the writing-rules source in this notebook.\nThe finished reports and the writing rules are examples of style from other claims. Take no facts from them.');
+  });
+});

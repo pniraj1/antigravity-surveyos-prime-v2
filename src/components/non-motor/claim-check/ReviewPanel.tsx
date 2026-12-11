@@ -49,7 +49,7 @@ export function ReviewPanel({ claim, run, onClaim, onRun }: {
     setMessage(`Report type confirmed: ${next.ending}`);
   }
 
-  const changeDoubt = (d: Doubt) => onRun({ ...run, doubts: run.doubts.map((x) => (x.n === d.n ? d : x)) });
+  const changeDoubt = (i: number, d: Doubt) => onRun({ ...run, doubts: run.doubts.map((x, j) => (j === i ? d : x)) });
   const drop = (key: string) => {
     draftsHeading.current?.focus(); // the dropped row unmounts; keep focus in the list
     dropDraft(key);
