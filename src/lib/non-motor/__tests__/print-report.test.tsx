@@ -55,6 +55,18 @@ describe('reportHtml', () => {
   });
 });
 
+describe('reportHtml snapshot', () => {
+  it('prints the marine report byte-for-byte as before (snapshot)', () => {
+    expect(reportHtml(base(), profile())).toMatchSnapshot();
+  });
+
+  it('prints a marine report with filled section bodies and one section left out (snapshot)', () => {
+    const c = base();
+    const sections = c.sections.map((s, i) => ({ ...s, body: `Body text for ${s.title}.`, included: i !== 1 }));
+    expect(reportHtml({ ...c, sections }, profile())).toMatchSnapshot();
+  });
+});
+
 describe('reportHtml headExtra', () => {
   it('keeps $& sequences in headExtra unchanged', () => {
     expect(reportHtml(base(), profile(), '<style>a{content:"$&$1"}</style>')).toContain('<style>a{content:"$&$1"}</style>');
