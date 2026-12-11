@@ -11,44 +11,18 @@ const FACT_ID_RE = /F\d+/g;
 const NUMBER_RE = /\d[\d,]*(?:\.\d+)?/g;
 const WE_OBSERVED_RE = /\bwe\s+(observed|found|saw|noticed|noted|inspected|examined|witnessed)\b/i;
 const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion|percent|per\s+cent)\b/gi;
-const TRAILING_CITATIONS_RE = /^(?:[ \t]*\[[^\]]*\])*(?=\s|$)/;
+const CITATION_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]?/g;
 
-function isNonBreakingPeriod(text: string, index: number): boolean {
-  if (text[index] !== '.') return false;
-  const prev = index > 0 ? text[index - 1] : '';
-  const next = index + 1 < text.length ? text[index + 1] : '';
-  if (/\d/.test(prev) && /\d/.test(next)) return true;
-  return /\bRs$/i.test(text.slice(0, index));
-}
-
+// A sentence ends at its citation group(s) plus an optional closing . ? ! (abbreviation full stops don't split).
 function splitSentences(text: string): string[] {
   const sentences: string[] = [];
   let start = 0;
-  let inBracket = false;
-
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if (ch === '[') {
-      inBracket = true;
-      continue;
-    }
-    if (ch === ']') {
-      inBracket = false;
-      continue;
-    }
-    if (inBracket || (ch !== '.' && ch !== '?' && ch !== '!')) continue;
-    if (isNonBreakingPeriod(text, i)) continue;
-
-    const match = TRAILING_CITATIONS_RE.exec(text.slice(i + 1));
-    if (!match) continue;
-
-    const end = i + 1 + match[0].length;
+  for (const m of text.matchAll(CITATION_END_RE)) {
+    const end = (m.index ?? 0) + m[0].length;
     const chunk = text.slice(start, end).trim();
     if (chunk) sentences.push(chunk);
     start = end;
-    i = end - 1;
   }
-
   const tail = text.slice(start).trim();
   if (tail) sentences.push(tail);
   return sentences;

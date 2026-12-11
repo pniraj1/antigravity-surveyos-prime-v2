@@ -126,3 +126,25 @@ describe('checkSection hardening', () => {
     expect(r.reason).toContain('249');
   });
 });
+
+describe('checkSection splits at citations, not full stops', () => {
+  const sf: Fact[] = [f('F3', 'Invoice M3363-26 dated 22/07/2026'), f('F7', '2 boxes MZF4'), f('F1', 'A'), f('F2', 'B')];
+  const run = (body: string): ReturnType<typeof checkSection> =>
+    checkSection(body, sf, undefined, ctx);
+
+  it('keeps abbreviations inside one sentence', () => {
+    const r = run('As per Invoice No. M3363-26 dated 22/07/2026, M/s. MZF4 Fios Ltda. dispatched 2 boxes [F3, F7].');
+    expect(r).toHaveLength(1);
+    expect(r[0].status).toBe('ok');
+    expect(r[0].factIds).toEqual(['F3', 'F7']);
+  });
+  it('two cited sentences give two', () => {
+    const r = run('Dr. Rao came [F1]. Ltd. sent it [F2].');
+    expect(r.map((s) => s.factIds)).toEqual([['F1'], ['F2']]);
+  });
+  it('trailing uncited text is one dropped sentence', () => {
+    const r = run('Something plain with Ltd. in it');
+    expect(r).toHaveLength(1);
+    expect(r[0].status).toBe('dropped');
+  });
+});
