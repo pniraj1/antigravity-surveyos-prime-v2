@@ -1,0 +1,87 @@
+import { describe, it, expect } from 'vitest';
+import { newClaimFromTemplate } from '../../templates';
+import { draftableSections } from '../locks';
+import { parseSectionBlocks } from '../parse-answer';
+import { buildMessage1, buildMessage2 } from '../request-builder';
+import type { NonMotorClaim } from '@/types/non-motor';
+
+const fresh = (): NonMotorClaim =>
+  newClaimFromTemplate('marine', {
+    id: 'c1', ownerId: 'o1', insuredName: 'Test Traders', insurerName: 'Acme', ourRef: 'R1', now: 1,
+  });
+
+const keysIn = (msg: string): string[] =>
+  Array.from(msg.matchAll(/^=== (\S+) ===/gm)).map((m) => m[1]);
+
+describe('buildMessage1', () => {
+  const m1 = buildMessage1();
+  it('asks for all four parts and the report-type lines', () => {
+    for (const s of ['PART A', 'PART B', 'PART C', 'PART D', 'ORIGIN:', 'LOSS:', 'OUTCOME:', 'EVIDENCE:']) {
+      expect(m1).toContain(s);
+    }
+  });
+  it('asks for fact lines, the three question groups and the site notes', () => {
+    expect(m1).toContain('F<n> | what | value | source');
+    for (const s of ['To the Insured', 'To the Carrier', 'To the Insurer', 'Seen', 'Told', 'Done']) {
+      expect(m1).toContain(s);
+    }
+  });
+  it('says no assessment exists yet', () => {
+    expect(m1).toContain('No assessment, excess amount or net figure exists yet');
+  });
+});
+
+describe('buildMessage2', () => {
+  const claim = fresh();
+  const m2 = buildMessage2(claim);
+  it('has one block per draftable key and none for locked ones', () => {
+    const expected = draftableSections(claim.sections).map((s) => s.key);
+    expect(keysIn(m2)).toEqual(expected);
+    for (const k of ['adequacyOfPacking', 'assessmentOfLoss', 'salvage', 'excess', 'liabilityUnderPolicy', 'resultsRecommendation', 'enclosures']) {
+      expect(keysIn(m2)).not.toContain(k);
+    }
+  });
+  it('lists titles beside the keys', () => {
+    for (const s of draftableSections(claim.sections)) expect(m2).toContain(s.title);
+  });
+  it('skips a custom section', () => {
+    const extra = { ...claim.sections[0], key: 'custom-x', title: 'Custom X' };
+    const withCustom = buildMessage2({ ...claim, sections: [...claim.sections, extra] });
+    expect(keysIn(withCustom)).not.toContain('custom-x');
+    expect(withCustom).not.toContain('Custom X');
+  });
+  it('carries the v2 rules', () => {
+    for (const s of [
+      "No rupee or dollar figures anywhere except in Insured's Claim",
+      'NO FACTS — surveyor to write.',
+      'Supposed Cause is ONE line',
+      'most 1 to 3 sentences',
+      'doubts, mismatches or questions',
+      'excess WORDING',
+      'Do not write an Assessment of Loss',
+      'No text outside the blocks',
+      '[F12, F20]',
+      'seen by us',
+      'told to us',
+      'from a document',
+      'ONLY for things in the surveyor\'s Seen notes',
+    ]) {
+      expect(m2).toContain(s);
+    }
+  });
+  it('round-trips through parseSectionBlocks', () => {
+    const secs = draftableSections(claim.sections);
+    const answer = keysIn(m2).map((k) => `=== ${k} ===\ntext for ${k} [F1]`).join('\n');
+    const parsed = parseSectionBlocks(answer, secs);
+    expect(Object.keys(parsed)).toEqual(secs.map((s) => s.key));
+    expect(parsed.supposedCause).toBe('text for supposedCause [F1]');
+  });
+});
+
+describe('both messages', () => {
+  it.each([buildMessage1(), buildMessage2(fresh())])('are clean text', (m) => {
+    expect(m.length).toBeGreaterThan(100);
+    expect(m).not.toContain('undefined');
+    expect(m).not.toContain('Consent');
+  });
+});
