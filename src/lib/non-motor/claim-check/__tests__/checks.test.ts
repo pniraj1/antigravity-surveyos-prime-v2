@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import type { NonMotorClaim } from '@/types/non-motor';
+import { checkSection, claimedTotal } from '../checks';
+import type { Fact } from '../types';
+
+const f = (id: string, value: string): Fact => ({ id, what: 'x', value, source: 's' });
+const facts: Fact[] = [
+  f('F1', 'Alpha'),
+  f('F2', 'Beta'),
+  f('F12', 'Gamma'),
+  f('F20', 'Delta'),
+  f('F52', '18/06/2026'),
+  f('F60', '249804'),
+  f('F77', 'damage seen'),
+];
+const ctx = { sectionKey: 'other', claimedTotal: null as number | null };
+const first = (body: string, notes?: { seen: string; told: string; done: string }, c = ctx) =>
+  checkSection(body, facts, notes, c)[0];
+
+describe('checkSection', () => {
+  it('ok when date matches cited fact', () => {
+    const r = first('We visited on 18/06/2026 [F52].');
+    expect(r.status).toBe('ok');
+    expect(r.factIds).toEqual(['F52']);
+  });
+  it('drops missing id, no citation', () => {
+    expect(first('Something happened [F99].').status).toBe('dropped');
+    expect(first('Something happened.').status).toBe('dropped');
+  });
+  it('NO FACTS returns []', () => {
+    expect(checkSection('NO FACTS — surveyor to write.', facts, undefined, ctx)).toEqual([]);
+  });
+  it('empty body returns []', () => {
+    expect(checkSection('', facts, undefined, ctx)).toEqual([]);
+    expect(checkSection('   \n ', facts, undefined, ctx)).toEqual([]);
+  });
+  it('ignores commas in numbers', () => {
+    expect(first('Loss was 2,49,804 [F60].').status).toBe('ok');
+    const bad = first('Loss was 3,00,000 [F60].');
+    expect(bad.status).toBe('flagged');
+    expect(bad.reason).toContain('300000');
+  });
+  it('flags a number not in the fact, naming it', () => {
+    const r = first('Weight was 500 kg [F1].');
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toContain('500');
+  });
+  it('flags percent', () => {
+    const r = first('Damage was 10% [F1].');
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toContain('percentage: surveyor to decide');
+  });
+  it('we observed needs notes.seen', () => {
+    expect(first('We observed damage [F77].').status).toBe('flagged');
+    expect(first('We observed damage [F77].', { seen: '', told: '', done: '' }).status).toBe('flagged');
+    expect(first('We observed damage [F77].', { seen: 'cracked box', told: '', done: '' }).status).toBe('ok');
+  });
+  it('insuredsClaim allows claimedTotal only', () => {
+    const c = { sectionKey: 'insuredsClaim', claimedTotal: 249804 };
+    expect(first('The insured claimed Rs. 2,49,804 [F1].', undefined, c).status).toBe('ok');
+    const r = first('The insured claimed Rs. 99,000 [F1].', undefined, c);
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toContain('99000');
+  });
+  it('parses adjacent and punctuated citations', () => {
+    expect(first('Both agree [F1][F2].').factIds).toEqual(['F1', 'F2']);
+    expect(first('Both agree [F1, F2.]').factIds).toEqual(['F1', 'F2']);
+    expect(first('Both agree [F12, F20].').factIds).toEqual(['F12', 'F20']);
+  });
+  it('handles sentence without final period and multiple sentences', () => {
+    const r = checkSection('First one [F1]. Second one [F2]', facts, undefined, ctx);
+    expect(r).toHaveLength(2);
+    expect(r.map((s) => s.status)).toEqual(['ok', 'ok']);
+  });
+});
+
+describe('claimedTotal', () => {
+  const claim = (lineItems: unknown[]) => ({ lineItems }) as unknown as NonMotorClaim;
+  it('null with no items', () => {
+    expect(claimedTotal(claim([]))).toBeNull();
+  });
+  it('sums amount ?? qty*rate', () => {
+    expect(
+      claimedTotal(
+        claim([
+          { claimedAmount: 100, claimedQty: 2, claimedRate: 9 },
+          { claimedAmount: null, claimedQty: 2, claimedRate: 5 },
+        ]),
+      ),
+    ).toBe(110);
+  });
+});
