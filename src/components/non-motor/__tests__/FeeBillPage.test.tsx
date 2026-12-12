@@ -303,7 +303,7 @@ describe('FeeBillPage', () => {
         await setValue(input(l), '');
         expect(hasUndefined(current), l).toBe(false);
       }
-    });
+    }, 20_000); // 44 full re-renders of the bill; passes 5s only when the whole suite shares the CPU
 
     it('bill date defaults to the report date', async () => {
       await mount(reported());

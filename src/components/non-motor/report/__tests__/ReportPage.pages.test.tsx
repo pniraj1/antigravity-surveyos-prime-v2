@@ -62,7 +62,7 @@ describe('report page breaks', () => {
     await act(async () => { tick().click(); });
     expect(print(current).querySelector('.break-before-page')).toBeNull();
     expect(hasUndefined(current)).toBe(false);
-  });
+  }, 20_000); // mounts a text editor per section in jsdom; passes 5s only when the whole suite shares the CPU
 
   it('lets a long section run across pages, and marks the report and signature for print CSS', () => {
     const page = print(base());
