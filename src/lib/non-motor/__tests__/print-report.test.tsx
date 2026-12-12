@@ -40,6 +40,15 @@ describe('reportHtml', () => {
     expect(html).toContain('Final Survey Report - A &lt;b&gt; &amp; Co');
   });
 
+  it('printed text content is unchanged', () => {
+    const text = reportHtml(base(), profile())
+      .replace(/<style[\s\S]*?<\/style>/g, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    expect(text).toMatchInlineSnapshot(`"Final Survey Report - Acme Traders SURVEYOR NAME B.Sc., Dip. in Auto Engg. INSURANCE SURVEYOR, LOSS ASSESSOR &amp; VALUER Lic. No.: — &nbsp;|&nbsp; Expiry: — &nbsp;|&nbsp; IIISLA: — &nbsp;|&nbsp; E-mail: — &nbsp;|&nbsp; Cell: — MOTOR Address Final Survey Report Date: — Our Ref: R-1 Claim No — Instructions — Certificate / Policy No — Policy Period — Insurers NIA Insured Acme Traders Consignor — Consignee — Mode of Transit / Conveyance — Packing Details — Sum Insured — Deductibles — Basis of Valuation — Risk Covered — Invoice Particulars — Incoterms — Invoice Value — Transportation Details — Goods Consigned — Date of Dispatch — Date of Delivery — Date of Loss — Date &amp; Place of Survey — 1. Nature of Packing 2. Packing Condition at Survey 3. Adequacy of Packing 4. Nature &amp; Extent of Damage 5. Nature of Receipt Given to Carriers 6. Claim Against Carriers 7. Supposed Cause 8. Schedule &amp; Circumstances of Loss 9. Course of Action / Observations &amp; Verifications 10. Insured&#x27;s Claim 11. Salvage 12. Excess 13. Assessment of Loss Particulars UOM Claimed Assessed Remarks Qty Rate Amount (₹) Qty Rate Amount (₹) Parts nos 1 4,00,000 4,00,000 1 3,06,634 3,06,634 Total 4,00,000 3,06,634 Particulars Reason Amount (₹) Total of line items (assessed) 3,06,634 Add: basis of valuation loading @ 10% 30,663 Gross Assessed Loss 3,37,297 Less: Salvage 0 Less: Excess -1,54,000 Net Assessed Loss 1,83,297 14. Liability Under Policy 15. Results &amp; Recommendation This report is issued without prejudice. 16. Enclosures SURVEYOR NAME Licenced Surveyor &amp; Loss Assessor"`);
+  });
+
   it('omits a section with included:false', () => {
     const claim = base();
     const sections = claim.sections.map((s, i) => (i === 0 ? { ...s, title: 'Zzz Hidden Title', included: false } : s));
