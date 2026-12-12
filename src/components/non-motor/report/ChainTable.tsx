@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { ChainStep, LineItem, TotalOverrides } from '@/types/non-motor';
 import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
 import {
-  IconButton, NumInput, TypedFigure, cellInput, moneyCls, reasonNeeded, removeAt, replaceAt, swap, td, th,
+  IconButton, Label, NumInput, TypedFigure, cellInput, moneyCls, reasonNeeded, removeAt, replaceAt, swap, td, th,
 } from './ui';
 
 interface Props {
@@ -11,8 +11,10 @@ interface Props {
   grossAfterStepId: string | null;
   sumInsured: number;
   totals: TotalOverrides | undefined;
+  labels?: Record<string, string>;
   edit: boolean;
   onChange: (next: { chain: ChainStep[]; grossAfterStepId: string | null; totalOverrides?: TotalOverrides }) => void;
+  onLabels?: (labels: Record<string, string>) => void;
 }
 
 const OF_TEXT = { running: 'running total', sumInsured: 'sum insured' } as const;
@@ -44,7 +46,7 @@ function newStep(kind: ChainStep['kind']): ChainStep {
   }
 }
 
-export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals, edit, onChange }: Props) {
+export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals, labels, edit, onChange, onLabels }: Props) {
   const result = computeChain(lines, chain, grossAfterStepId, { sumInsured, totals });
   const markerFound = grossAfterStepId != null && chain.some((s) => s.id === grossAfterStepId);
   // A typed Gross belongs to one place in the chain: forget it when the gross point is changed or moved.
@@ -60,7 +62,9 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals,
 
   const grossRow = (
     <tr key="gross" className="bg-[var(--color-neutral-100)] font-semibold">
-      <td className={td} colSpan={2}>Gross Assessed Loss</td>
+      <td className={td} colSpan={2}>
+        <Label k="chain.gross" name="Gross Assessed Loss label" fallback="Gross Assessed Loss" labels={labels} edit={edit} onChange={onLabels} />
+      </td>
       <td className={`${td} ${moneyCls}`}>
         {markerFound ? (
           <TypedFigure label="Gross Assessed Loss" typed={totals?.gross} calc={result.grossCalc} edit={edit} onType={typeTotal('gross')} />
@@ -118,7 +122,9 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals,
           </thead>
           <tbody>
             <tr className="font-semibold">
-              <td className={td}>Total of line items (assessed)</td>
+              <td className={td}>
+                <Label k="chain.linesTotal" name="Total of line items label" fallback="Total of line items (assessed)" labels={labels} edit={edit} onChange={onLabels} />
+              </td>
               <td className={td} />
               <td className={`${td} ${moneyCls}`}>{formatRupees(result.assessedLinesTotal)}</td>
               {edit && <td className={td} />}
@@ -175,7 +181,7 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals,
               className={`font-bold ${result.negative ? 'text-[var(--color-status-danger)]' : ''}`}
             >
               <td className={td} colSpan={2}>
-                Net Assessed Loss{result.negative ? ' (negative: check deductions)' : ''}
+                <Label k="chain.net" name="Net Assessed Loss label" fallback="Net Assessed Loss" labels={labels} edit={edit} onChange={onLabels} />{result.negative ? ' (negative: check deductions)' : ''}
               </td>
               <td className={`${td} ${moneyCls}`}>
                 <TypedFigure label="Net Assessed Loss" typed={totals?.net} calc={result.netCalc} edit={edit} onType={typeTotal('net')} />

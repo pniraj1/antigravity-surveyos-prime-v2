@@ -7,7 +7,7 @@ import { HeaderTable } from './HeaderTable';
 import { SectionBlock } from './SectionBlock';
 import { LineItemsTable } from './LineItemsTable';
 import { ChainTable } from './ChainTable';
-import { TextButton, cellInput, removeAt, replaceAt, swap } from './ui';
+import { Label, TextButton, cellInput, removeAt, replaceAt, swap } from './ui';
 
 // Pure: props only. Task 9 renders this same component with mode="print" via renderToStaticMarkup.
 export interface ReportPageProps {
@@ -27,6 +27,7 @@ const ENDINGS: { value: ClaimEnding; label: string }[] = [
 export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) {
   const edit = mode === 'edit';
   const update = (patch: Partial<NonMotorClaim>) => onChange?.({ ...claim, ...patch });
+  const onLabels = (labels: Record<string, string>) => update({ labels });
 
   const hiddenByEnding = (s: ReportSection) => claim.ending === 'withdrawn' && s.money;
   const visible = claim.sections
@@ -53,16 +54,19 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
           )}
         </div>
       )}
-      <LineItemsTable lines={claim.lineItems} totals={claim.totalOverrides} edit={edit}
-        onChange={(lineItems) => update({ lineItems })} onTotals={(totalOverrides) => update({ totalOverrides })} />
+      <LineItemsTable lines={claim.lineItems} totals={claim.totalOverrides} labels={claim.labels} edit={edit}
+        onChange={(lineItems) => update({ lineItems })} onTotals={(totalOverrides) => update({ totalOverrides })}
+        onLabels={onLabels} />
       <ChainTable
         lines={claim.lineItems}
         chain={claim.chain}
         grossAfterStepId={claim.grossAfterStepId}
         sumInsured={claim.sumInsured}
         totals={claim.totalOverrides}
+        labels={claim.labels}
         edit={edit}
         onChange={update}
+        onLabels={onLabels}
       />
     </>
   );
@@ -75,7 +79,10 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
         }`}
       >
         <div dangerouslySetInnerHTML={{ __html: getSurveyorHeader(profile) }} />
-        <h1 className="my-3 text-center text-base font-bold uppercase">Final Survey Report</h1>
+        <h1 className="my-3 text-center text-base font-bold uppercase">
+          <Label k="title" name="Report heading" fallback="Final Survey Report" labels={claim.labels} edit={edit}
+            onChange={onLabels} className="text-center text-base font-bold uppercase" />
+        </h1>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <div className="flex items-center gap-2">

@@ -49,7 +49,7 @@ const setValue = async (el: HTMLInputElement | HTMLSelectElement, value: string)
   });
 };
 const net = () => container.querySelector('[data-testid="net-row"]') as HTMLElement;
-const row = (text: string) => Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes(text)) as HTMLElement;
+const row = (text: string) => Array.from(container.querySelectorAll('tr')).find((r) => shown(r).includes(text)) as HTMLElement; // labels are boxes in edit mode
 /** What a row shows: its text, plus the typed or calculated figure of any box in it. */
 const shown = (el: Element) =>
   `${el.textContent} ${Array.from(el.querySelectorAll('input')).map((i) => i.value || i.placeholder).join(' ')}`;
@@ -77,7 +77,7 @@ describe('ReportPage edit mode', () => {
     await mount(claim);
     const lockedLabels = claim.header.filter((f) => f.locked).map((f) => f.label);
     expect(lockedLabels).toHaveLength(23);
-    const rowHeads = Array.from(container.querySelectorAll('th[scope="row"]')).map((t) => t.textContent);
+    const rowHeads = Array.from(container.querySelectorAll('th[scope="row"]')).map((t) => t.querySelector('input')?.value ?? t.textContent);
     expect(rowHeads.slice(0, 23)).toEqual(lockedLabels);
     const titles = Array.from(container.querySelectorAll('input[aria-label="Section title"]')).map((i) => (i as HTMLInputElement).value);
     expect(titles).toEqual(claim.sections.map((s) => s.title));
@@ -93,7 +93,7 @@ describe('ReportPage edit mode', () => {
 
   it('moving the marker changes the Gross Assessed Loss figure', async () => {
     await mount(base());
-    const gross = () => Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes('Gross Assessed Loss'))!;
+    const gross = () => row('Gross Assessed Loss');
     expect(shown(gross())).toContain('2,20,000');
     await setValue(byLabel('Gross Assessed Loss position'), '');
     expect(shown(gross())).toContain('2,00,000');
@@ -149,7 +149,7 @@ describe('ReportPage numbers and layout', () => {
 
   it.each(['edit', 'print'] as const)('gross amount sits in the same column as net (%s)', async (mode) => {
     await mount(base(), mode);
-    const gross = Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes('Gross Assessed Loss'))!;
+    const gross = row('Gross Assessed Loss');
     const idx = (tr: Element) => Array.from(tr.children).findIndex((td) => /\d/.test(shown(td)));
     expect(idx(gross)).toBe(idx(net()));
     expect(gross.children.length).toBe(net().children.length);
@@ -301,7 +301,7 @@ describe('ReportPage typed figures', () => {
     await setValue(byLabel('Assessed total'), '100000');
     const moneyRow = row('Total of line items (assessed)');
     expect(moneyRow.textContent).toContain('1,00,000');
-    expect(moneyRow.querySelector('input')).toBeNull();
+    expect(moneyRow.querySelector('input[inputmode="decimal"]')).toBeNull(); // no figure box
     expect(shown(net())).toContain('1,10,000');
     expect(calcButton('Assessed total')!.textContent).toBe('use calculated 2,00,000');
     await setValue(byLabel('Claimed total'), '300000');
@@ -339,7 +339,7 @@ describe('ReportPage typed figures', () => {
 
   it('has no Gross box with no gross step', async () => {
     await mount({ ...base(), grossAfterStepId: null });
-    expect(row('Gross Assessed Loss').querySelector('input')).toBeNull();
+    expect(row('Gross Assessed Loss').querySelector('input[inputmode="decimal"]')).toBeNull();
     expect(row('Gross Assessed Loss').textContent).toContain('2,00,000');
   });
 

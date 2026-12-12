@@ -97,6 +97,7 @@ export interface NonMotorClaim {
   grossAfterStepId: string | null; // null = right after line items
   sumInsured: number;
   totalOverrides?: TotalOverrides;
+  labels?: Record<string, string>;
   fee: FeeBillInput;
   billTo?: BillTo;
   insuredContact?: string;

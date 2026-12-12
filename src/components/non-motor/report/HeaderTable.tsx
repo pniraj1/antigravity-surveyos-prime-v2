@@ -23,7 +23,7 @@ export function HeaderTable({ fields, edit, onChange }: Props) {
                     scope="row"
                     className={`${td} w-2/5 text-left font-semibold ${f.locked ? 'bg-[var(--color-neutral-100)]' : 'bg-[var(--color-neutral-50)]'}`}
                   >
-                    {edit && !f.locked ? (
+                    {edit ? (
                       <input
                         aria-label="Field name"
                         className={cellInput}

@@ -100,6 +100,38 @@ export function TypedFigure({ label, typed, calc, edit, onType }: {
   );
 }
 
+/** An editable fixed heading or row label. Clearing removes the key so print falls back to the default. */
+export function Label({ k, fallback, name, labels, edit, onChange, className }: {
+  k: string;
+  fallback: string;
+  name: string;
+  labels: Record<string, string> | undefined;
+  edit: boolean;
+  onChange?: (next: Record<string, string>) => void;
+  className?: string;
+}) {
+  const text = labels?.[k] ?? fallback;
+  if (!edit) return <>{text}</>;
+  return (
+    <input
+      type="text"
+      aria-label={name}
+      className={className ? `${cellInput} ${className}` : cellInput}
+      value={text}
+      onChange={(e) => {
+        const val = e.target.value;
+        if (val === '') {
+          const next = { ...labels };
+          delete next[k];
+          onChange?.(next);
+        } else {
+          onChange?.({ ...labels, [k]: val });
+        }
+      }}
+    />
+  );
+}
+
 // Immutable array helpers
 export const replaceAt = <T,>(arr: T[], i: number, next: T): T[] => arr.map((x, j) => (j === i ? next : x));
 export const removeAt = <T,>(arr: T[], i: number): T[] => arr.filter((_, j) => j !== i);

@@ -1,14 +1,16 @@
 import { Plus, Trash2 } from 'lucide-react';
 import type { LineItem, TotalOverrides } from '@/types/non-motor';
 import { computeChain } from '@/lib/non-motor/money-chain';
-import { IconButton, NumInput, TextButton, TypedFigure, cellInput, moneyCls, removeAt, replaceAt, td, th } from './ui';
+import { IconButton, Label, NumInput, TextButton, TypedFigure, cellInput, moneyCls, removeAt, replaceAt, td, th } from './ui';
 
 interface Props {
   lines: LineItem[];
   totals: TotalOverrides | undefined;
+  labels?: Record<string, string>;
   edit: boolean;
   onChange: (lines: LineItem[]) => void;
   onTotals: (totals: TotalOverrides) => void;
+  onLabels?: (labels: Record<string, string>) => void;
 }
 
 const fmtNum = (n: number, max: number): string => n.toLocaleString('en-IN', { maximumFractionDigits: max });
@@ -19,7 +21,13 @@ const blankLine = (): LineItem => ({
   assessedQty: 0, assessedRate: 0, assessedAmount: null, remarks: '',
 });
 
-export function LineItemsTable({ lines, totals, edit, onChange, onTotals }: Props) {
+const SUB_COLS: [string, string, string][] = [
+  ['items.qty', 'Qty heading', 'Qty'],
+  ['items.rate', 'Rate heading', 'Rate'],
+  ['items.amount', 'Amount heading', 'Amount (₹)'],
+];
+
+export function LineItemsTable({ lines, totals, labels, edit, onChange, onTotals, onLabels }: Props) {
   const sums = computeChain(lines, [], null, { sumInsured: 0, totals });
 
   const text = (l: LineItem, i: number, key: 'particulars' | 'uom' | 'remarks', label: string) =>
@@ -52,17 +60,21 @@ export function LineItemsTable({ lines, totals, edit, onChange, onTotals }: Prop
         <table className="w-full min-w-[720px] border-collapse">
           <thead>
             <tr>
-              <th rowSpan={2} className={th}>Particulars</th>
-              <th rowSpan={2} className={th}>UOM</th>
-              <th colSpan={3} className={`${th} text-center`}>Claimed</th>
-              <th colSpan={3} className={`${th} text-center`}>Assessed</th>
-              <th rowSpan={2} className={th}>Remarks</th>
+              <th rowSpan={2} className={th}><Label k="items.particulars" name="Particulars heading" fallback="Particulars" labels={labels} edit={edit} onChange={onLabels} /></th>
+              <th rowSpan={2} className={th}><Label k="items.uom" name="UOM heading" fallback="UOM" labels={labels} edit={edit} onChange={onLabels} /></th>
+              <th colSpan={3} className={`${th} text-center`}><Label k="items.claimed" name="Claimed heading" fallback="Claimed" labels={labels} edit={edit} onChange={onLabels} className="text-center" /></th>
+              <th colSpan={3} className={`${th} text-center`}><Label k="items.assessed" name="Assessed heading" fallback="Assessed" labels={labels} edit={edit} onChange={onLabels} className="text-center" /></th>
+              <th rowSpan={2} className={th}><Label k="items.remarks" name="Remarks heading" fallback="Remarks" labels={labels} edit={edit} onChange={onLabels} /></th>
               {edit && <th rowSpan={2} className={th}><span className="sr-only">Remove</span></th>}
             </tr>
             <tr>
-              {['Qty', 'Rate', 'Amount (₹)', 'Qty', 'Rate', 'Amount (₹)'].map((h, k) => (
-                <th key={k} className={`${th} text-right`}>{h}</th>
-              ))}
+              {[0, 1].flatMap((g) =>
+                SUB_COLS.map(([k, name, fallback]) => (
+                  <th key={`${g}-${k}`} className={`${th} text-right`}>
+                    <Label k={k} name={name} fallback={fallback} labels={labels} edit={edit} onChange={onLabels} className="text-right" />
+                  </th>
+                )),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -85,7 +97,7 @@ export function LineItemsTable({ lines, totals, edit, onChange, onTotals }: Prop
               </tr>
             ))}
             <tr className="bg-[var(--color-neutral-100)] font-semibold">
-              <td className={td} colSpan={4}>Total</td>
+              <td className={td} colSpan={4}><Label k="items.total" name="Items total label" fallback="Total" labels={labels} edit={edit} onChange={onLabels} /></td>
               <td className={`${td} ${moneyCls}`}>{total('claimed', sums.claimedLinesCalc, 'Claimed total')}</td>
               <td className={td} colSpan={2} />
               <td className={`${td} ${moneyCls}`}>{total('assessed', sums.assessedLinesCalc, 'Assessed total')}</td>
