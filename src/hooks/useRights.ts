@@ -7,5 +7,6 @@ export function useRights(): Rights {
   const isTeamMember = useAuthStore((s) => s.isTeamMember);
   const member = useAuthStore((s) => s.teamAffiliation);
   const ceiling = useProfileStore((s) => s.profile.allowedModules);
-  return useMemo(() => effectiveRights({ isTeamMember, ceiling, member }), [isTeamMember, ceiling, member]);
+  const invoiceSeries = useProfileStore((s) => s.profile.useInvoiceSeries === true);
+  return useMemo(() => effectiveRights({ isTeamMember, ceiling, member, invoiceSeries }), [isTeamMember, ceiling, member, invoiceSeries]);
 }

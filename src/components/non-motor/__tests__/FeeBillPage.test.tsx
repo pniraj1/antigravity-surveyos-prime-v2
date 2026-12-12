@@ -166,8 +166,10 @@ describe('FeeBillPage', () => {
     });
     it('shows the assign slot in the Invoice No cell while there is no invoice', async () => {
       extraProps.assignSlot = <i data-testid="slot" />;
+      useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, useInvoiceSeries: true } });
       await mount(base());
       expect(container.querySelector('[data-testid="slot"]')).not.toBeNull();
+      useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, useInvoiceSeries: undefined } });
     });
     it('the note prints only when filled', async () => {
       const c = base();
@@ -195,7 +197,16 @@ describe('FeeBillPage', () => {
       ({ ...c, header: c.header.map((f) => (f.key === key ? { ...f, value } : f)) });
 
     it('prints DRAFT without an invoice', () => {
-      expect(render(base(), null)).toContain('DRAFT');
+      expect(feeBillHtml(base(), { ...useProfileStore.getState().profile, useInvoiceSeries: true }, null)).toContain('DRAFT');
+    });
+    it('series off: Bill Ref is the invoice number, dated the report date, no DRAFT', () => {
+      const html = render({ ...base(), reportDate: '2026-11-22' }, null);
+      expect(html).toContain('Bill / Invoice No');
+      expect(html).toContain('R-1');
+      expect(html).toContain('22.11.2026');
+      expect(html).not.toContain('DRAFT');
+      expect(html).not.toContain('Date of Issue');
+      expect(html).not.toContain('Bill Ref');
     });
     it('prints the invoice number, date and bill-to', () => {
       const html = render({ ...base(), billTo: { office: 'IFFCO TOKIO, Vadodara', address: 'Gotri Road, Vadodara 390021', gstin: '24AAACI7573H1ZI' } },

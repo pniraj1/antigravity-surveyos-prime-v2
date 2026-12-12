@@ -272,6 +272,8 @@ export interface SurveyorProfile {
   maxTeamSeats?: number;
   /** Departments the firm's plan includes (admin-only). Missing = all. */
   allowedModules?: AppModule[];
+  /** Firm owner's choice: separate invoice numbers. Absent = off, the report number is the invoice number. */
+  useInvoiceSeries?: boolean;
   /** List of assistant emails authorized to collaborate under this surveyor */
   teamEmails?: string[];
   /** Privacy toggle: hide fee bills, earnings & bank account from team members */

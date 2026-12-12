@@ -496,7 +496,10 @@ export function TabPlaceholder({ tab }: { tab: string }) {
           </div>
           <h3 className="text-base font-medium text-foreground">Access Restricted</h3>
           <p className="text-xs text-muted-foreground max-w-sm mt-1.5 leading-relaxed">
-            {noInvoicing ? 'Invoicing is not part of your plan.' : 'Invoices are restricted to the primary surveyor.'}
+            {!noInvoicing ? 'Invoices are restricted to the primary surveyor.'
+              : (profile.allowedModules?.includes('invoicing') ?? true) && !profile.useInvoiceSeries
+                ? 'Separate invoice numbers are switched off. Turn them on in Profile.'
+                : 'Invoicing is not part of your plan.'}
           </p>
         </div>
       );

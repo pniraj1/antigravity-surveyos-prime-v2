@@ -16,11 +16,18 @@ export interface Rights {
   seesEarnings: boolean;
 }
 
+/** Separate invoice numbers: the firm turned them on and the plan includes invoicing. */
+export function usesInvoiceSeries(p: { useInvoiceSeries?: boolean; allowedModules?: AppModule[] }): boolean {
+  return p.useInvoiceSeries === true && (p.allowedModules?.includes('invoicing') ?? true);
+}
+
 /** Owner: the firm's ceiling, invoice and earnings rights on. Staff: team_members doc cut to the ceiling. */
-export function effectiveRights(a: { isTeamMember: boolean; ceiling?: AppModule[]; member?: TeamRights | null }): Rights {
+export function effectiveRights(a: { isTeamMember: boolean; ceiling?: AppModule[]; member?: TeamRights | null; invoiceSeries?: boolean }): Rights {
   const ceiling = a.ceiling ? ALL_MODULES.filter((m) => a.ceiling!.includes(m)) : ALL_MODULES;
   const m = a.isTeamMember ? a.member ?? {} : {};
-  const modules = m.modules ? ceiling.filter((x) => m.modules!.includes(x)) : ceiling;
+  const own = m.modules ? ceiling.filter((x) => m.modules!.includes(x)) : ceiling;
+  // Only an explicit false: callers that do not know the firm's choice keep invoicing.
+  const modules = a.invoiceSeries === false ? own.filter((x) => x !== 'invoicing') : own;
   const invoicing = modules.includes('invoicing');
   const canAssignInvoice = invoicing && (m.canAssignInvoice ?? true);
   return {

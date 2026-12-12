@@ -18,6 +18,7 @@ import type { InvoiceAmounts, InvoiceDoc } from '@/types/invoice';
 import { escapeHtml, formatDateDMY, formatSurveyDateTime, fa, numberToWords, getSurveyorHeader, getSigBlock } from './report-utils';
 import { buildPrintShell, footerFromProfile, openPrintWindow } from './print-shell';
 import { saveReportToClaimFolder, spotFeeBillFileName } from './auto-file-report';
+import { usesInvoiceSeries } from '@/lib/rights/rights';
 import { promptForPrintedPdf } from '@/lib/documents/print-followup';
 
 /** Every figure of the motor fee bill, computed once for the printed bill and the invoice. */
@@ -152,6 +153,9 @@ export function buildSpotFeeBillHTML(
        </div>`
     : '';
 
+  // Off the invoice series, the report number doubles as the invoice number.
+  const numbered = !!invoice || usesInvoiceSeries(profile ?? {});
+
   // ── Table style shorthands ────────────────────────────────────────────────
   const td    = 'padding:4px 7px;border:0.4pt solid #bbb;font-size:9pt;';
   const tdKey = `${td}color:#555;width:30%;`;
@@ -171,13 +175,13 @@ export function buildSpotFeeBillHTML(
     <td style="${td}font-weight:600;text-align:right;">${billDate}</td>
   </tr>
   <tr>
-    <td style="${tdKey}">Report No.</td>
+    <td style="${tdKey}">${numbered ? 'Report No.' : 'Report / Invoice No.'}</td>
     <td style="${td}" colspan="5">${reportNo}</td>
-  </tr>
+  </tr>${numbered ? `
   <tr>
     <td style="${tdKey}">Invoice No.</td>
     <td style="${td}font-weight:600;" colspan="5">${invoice ? escapeHtml(invoice.number) : 'DRAFT'}</td>
-  </tr>
+  </tr>` : ''}
   <tr>
     <td style="${tdKey}">Policy No.</td>
     <td style="${td}font-family:monospace;" colspan="2">${policy.policyNumber || '—'}</td>

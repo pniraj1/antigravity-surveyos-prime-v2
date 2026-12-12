@@ -102,13 +102,16 @@ describe('InvoicePanel', () => {
     expect(button('Cancel')).toBeUndefined();
   });
 
-  it('without the invoicing module the panel renders nothing', () => {
+  it('without the invoicing module only Invoice To is left', () => {
+    watching([liveInv]);
+    rightsMock.value = { ...rightsMock.value, modules: ['motor'], canAssignInvoice: false, canCancelInvoice: false };
     render();
-    expect(container.querySelector('section')).not.toBeNull();
-    act(() => root.unmount()); root = createRoot(container);
-    rightsMock.value = { ...rightsMock.value, modules: ['motor'] };
-    render();
-    expect(container.innerHTML).toBe('');
+    for (const l of ['Office', 'GSTIN', 'Address']) expect(container.querySelector(`[aria-label="${l}"]`), l).not.toBeNull();
+    expect(container.querySelector('h2')!.textContent).toBe('Invoice To');
+    expect(button('Assign invoice number')).toBeUndefined();
+    expect(container.textContent).not.toContain("This claim's invoices");
+    expect(container.textContent).not.toContain("You can't assign");
+    expect(container.textContent).not.toContain(liveInv.number);
   });
 
   it('cancel with prompt null does nothing', async () => {

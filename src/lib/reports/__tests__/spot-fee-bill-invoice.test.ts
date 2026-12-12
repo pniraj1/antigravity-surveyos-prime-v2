@@ -14,7 +14,19 @@ const inv = { number: 'DIS/26-27/900', date: '2026-12-01', status: 'issued' } as
 
 describe('motor fee bill invoice', () => {
   it('no invoice -> DRAFT row', () => {
-    expect(buildSpotFeeBillHTML(claim, profile)).toMatch(/Invoice No\.[\s\S]*DRAFT/);
+    expect(buildSpotFeeBillHTML(claim, { ...profile, useInvoiceSeries: true })).toMatch(/Invoice No\.[\s\S]*DRAFT/);
+  });
+  it('series off -> one Report / Invoice No. row, no DRAFT', () => {
+    const html = buildSpotFeeBillHTML(claim, profile);
+    expect(html).toContain('Report / Invoice No.');
+    expect(html).toContain('R-1');
+    expect(html).not.toContain('DRAFT');
+    expect(html).not.toMatch(/>Invoice No\.</);
+  });
+  it('series off but invoice issued -> still prints it', () => {
+    const html = buildSpotFeeBillHTML(claim, profile, inv);
+    expect(html).toContain('DIS/26-27/900');
+    expect(html).not.toContain('Report / Invoice No.');
   });
   it('invoice -> number and its date', () => {
     const html = buildSpotFeeBillHTML(claim, profile, inv);

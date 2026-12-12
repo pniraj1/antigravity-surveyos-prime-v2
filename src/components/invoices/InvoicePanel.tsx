@@ -184,18 +184,19 @@ export function InvoicePanel(props: InvoiceAssignProps) {
   const set = (k: keyof BillTo) => (e: { target: { value: string } }) => onBillTo({ ...billTo, [k]: e.target.value });
   const gstinBad = !!billTo.gstin.trim() && !gstinLooksValid(billTo.gstin);
 
-  if (!rights.modules.includes('invoicing')) return null;
+  // Without invoicing only the Invoice To stays: it says whom you bill, not how you number.
+  const invoicing = rights.modules.includes('invoicing');
 
   return (
     <section aria-label="Invoice" className="overflow-hidden rounded-2xl border border-border bg-card">
       <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3" style={{ background: 'var(--color-neutral-50)' }}>
         <div className="flex items-center gap-2">
           <ReceiptText size={16} className="text-primary" aria-hidden />
-          <h2 className="text-sm font-semibold text-foreground">Invoice</h2>
+          <h2 className="text-sm font-semibold text-foreground">{invoicing ? 'Invoice' : 'Invoice To'}</h2>
         </div>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${live ? 'bg-primary/10 text-primary' : 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]'}`}>
+        {invoicing && <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${live ? 'bg-primary/10 text-primary' : 'bg-[var(--color-neutral-100)] text-[var(--color-neutral-600)]'}`}>
           {live ? live.number : 'No number yet'}
-        </span>
+        </span>}
       </header>
 
       <div className="space-y-5 p-5">
@@ -216,9 +217,9 @@ export function InvoicePanel(props: InvoiceAssignProps) {
           </div>
         </fieldset>
 
-        <AssignControl a={a} />
+        {invoicing && <AssignControl a={a} />}
 
-        <InvoiceList a={a} />
+        {invoicing && <InvoiceList a={a} />}
       </div>
     </section>
   );

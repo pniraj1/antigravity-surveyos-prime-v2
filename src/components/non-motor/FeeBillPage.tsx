@@ -4,9 +4,10 @@ import type { NonMotorClaim, FeeBillInput, FeeExtraLine } from '@/types/non-moto
 import type { BillTo } from '@/types/invoice';
 import type { SurveyorProfile } from '@/types/vehicle';
 import type { InvoiceDoc } from '@/types/invoice';
-import { getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
+import { formatDateDMY, getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
 import { GIPSA_FALLBACK_SCHEDULE, buildFeeBill, computeGipsaFee } from '@/lib/non-motor/fee-bill';
 import { gstinLooksValid } from '@/lib/invoices/invoice-rules';
+import { usesInvoiceSeries } from '@/lib/rights/rights';
 import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
 import { IconButton, NumInput, TextButton, cellInput, moneyCls, removeAt, replaceAt } from './report/ui';
 
@@ -44,15 +45,24 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
   const basis = marine
     ? `${claim.fee.visits} visits × ₹${formatRupees(schedule.marinePerVisit)} per visit`
     : `₹${formatRupees(gross)}`;
+  // Off the invoice series, the Bill Ref doubles as the invoice number.
+  const numbered = !!invoice || usesInvoiceSeries(profile);
   // Pairs read across: left label/value, right label/value.
   const meta: [string, ReactNode][] = [
-    ['Invoice No', invoice?.number ?? (edit && assignSlot ? assignSlot : 'DRAFT')],
-    ['Date of Issue', invoice ? dmy(invoice.date) : '—'],
+    ...(numbered
+      ? [
+          ['Invoice No', invoice?.number ?? (edit && assignSlot ? assignSlot : 'DRAFT')],
+          ['Date of Issue', invoice ? dmy(invoice.date) : '—'],
+        ]
+      : [
+          ['Bill / Invoice No', claim.ourRef || '—'],
+          ['Date', claim.reportDate ? formatDateDMY(claim.reportDate) : '—'],
+        ]) as [string, ReactNode][],
     ['Claim No', head('claimNo') || '—'],
     ['Policy No', head('certificatePolicyNo') || '—'],
     ['Date of Loss', headDate('dateOfLoss')],
     ['Date of Survey', headDate('datePlaceOfSurvey')],
-    ['Bill Ref', claim.ourRef || '—'],
+    ...(numbered ? [['Bill Ref', claim.ourRef || '—'] as [string, ReactNode]] : []),
     [marine ? 'Basis' : 'Gross assessed loss', basis],
   ];
   const bank: [string, string | undefined][] = [
@@ -112,7 +122,7 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
         <div className="my-4 border-y-2 border-[var(--color-neutral-900)] py-2 text-center">
           <h1 className="text-base font-bold uppercase tracking-wide">Professional Fee Bill Cum Advance Receipt</h1>
           <p className="text-xs text-[var(--color-neutral-600)]">
-            SAC 997162{!invoice && <span className="ml-2 rounded border border-[var(--color-neutral-400)] px-1.5 font-semibold tracking-widest">DRAFT</span>}
+            SAC 997162{numbered && !invoice && <span className="ml-2 rounded border border-[var(--color-neutral-400)] px-1.5 font-semibold tracking-widest">DRAFT</span>}
           </p>
         </div>
 
