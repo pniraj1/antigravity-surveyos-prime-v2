@@ -58,6 +58,11 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.useRealTimers(); vi.clearAllMocks(); });
 
 describe('ReportPage edit mode', () => {
+  it('prints a figure the surveyor typed over the sum', async () => {
+    await mount({ ...base(), totalOverrides: { net: 123456 } }, 'print');
+    expect(net().textContent).toContain('1,23,456');
+  });
+
   it('renders 23 locked header labels and 16 section titles in template order', async () => {
     const claim = base();
     await mount(claim);

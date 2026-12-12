@@ -59,6 +59,7 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
         chain={claim.chain}
         grossAfterStepId={claim.grossAfterStepId}
         sumInsured={claim.sumInsured}
+        totals={claim.totalOverrides}
         edit={edit}
         onChange={update}
       />

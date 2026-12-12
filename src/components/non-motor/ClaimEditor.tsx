@@ -80,7 +80,7 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
   const { live } = useClaimInvoices(claimId);
 
   const billFor = (c: NonMotorClaim) => {
-    const gross = computeChain(c.lineItems, c.chain, c.grossAfterStepId, { sumInsured: c.sumInsured }).grossAssessed;
+    const gross = computeChain(c.lineItems, c.chain, c.grossAfterStepId, { sumInsured: c.sumInsured, totals: c.totalOverrides }).grossAssessed;
     return buildFeeBill(c.department, gross, c.fee, profile.nonMotorFeeSchedule ?? GIPSA_FALLBACK_SCHEDULE);
   };
 

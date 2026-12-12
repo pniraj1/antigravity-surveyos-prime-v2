@@ -35,7 +35,7 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
   const edit = mode === 'edit';
   const setFee = (patch: Partial<FeeBillInput>) => onChange?.({ ...claim, fee: { ...claim.fee, ...patch } });
   const schedule = profile.nonMotorFeeSchedule ?? GIPSA_FALLBACK_SCHEDULE;
-  const gross = computeChain(claim.lineItems, claim.chain, claim.grossAfterStepId, { sumInsured: claim.sumInsured }).grossAssessed;
+  const gross = computeChain(claim.lineItems, claim.chain, claim.grossAfterStepId, { sumInsured: claim.sumInsured, totals: claim.totalOverrides }).grossAssessed;
   const bill = buildFeeBill(claim.department, gross, claim.fee, schedule);
   const marine = claim.department === 'marine';
 

@@ -90,6 +90,12 @@ describe('claimedTotal', () => {
       ),
     ).toBe(110);
   });
+  it('returns the typed claimed total, even a 0 or with no items', () => {
+    const typed = (claimed: number, lineItems: unknown[]) =>
+      claimedTotal({ lineItems, totalOverrides: { claimed } } as unknown as NonMotorClaim);
+    expect(typed(500, [{ claimedAmount: 100, claimedQty: 0, claimedRate: 0 }])).toBe(500);
+    expect(typed(0, [])).toBe(0);
+  });
 });
 
 describe('checkSection hardening', () => {

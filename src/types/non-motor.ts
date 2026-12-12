@@ -30,7 +30,10 @@ export interface LineItem {
   remarks: string;
 }
 
-export type ChainStep =
+/** Figures the surveyor typed over the program's sums. Absent/null = calculated. */
+export interface TotalOverrides { claimed?: number | null; assessed?: number | null; gross?: number | null; net?: number | null }
+
+export type ChainStep = (
   | { id: string; kind: 'add-pct'; label: string; pct: number; reason: string }
   | { id: string; kind: 'deduct-pct'; label: string; pct: number; reason: string }
   | { id: string; kind: 'deduct-amount'; label: string; amount: number; reason: string }
@@ -44,7 +47,8 @@ export type ChainStep =
       of: 'running' | 'sumInsured' | 'base';
       base: number | null;
       min: number | null;
-    };
+    }
+) & { override?: number | null }; // typed step amount; the kind decides the sign
 
 export interface FeeExtraLine { label: string; amount: number }
 
@@ -92,6 +96,7 @@ export interface NonMotorClaim {
   chain: ChainStep[];
   grossAfterStepId: string | null; // null = right after line items
   sumInsured: number;
+  totalOverrides?: TotalOverrides;
   fee: FeeBillInput;
   billTo?: BillTo;
   insuredContact?: string;

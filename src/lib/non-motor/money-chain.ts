@@ -1,4 +1,4 @@
-import type { LineItem, ChainStep } from '../../types/non-motor';
+import type { LineItem, ChainStep, TotalOverrides } from '../../types/non-motor';
 
 export function toNumber(raw: unknown): number {
   // "Rs." carries a dot, so drop it first; then keep only digits, '.' and '-'.
@@ -12,10 +12,15 @@ export function lineAmount(qty: number, rate: number, override: number | null): 
 
 export const formatRupees = (n: number): string => (Math.round(n) || 0).toLocaleString('en-IN');
 
-export interface ChainRow { stepId: string; label: string; reason: string; amount: number; running: number }
+// *Calc is what the program would say for that figure; the plain name is what is used (typed, else calc).
+export interface ChainRow { stepId: string; label: string; reason: string; amount: number; calc: number; running: number }
 export interface ChainResult {
-  claimedTotal: number; assessedLinesTotal: number;
-  rows: ChainRow[]; grossAssessed: number; net: number; negative: boolean;
+  claimedLinesTotal: number; claimedLinesCalc: number;
+  claimedTotal: number; // claimedLinesTotal plus the loading steps up to the gross point
+  assessedLinesTotal: number; assessedLinesCalc: number;
+  rows: ChainRow[];
+  grossAssessed: number; grossCalc: number;
+  net: number; netCalc: number; negative: boolean;
 }
 
 function stepAmount(step: ChainStep, running: number, sumInsured: number): number {
@@ -33,26 +38,40 @@ function stepAmount(step: ChainStep, running: number, sumInsured: number): numbe
 
 export function computeChain(
   lines: LineItem[], steps: ChainStep[], grossAfterStepId: string | null,
-  ctx: { sumInsured: number },
+  ctx: { sumInsured: number; totals: TotalOverrides | undefined },
 ): ChainResult {
   const sum = (f: (l: LineItem) => number) => lines.reduce((t, l) => t + f(l), 0);
-  const claimedLines = sum((l) => lineAmount(l.claimedQty, l.claimedRate, l.claimedAmount));
-  const assessedLinesTotal = sum((l) => lineAmount(l.assessedQty, l.assessedRate, l.assessedAmount));
+  const claimedLinesCalc = sum((l) => lineAmount(l.claimedQty, l.claimedRate, l.claimedAmount));
+  const assessedLinesCalc = sum((l) => lineAmount(l.assessedQty, l.assessedRate, l.assessedAmount));
+  const claimedLinesTotal = ctx.totals?.claimed ?? claimedLinesCalc;
+  const assessedLinesTotal = ctx.totals?.assessed ?? assessedLinesCalc;
 
   const markerIdx = grossAfterStepId == null ? -1 : steps.findIndex((s) => s.id === grossAfterStepId);
   let running = assessedLinesTotal;
-  let claimedTotal = claimedLines;
+  let claimedTotal = claimedLinesTotal;
   let grossAssessed = assessedLinesTotal;
+  let grossCalc = assessedLinesTotal;
   const rows: ChainRow[] = [];
 
   steps.forEach((step, i) => {
-    const amount = stepAmount(step, running, ctx.sumInsured);
+    const calc = stepAmount(step, running, ctx.sumInsured);
+    const sign = step.kind === 'add-pct' ? 1 : -1;
+    const amount = step.override != null ? sign * Math.abs(step.override) : calc;
     running += amount;
-    rows.push({ stepId: step.id, label: step.label, reason: step.reason, amount, running });
+    rows.push({ stepId: step.id, label: step.label, reason: step.reason, amount, calc, running });
     // claimed column compounds only add-pct steps up to the marker (BOV loading), by design
     if (i <= markerIdx && step.kind === 'add-pct') claimedTotal += (claimedTotal * step.pct) / 100;
-    if (i === markerIdx) grossAssessed = running;
+    if (i === markerIdx) {
+      // a typed gross restarts the running total; with no gross step it is ignored
+      grossCalc = running;
+      running = ctx.totals?.gross ?? running;
+      grossAssessed = running;
+    }
   });
 
-  return { claimedTotal, assessedLinesTotal, rows, grossAssessed, net: running, negative: running < 0 };
+  const net = ctx.totals?.net ?? running;
+  return {
+    claimedLinesTotal, claimedLinesCalc, claimedTotal, assessedLinesTotal, assessedLinesCalc,
+    rows, grossAssessed, grossCalc, net, netCalc: running, negative: net < 0,
+  };
 }

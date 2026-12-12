@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import type { ChainStep, LineItem } from '@/types/non-motor';
+import type { ChainStep, LineItem, TotalOverrides } from '@/types/non-motor';
 import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
 import {
   IconButton, NumInput, cellInput, moneyCls, reasonNeeded, removeAt, replaceAt, swap, td, th,
@@ -10,6 +10,7 @@ interface Props {
   chain: ChainStep[];
   grossAfterStepId: string | null;
   sumInsured: number;
+  totals: TotalOverrides | undefined;
   edit: boolean;
   onChange: (next: { chain: ChainStep[]; grossAfterStepId: string | null }) => void;
 }
@@ -42,8 +43,8 @@ function newStep(kind: ChainStep['kind']): ChainStep {
   }
 }
 
-export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, edit, onChange }: Props) {
-  const result = computeChain(lines, chain, grossAfterStepId, { sumInsured });
+export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals, edit, onChange }: Props) {
+  const result = computeChain(lines, chain, grossAfterStepId, { sumInsured, totals });
   const markerFound = grossAfterStepId != null && chain.some((s) => s.id === grossAfterStepId);
   const emit = (c: ChainStep[], g: string | null = grossAfterStepId) => onChange({ chain: c, grossAfterStepId: g });
 

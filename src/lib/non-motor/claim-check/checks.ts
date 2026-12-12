@@ -1,5 +1,6 @@
 import type { NonMotorClaim, SiteNotes } from '@/types/non-motor';
 import type { DraftSentence, Fact } from './types';
+import { computeChain } from '../money-chain';
 
 interface CheckSectionContext {
   sectionKey: string;
@@ -201,10 +202,9 @@ export function checkSection(
 }
 
 export function claimedTotal(claim: NonMotorClaim): number | null {
-  const items = claim?.lineItems;
-  if (!Array.isArray(items) || items.length === 0) return null;
-  return items.reduce(
-    (sum, item) => sum + (item.claimedAmount ?? item.claimedQty * item.claimedRate),
-    0,
-  );
+  const items = Array.isArray(claim?.lineItems) ? claim.lineItems : [];
+  const totals = claim?.totalOverrides;
+  // a typed figure counts even when there are no line items
+  if (items.length === 0 && totals?.claimed == null) return null;
+  return computeChain(items, [], null, { sumInsured: 0, totals }).claimedLinesTotal;
 }

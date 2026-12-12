@@ -48,6 +48,11 @@ beforeEach(() => { delete extraProps.onBillTo; delete extraProps.onSaveCharge; d
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('FeeBillPage', () => {
+  it('the gross on the bill follows a figure typed over the sum', async () => {
+    await mount({ ...base(), department: 'fire', grossAfterStepId: null, totalOverrides: { assessed: 123456 } }, 'print');
+    expect(container.querySelector('[data-testid="gross"]')!.textContent).toContain('1,23,456');
+  });
+
   it('Marine with CGST+SGST shows 10,700, two 963 and total 12,626', async () => {
     await mount(base());
     expect(cells('10,700')).toHaveLength(1);
