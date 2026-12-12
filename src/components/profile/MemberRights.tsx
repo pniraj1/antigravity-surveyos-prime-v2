@@ -4,10 +4,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
 import { db } from '@/lib/firebase/config';
+import { useProfileStore } from '@/stores/profile-store';
 import { MODULE_LABELS } from '@/components/admin/AllowedModulesControl';
 import {
   ALL_MODULES,
   effectiveRights,
+  usesInvoiceSeries,
   type AppModule,
   type TeamRights,
 } from '@/lib/rights/rights';
@@ -25,6 +27,8 @@ const SWITCHES: [Field, string][] = [
 ];
 
 export function MemberRights({ email, ceiling }: MemberRightsProps) {
+  const profile = useProfileStore((s) => s.profile);
+  const invoiceSeriesOn = usesInvoiceSeries(profile);
   const [member, setMember] = useState<TeamRights | null>(null);
   const busy = useRef(false);
   const [failed, setFailed] = useState(false);
@@ -87,14 +91,18 @@ export function MemberRights({ email, ceiling }: MemberRightsProps) {
   return (
     <div className="mt-2 space-y-1">
       <div className="flex flex-wrap items-center gap-x-3">
-        {offered.map((m) => (
-          <label key={m} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-foreground">
-            <input type="checkbox" checked={rights.modules.includes(m)} onChange={() => toggleModule(m)} />
-            {MODULE_LABELS[m]}
-          </label>
-        ))}
+        {offered
+          .filter((m) => invoiceSeriesOn || m !== 'invoicing')
+          .map((m) => (
+            <label key={m} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-foreground">
+              <input type="checkbox" checked={rights.modules.includes(m)} onChange={() => toggleModule(m)} />
+              {MODULE_LABELS[m]}
+            </label>
+          ))}
       </div>
-      {SWITCHES.map(([field, label]) => {
+      {SWITCHES
+        .filter(([field]) => invoiceSeriesOn || (field !== 'canAssignInvoice' && field !== 'canCancelInvoice'))
+        .map(([field, label]) => {
         const on = rights[field];
         const locked = noInvoicing && field !== 'seesEarnings';
         return (

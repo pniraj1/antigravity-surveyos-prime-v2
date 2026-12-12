@@ -17,6 +17,7 @@ vi.mock('@/lib/firebase/config', () => ({ db: {} }));
 vi.mock('sonner', () => ({ toast: { error: toastError } }));
 
 import { MemberRights } from '../MemberRights';
+import { useProfileStore } from '@/stores/profile-store';
 import type { AppModule } from '@/lib/rights/rights';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,6 +36,8 @@ async function mount(ceiling?: AppModule[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useProfileStore.getState().resetProfile();
+  useProfileStore.getState().updateProfile({ useInvoiceSeries: true });
   setDoc.mockResolvedValue(undefined);
   getDoc.mockResolvedValue(snap({}));
   container = document.createElement('div');
@@ -130,5 +133,19 @@ describe('MemberRights', () => {
     await mount();
     expect(container.textContent).toContain('No rights record');
     expect(container.querySelector('[role="switch"]')).toBeNull();
+  });
+
+  it('hides invoice switches and Invoicing when useInvoiceSeries is false, while keeping invoicing in saved modules', async () => {
+    useProfileStore.getState().updateProfile({ useInvoiceSeries: false });
+    await mount(['fire', 'invoicing']);
+    expect(sw('Assign invoice numbers')).toBeNull();
+    expect(sw('Cancel invoices')).toBeNull();
+    expect(sw('Sees fees and earnings')).toBeTruthy();
+    expect(container.textContent).not.toContain('Invoicing');
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    const fire = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { fire.click(); });
+    expect(setDoc).toHaveBeenCalledWith(
+      expect.anything(), { modules: ['invoicing'] }, { merge: true });
   });
 });

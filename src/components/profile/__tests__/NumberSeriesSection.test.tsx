@@ -13,6 +13,7 @@ vi.mock('@/lib/numbering/counter', () => ({
 import { toast } from 'sonner';
 import { peekNextNumber, setNextNumber } from '@/lib/numbering/counter';
 import { useAuthStore } from '@/stores/auth-store';
+import { useProfileStore } from '@/stores/profile-store';
 import { NumberSeriesSection } from '../NumberSeriesSection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,6 +22,8 @@ let container: HTMLDivElement;
 let root: Root;
 const input = (name: string) => container.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement;
 const save = (name: string) => container.querySelector(`button[aria-label="Save ${name}"]`) as HTMLButtonElement;
+const radio = (name: string) =>
+  Array.from(container.querySelectorAll('label')).find(l => l.textContent?.includes(name))?.querySelector('input[type="radio"]') as HTMLInputElement;
 const FINAL = 'Next final report no.';
 
 async function type(el: HTMLInputElement, v: string) {
@@ -39,7 +42,8 @@ async function mount() {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  useAuthStore.setState({ activeWorkspaceUid: 'ownerA' } as never);
+  useProfileStore.getState().resetProfile();
+  useAuthStore.setState({ activeWorkspaceUid: 'ownerA', isTeamMember: false } as never);
   vi.mocked(peekNextNumber).mockImplementation(async (_d, _u, s) => (s === 'report-final' ? 'FIN/2026/046' : 'SPO/2026/012'));
   vi.mocked(setNextNumber).mockResolvedValue(undefined);
   await mount();
@@ -85,6 +89,32 @@ describe('NumberSeriesSection', () => {
     vi.mocked(setNextNumber).mockRejectedValue(new Error('offline'));
     await act(async () => { save(FINAL).click(); });
     expect(toast.error).toHaveBeenCalledWith('Needs a connection to save');
+  });
+
+  it('defaults to Same as the report number checked', () => {
+    expect(radio('Same as the report number').checked).toBe(true);
+    expect(radio('Separate invoice series').checked).toBe(false);
+  });
+
+  it('clicking Separate invoice series sets useInvoiceSeries true', async () => {
+    await act(async () => { radio('Separate invoice series').click(); });
+    expect(useProfileStore.getState().profile.useInvoiceSeries).toBe(true);
+    expect(radio('Separate invoice series').checked).toBe(true);
+    expect(radio('Same as the report number').checked).toBe(false);
+  });
+
+  it('hides the invoice series radio group for team members', async () => {
+    await act(async () => { useAuthStore.setState({ isTeamMember: true } as never); });
+    expect(container.querySelector('fieldset')).toBeNull();
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+  });
+
+  it('disables Separate invoice series when invoicing is not in allowedModules', async () => {
+    await act(async () => {
+      useProfileStore.setState(s => ({ profile: { ...s.profile, allowedModules: ['motor'] } }));
+    });
+    expect(radio('Separate invoice series').disabled).toBe(true);
+    expect(container.textContent).toContain('Not in your plan');
   });
 });
 

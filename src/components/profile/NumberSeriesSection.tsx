@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { peekNextNumber, setNextNumber } from '@/lib/numbering/counter';
 import { incrementReportNo, restartNumber, seedFor, type Series } from '@/lib/numbering/next-number';
+import { usesInvoiceSeries } from '@/lib/rights/rights';
 
 const ROWS: { series: Series; label: string }[] = [
   { series: 'report-spot', label: 'Next spot report no.' },
@@ -68,15 +69,62 @@ function SeriesRow({ series, label }: { series: Series; label: string }) {
 }
 
 export function NumberSeriesSection() {
+  const isTeamMember = useAuthStore(s => s.isTeamMember);
+  const profile = useProfileStore(s => s.profile);
+  const updateProfile = useProfileStore(s => s.updateProfile);
+  const separate = usesInvoiceSeries(profile);
+  const invoicingAllowed = !profile.allowedModules || profile.allowedModules.includes('invoicing');
+
   return (
-    <div className="rounded-2xl overflow-hidden bg-card border border-border">
+    <div id="invoice-numbers" className="scroll-mt-6 rounded-2xl overflow-hidden bg-card border border-border">
       <div className="px-6 py-4 flex items-center gap-2 border-b border-border" style={{ background: 'var(--color-neutral-100)' }}>
         <Hash size={14} className="text-primary" />
-        <span className="text-sm font-medium text-foreground">Next number</span>
+        <span className="text-sm font-medium text-foreground">Report & invoice numbers</span>
       </div>
       <div className="p-5 space-y-4">
         {ROWS.map(r => <SeriesRow key={r.series} {...r} />)}
         <p className="text-[10px] text-muted-foreground">Numbers continue from here for everyone in the firm.</p>
+        {!isTeamMember && (
+          <fieldset className="pt-4 border-t border-border space-y-2">
+            <legend className="text-xs font-medium text-foreground">Invoice number on fee bills</legend>
+            <label
+              className="w-full flex items-start gap-2.5 rounded-lg border border-border p-3 cursor-pointer"
+              style={{ minHeight: 44 }}
+            >
+              <input
+                type="radio"
+                name="invoice-series"
+                checked={!separate}
+                onChange={() => updateProfile({ useInvoiceSeries: false })}
+                className="mt-1"
+              />
+              <div>
+                <div className="text-sm font-medium text-foreground">Same as the report number</div>
+                <p className="text-xs text-muted-foreground">Your fee bill shows the report number. Nothing extra to do.</p>
+              </div>
+            </label>
+            <label
+              className={`w-full flex items-start gap-2.5 rounded-lg border border-border p-3 ${invoicingAllowed ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`}
+              style={{ minHeight: 44 }}
+            >
+              <input
+                type="radio"
+                name="invoice-series"
+                checked={separate}
+                disabled={!invoicingAllowed}
+                onChange={() => { if (invoicingAllowed) updateProfile({ useInvoiceSeries: true }); }}
+                className="mt-1"
+              />
+              <div>
+                <div className="text-sm font-medium text-foreground">
+                  Separate invoice series
+                  {!invoicingAllowed && <span className="ml-2 text-[10px] text-muted-foreground">Not in your plan</span>}
+                </div>
+                <p className="text-xs text-muted-foreground">One running number for the whole firm, e.g. ABC/26-27/001. You assign it on each fee bill.</p>
+              </div>
+            </label>
+          </fieldset>
+        )}
       </div>
     </div>
   );

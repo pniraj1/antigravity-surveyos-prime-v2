@@ -13,7 +13,7 @@ import {
   User, Shield,
   Landmark, Sparkles, Camera, RefreshCw, CheckCircle2,
   AlertCircle, Upload, Trash2, Cpu, ExternalLink, Cloud, CloudOff, Link,
-  ShieldCheck, Plus, Eye, EyeOff, Lock, Plane, CreditCard,
+  ShieldCheck, Plus, Eye, EyeOff, Lock, Plane, CreditCard, Hash,
 } from 'lucide-react';
 import { ConnectSyncDialog } from '@/components/sync-bridge/ConnectSyncDialog';
 import { FeeScheduleSection } from '@/components/profile/FeeScheduleSection';
@@ -355,6 +355,15 @@ export function ProfileTab() {
             >
               <CreditCard size={12} className="text-primary" />
               Subscription &amp; Billing
+            </a>
+          )}
+          {!isTeamMember && (
+            <a
+              href="#invoice-numbers"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-white/80 bg-white/10 hover:bg-white/20 hover:text-white transition-colors"
+            >
+              <Hash size={12} className="text-primary" />
+              Invoice numbers
             </a>
           )}
         </div>
