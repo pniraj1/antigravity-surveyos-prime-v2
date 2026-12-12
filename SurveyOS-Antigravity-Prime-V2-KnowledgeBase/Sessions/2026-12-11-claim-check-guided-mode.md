@@ -29,3 +29,4 @@ Transport spike and Chrome Web Store check; extension module; claim files in Dri
 
 - Claim Check is shown to admin accounts only (1798ee72e) while the owner tries it. To release to all surveyors, drop the isAdmin condition in DepartmentNav.tsx (ponytail: comment) and ClaimEditor.tsx. Display switch only; no rules change; Scan impact none.
 - 2026-12-12: DEPLOYED (hosting:motorsurveyos-in, serves surveyos.in too) with the Report Center preview fix 16f1e5cf8. surveyos-v2-antigravity-in.web.app (sandbox) left on the 2026-12-09 build. Not pushed. Owner try-out pending.
+- 2026-12-12: Claim Check moved above Report in the sidebar (0d49623bb), deployed to motorsurveyos-in. Not pushed.
