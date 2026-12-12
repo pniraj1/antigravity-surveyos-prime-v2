@@ -1,6 +1,6 @@
 # Session: editable Marine report, fee bill fixes, Word download (2026-12-12, Claude Code + Antigravity)
 
-**State:** on main, DEPLOYED 2026-12-12 (hosting, both sites; owner confirms live), not yet pushed, NOT seen in a browser, on a phone or in Word.
+**State:** on main, DEPLOYED 2026-12-12 (hosting, both sites; owner confirms live), pushed (owner accepted real-looking trial names in claim-check tests), NOT seen in a browser, on a phone or in Word.
 **Spec:** `docs/superpowers/specs/2026-12-12-editable-report-and-fee-bill-design.md` · **Plan:** `docs/superpowers/plans/2026-12-12-editable-report-and-fee-bill.md`
 
 ## Built
