@@ -61,3 +61,31 @@ describe('a figure with .00', () => {
     expect(run('The value was 1,89,000.50 [F2].').reason).toContain('189000.50');
   });
 });
+
+describe('.00 is dropped from money only', () => {
+  const tf: Fact[] = [f('F1', 'Survey at 11.00 hrs'), f('F2', 'Clause 5.0 of policy'), f('F3', 'Rs. 50.00'), f('F4', '500.00')];
+  const go = (body: string) => checkSection(body, tf, undefined, { sectionKey: 'other', claimedTotal: null })[0];
+  it.each([
+    ['There were 11 boxes [F1].', '11'],
+    ['5 cartons were short [F2].', '5'],
+  ])('flags an invented count: %s', (body, num) => {
+    expect(go(body).reason).toBe(`number ${num} not in cited facts`);
+  });
+  it('keeps the time as written, and money either way', () => {
+    expect(go('Survey was at 11.00 hrs [F1].').status).toBe('ok');
+    expect(go('The fee was Rs. 50 [F3].').status).toBe('ok');
+    expect(go('The weight was 500 kg [F4].').status).toBe('ok');
+  });
+});
+
+describe('an added section takes no money', () => {
+  const run1 = (body: string) => run(body, 'custom-abc', 189000);
+  it.each(['Net payable is Rs. 1,89,000 [F2].', 'Net payable is 1,89,000.00 [F7].'])('flags %s', (body) => {
+    const r = run1(body);
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toBe('amount 189000: no money in an added section');
+  });
+  it('still allows dates and counts', () => {
+    expect(run1('Dispatched on 02/11/2026 [F1].').status).toBe('ok');
+  });
+});

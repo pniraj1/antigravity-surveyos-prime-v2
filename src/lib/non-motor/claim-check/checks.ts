@@ -69,11 +69,15 @@ function extractCitations(sentence: string): { factIds: string[]; strippedText: 
   return { factIds, strippedText };
 }
 
+// ".00" is dropped from money only (3+ digits or a currency mark): "11.00 hrs" must not become a count of 11
+function toFigure(text: string, start: number, raw: string): string {
+  const num = raw.replace(/,/g, '').replace(/\.$/, '');
+  const money = /^\d{3}/.test(num) || CURRENCY_BEFORE_RE.test(text.slice(Math.max(0, start - 24), start));
+  return money ? num.replace(/\.0+$/, '') : num;
+}
+
 function extractNumbers(text: string): string[] {
-  const matches = text.match(NUMBER_RE);
-  if (!matches) return [];
-  // 189000.00 and 189000 are the same figure
-  return matches.map((raw) => raw.replace(/,/g, '').replace(/\.$/, '').replace(/\.0+$/, ''));
+  return Array.from(text.matchAll(NUMBER_RE), (m) => toFigure(text, m.index ?? 0, m[0]));
 }
 
 function buildAllowedNumbers(
@@ -146,10 +150,12 @@ function figureReasons(
       dates.has(dateKey(d, Number(m), y)) ? 'date' : token,
     );
     for (const match of figures.matchAll(NUMBER_RE)) {
-      const [num] = extractNumbers(match[0]);
+      const num = toFigure(figures, match.index ?? 0, match[0]);
       // in the Insured's claim a cited fact cannot vouch for money: only the claimed total may appear
       if (ctx.sectionKey === 'insuredsClaim' && isMoney(figures, match.index ?? 0, match[0])) {
         if (Number(num) !== ctx.claimedTotal) reasons.add(`amount ${num} is not the claimed total`);
+      } else if (ctx.sectionKey.startsWith('custom-') && isMoney(figures, match.index ?? 0, match[0])) {
+        reasons.add(`amount ${num}: no money in an added section`);
       } else if (!allowed.has(num) && !isAllowedClaimedTotal(num, ctx)) {
         reasons.add(`number ${num} not in cited facts`);
       }
