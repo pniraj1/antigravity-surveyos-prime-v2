@@ -26,3 +26,5 @@ Spec: `docs/superpowers/specs/2026-12-11-claim-check-marine-design.md`. Plan: `d
 Transport spike and Chrome Web Store check; extension module; claim files in Drive plus local backup; PC backup; health check and repair loop; sub-type to sections table; other departments. Marine wording and writing rules are hard-coded (need a department parameter later). Small deferred items: `.superpowers/sdd/2026-12-11-claim-check-guided-mode/progress.md` (git-ignored).
 
 - f9a97eff5: each figure is checked against its own citation. Opus re-review: Approved. Real-trial totals unchanged (16/13/0, 9/9/0).
+
+- Claim Check is shown to admin accounts only (1798ee72e) while the owner tries it. To release to all surveyors, drop the isAdmin condition in DepartmentNav.tsx (ponytail: comment) and ClaimEditor.tsx. Display switch only; no rules change; Scan impact none.
