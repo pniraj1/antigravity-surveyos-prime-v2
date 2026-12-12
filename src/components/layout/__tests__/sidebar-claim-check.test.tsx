@@ -47,6 +47,11 @@ describe('Claim Check nav item', () => {
     await act(async () => { find('Claim Check')!.click(); });
     expect(nav.replace).toHaveBeenCalledWith('/w/marine/?claim=c1&view=check');
   });
+  it('sits above Report and Fee bill', async () => {
+    await act(async () => { root.render(<Sidebar current="marine" />); });
+    const order = buttons().map((b) => b.textContent?.trim()).filter((t) => ['Claim Check', 'Report', 'Fee bill'].includes(t ?? ''));
+    expect(order).toEqual(['Claim Check', 'Report', 'Fee bill']);
+  });
   it('is marked current on ?view=check', async () => {
     nav.search = 'claim=c1&view=check';
     await act(async () => { root.render(<Sidebar current="marine" />); });

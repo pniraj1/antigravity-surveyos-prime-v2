@@ -78,9 +78,9 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
     );
   };
   const views = [
+    ...(claimCheck ? [{ id: 'check', label: 'Claim Check', Icon: FileText }] : []),
     { id: 'report', label: 'Report', Icon: FileText },
     ...(seesEarnings ? [{ id: 'fee', label: 'Fee bill', Icon: Receipt }] : []),
-    ...(claimCheck ? [{ id: 'check', label: 'Claim Check', Icon: FileText }] : []),
   ];
   const viewParam = params?.get('view');
   const view = viewParam === 'fee' && seesEarnings ? 'fee' : viewParam === 'check' && claimCheck ? 'check' : 'report'; // the view actually shown
