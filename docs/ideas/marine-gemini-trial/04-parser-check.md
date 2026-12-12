@@ -17,7 +17,7 @@ No suggestion is expected: the old answers have no ORIGIN / LOSS / OUTCOME lines
 
 Both answers have 14 headings. All 14 matched a template section by the old titles (titles are unchanged in the template, so title matching works). 9 of 9 draftable sections were found in each answer, none missing. 5 headings are locked sections (Adequacy of Packing, Liability Under Policy, Salvage, Excess, Results and Recommendation) and are ignored by `draftableSections`. In trial A, Salvage, Excess and Results contained rupee figures and the checker never saw them; Adequacy and Liability were "NO FACTS".
 
-Sentences per draftable section (ok / flagged / dropped). Re-run on 2026-12-12 at `a273e096b`; a sentence now ends only at a stop after a citation.
+Sentences per draftable section (ok / flagged / dropped). Re-run on 2026-12-12 at `a273e096b`; a sentence now ends only at a stop after a citation. Run again on 2026-12-12 after the claimed-total rule; only Insured's Claim in trial A changed. The run has no claimed total, so every amount in that section is flagged.
 
 | Section | Trial A | Trial B |
 |---|---|---|
@@ -29,8 +29,8 @@ Sentences per draftable section (ok / flagged / dropped). Re-run on 2026-12-12 a
 | Supposed Cause | 2 / 1 / 0 | 1 / 0 / 0 |
 | Schedule and Circumstances of Loss | 3 / 3 / 0 | 1 / 2 / 0 |
 | Course of Action / Observations and Verifications | 3 / 4 / 0 | 2 / 1 / 0 |
-| Insured's Claim | 1 / 2 / 0 | no facts |
-| **Total** | **16 / 13 / 0** | **9 / 9 / 0** |
+| Insured's Claim | 0 / 3 / 0 | no facts |
+| **Total** | **15 / 14 / 0** | **9 / 9 / 0** |
 
 No sentence was dropped: every sentence in both answers carries a citation to an existing fact.
 
@@ -43,7 +43,8 @@ The Opus review found the earlier category counts in this note wrong; these repl
 | "We observed" rule, empty Seen note | 7 | 8 |
 | Number not in the cited facts | 5 | 1 |
 | Percentage | 1 | 0 |
-| **Flagged** | **13** | **9** |
+| Amount not the claimed total (no claimed total in the run) | 1 | 0 |
+| **Flagged** | **14** | **9** |
 
 1. "We observed / found / examined" with an empty Seen note is the main catch: the model writes the surveyor's own observation from document facts. Trial B's Nature of Packing sentence of this kind is flagged, as required.
 2. Number not in the cited facts, format only (the cited fact holds the value, written differently): a date with the month as a word in the fact and as digits in the sentence (2 sentences in trial A, 1 in trial B); a count with a leading zero in the fact (1 sentence in trial A).

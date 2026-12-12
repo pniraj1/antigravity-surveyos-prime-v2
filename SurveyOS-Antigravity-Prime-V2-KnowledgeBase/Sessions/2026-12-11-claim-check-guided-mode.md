@@ -17,7 +17,7 @@ Spec: `docs/superpowers/specs/2026-12-11-claim-check-marine-design.md`. Plan: `d
 - `a273e096b`: drafts are split only at a stop that comes after a citation.
 
 ## Checked on the two real trials
-`docs/ideas/marine-gemini-trial/04-parser-check.md`: 103 + 86 facts parsed, 9 of 9 draftable sections found in both, 25 sentences ok, 22 flagged, 0 dropped (re-run 2026-12-12 at `a273e096b`). Flags are the "we observed" rule with no Seen note (15), numbers not in the cited fact (6, of which 4 are only a format difference), one quoted percentage. Locked sections in the old answers were ignored.
+`docs/ideas/marine-gemini-trial/04-parser-check.md`: 103 + 86 facts parsed, 9 of 9 draftable sections found in both, 24 sentences ok, 23 flagged, 0 dropped (re-run 2026-12-12 with the claimed-total rule). Flags are the "we observed" rule with no Seen note (15), numbers not in the cited fact (6, of which 4 are only a format difference), one quoted percentage, one amount in Insured's Claim (the run has no claimed total). Locked sections in the old answers were ignored.
 
 ## Verification
 `npx vitest run`: 478 files passed, 1 skipped / 4,380 tests (2026-12-12). `npx tsc --noEmit` clean. `npx eslint` on the claim-check folders, `ClaimEditor.tsx`, `DepartmentNav.tsx`: 1 error (`react-hooks/refs` in ClaimEditor FeeView, existing), 5 unused-var warnings in `repo.test.ts`. Print snapshot: no diff.

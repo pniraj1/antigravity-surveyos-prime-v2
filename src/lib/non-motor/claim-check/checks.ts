@@ -9,7 +9,7 @@ interface CheckSectionContext {
 const CITATION_GROUP_RE = /\[([^\]]*)\]/g;
 const FACT_ID_RE = /F\d+/g;
 const NUMBER_RE = /\d[\d,]*(?:\.\d+)?/g;
-const SEEN_VERBS = 'observed|found|saw|noticed|noted|inspected|examined|witnessed|verified|checked|counted|opened';
+const SEEN_VERBS = 'observed|found|saw|noticed|noted|inspected|examined|witnessed|verified|checked|counted|opened|seen|see|observe|notice|find';
 // "we (also) observed", impersonal "it was observed", "our inspection revealed", "on inspection"
 const WE_OBSERVED_RE = new RegExp(
   `\\bwe\\s+(?:\\w+\\s+){0,2}?(?:${SEEN_VERBS})\\b` +
@@ -17,7 +17,13 @@ const WE_OBSERVED_RE = new RegExp(
     '|\\bour\\s+inspection\\s+(?:revealed|showed|found)\\b|\\bon\\s+inspection\\b',
   'i',
 );
-const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion|percent|per\s+cent)\b/gi;
+const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion)\b/gi;
+const PERCENT_RE = /%|\bper\s*cent(?:ages?)?\b/i;
+const CURRENCY_BEFORE_RE = /(?:\bRs\.?|\bINR\.?|\u20B9|\bUSD|\bUS\$|\$)\s*$/i;
+const COMMA_GROUPED_RE = /^\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)/;
+// glued to a word or code (M3363, 2101/00), or named as a number ("Policy No. 2101002126"): an identifier, not money
+const IDENTIFIER_BEFORE_RE = /(?:[a-z]|[a-z0-9][/-]|\bno\.?\s*:?\s*|\bnumber\s*:?\s*)$/i;
+const IDENTIFIER_AFTER_RE = /^(?:[a-z]|[/-]\d)/i;
 // Only a stop AFTER a citation ends a sentence. A stop before one ("M/s. [F3]", "Rs. [F10]/-") may be an abbreviation,
 // so the text stays joined and is judged as a whole: a flagged sentence can never leave an "ok" fragment behind.
 const CITED_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]["'”’)]*(?=$|\s(?!\s*[a-z]))/g;
@@ -81,6 +87,13 @@ function isAllowedClaimedTotal(numStr: string, ctx: CheckSectionContext): boolea
   return Number.isFinite(parsed) && parsed === ctx.claimedTotal;
 }
 
+function isMoney(text: string, start: number, raw: string): boolean {
+  const before = text.slice(Math.max(0, start - 24), start); // the `$` patterns only need the tail
+  const after = text.slice(start + raw.length);
+  if (CURRENCY_BEFORE_RE.test(before) || /^\s*\/-/.test(after) || COMMA_GROUPED_RE.test(raw)) return true;
+  return /^\d{5}/.test(raw.replace(/,/g, '')) && !IDENTIFIER_BEFORE_RE.test(before) && !IDENTIFIER_AFTER_RE.test(after);
+}
+
 function numberWords(text: string): string[] {
   const found = (text.match(NUMBER_WORD_RE) ?? []).map((w) => w.toLowerCase().replace(/\s+/g, ' '));
   return [...new Set(found)];
@@ -102,8 +115,12 @@ function figureReasons(
     const { factIds, strippedText } = extractCitations(segment);
     if (factIds.length > 0) ids = factIds; // trailing words with no citation belong to the one before
     const allowed = buildAllowedNumbers(ids, factMap);
-    for (const num of extractNumbers(strippedText)) {
-      if (!allowed.has(num) && !isAllowedClaimedTotal(num, ctx)) {
+    for (const match of strippedText.matchAll(NUMBER_RE)) {
+      const [num] = extractNumbers(match[0]);
+      // in the Insured's claim a cited fact cannot vouch for money: only the claimed total may appear
+      if (ctx.sectionKey === 'insuredsClaim' && isMoney(strippedText, match.index ?? 0, match[0])) {
+        if (Number(num) !== ctx.claimedTotal) reasons.add(`amount ${num} is not the claimed total`);
+      } else if (!allowed.has(num) && !isAllowedClaimedTotal(num, ctx)) {
         reasons.add(`number ${num} not in cited facts`);
       }
     }
@@ -121,7 +138,7 @@ function collectFlagReasons(
   notes: SiteNotes | undefined,
 ): string[] {
   const reasons: string[] = [];
-  if (strippedText.includes('%')) {
+  if (PERCENT_RE.test(strippedText)) {
     reasons.push('percentage: surveyor to decide');
   }
 

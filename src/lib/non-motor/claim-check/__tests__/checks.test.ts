@@ -263,3 +263,68 @@ describe('figures are checked against their own citation', () => {
     expect(run('We observed Bill No. [F9]. shows torn bags [F9].')).toHaveLength(1);
   });
 });
+
+describe('format guard: percent words, we-observed forms, claimed total only', () => {
+  const gf: Fact[] = [
+    f('F1', 'CIF + 10 percent, per cent, percentage'),
+    f('F2', 'torn'),
+    f('F5', '2,94,804'),
+    f('F6', '2,49,804 for 7 cartons on 18/06/2026'),
+    f('F7', 'Policy 2101002126 invoice M3363-26'),
+  ];
+  const empty = { seen: '', told: '', done: '' };
+  const run = (b: string, sectionKey = 'other', total: number | null = 249804, notes = empty) =>
+    checkSection(b, gf, notes, { sectionKey, claimedTotal: total })[0];
+  const claim = (b: string, total: number | null = 249804) => run(b, 'insuredsClaim', total);
+
+  it.each(['percent', 'per cent', 'percentage', 'Percentages'])('flags %s even when the fact has it', (w) => {
+    const r = run(`The basis of valuation is CIF plus 10 ${w} [F1].`);
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toBe('percentage: surveyor to decide');
+  });
+
+  it.each([
+    'We have seen the cartons torn [F2].',
+    'We observe that the cartons are torn [F2].',
+    'We see the cartons torn [F2].',
+    'We notice the cartons are torn [F2].',
+    'We find the cartons torn [F2].',
+  ])('we-observed form: %s', (body) => {
+    expect(run(body).reason).toContain('we observed');
+    expect(run(body, 'other', null, { ...empty, seen: 'torn' }).status).toBe('ok');
+  });
+
+  it.each([
+    'Rs. 2,94,804',
+    'Rs 294804',
+    'INR 2,94,804',
+    '\u20B9294804',
+    'US$ 294804',
+    '$ 294804',
+    'a sum of 294804/-',
+    'a sum of 2,94,804',
+    'a sum of 294804',
+    'a sum of 2,94804',
+    'a sum of 29,4804',
+  ])('flags money that is not the claimed total: %s', (money) => {
+    const r = claim(`The Insured claimed ${money} [F5].`);
+    expect(r.status).toBe('flagged');
+    expect(r.reason).toBe('amount 294804 is not the claimed total');
+  });
+
+  it('flags any money when the claimed total is unknown', () => {
+    expect(claim('The Insured claimed Rs. 2,94,804 [F5].', null).reason).toBe('amount 294804 is not the claimed total');
+  });
+  it('total, quantity, date and identifiers keep passing', () => {
+    expect(claim('The Insured claimed Rs. 2,49,804/- for 7 cartons on 18/06/2026 [F6].').status).toBe('ok');
+    expect(claim('The claim is under Policy No. 2101002126 and invoice M3363-26 [F7].').status).toBe('ok');
+  });
+  it('stays fast on a long run of numbers', () => {
+    const t0 = Date.now();
+    claim(`${'12345 '.repeat(20000)}[F2].`);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+  it('other sections are unchanged', () => {
+    expect(run('The value was Rs. 2,94,804 [F5].').status).toBe('ok');
+  });
+});
