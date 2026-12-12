@@ -99,8 +99,9 @@ function factDates(factIds: readonly string[], factMap: ReadonlyMap<string, Fact
   for (const id of factIds) {
     const value = factMap.get(id)?.value ?? '';
     for (const [, d, , m, y] of value.matchAll(FACT_DATE_RE)) dates.add(dateKey(d, Number(m), y));
-    for (const [, d, m, y] of value.matchAll(DAY_MONTH_RE)) dates.add(dateKey(d, monthNumber(m), y));
-    for (const [, m, d, y] of value.matchAll(MONTH_DAY_RE)) dates.add(dateKey(d, monthNumber(m), y));
+    // a small-letter "may" is the verb, not the month
+    for (const [, d, m, y] of value.matchAll(DAY_MONTH_RE)) if (m !== 'may') dates.add(dateKey(d, monthNumber(m), y));
+    for (const [, m, d, y] of value.matchAll(MONTH_DAY_RE)) if (m !== 'may') dates.add(dateKey(d, monthNumber(m), y));
   }
   return dates;
 }

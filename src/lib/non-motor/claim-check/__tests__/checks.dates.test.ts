@@ -45,8 +45,8 @@ describe('a date written with the month in words', () => {
     expect(run('There were 11 boxes [F3].').reason).toContain('number 11');
     expect(run('There were 02 boxes [F1].').reason).toContain('number 02');
   });
-  it('does not read "may" as a month without a day-month-year date', () => {
-    expect(run('Sent on 03/05/2026 [F3].').status).toBe('flagged');
+  it('does not read the verb "may" as a month', () => {
+    expect(run('Sent on 03/05/2026 [F8].').status).toBe('flagged');
   });
 });
 
