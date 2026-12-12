@@ -71,7 +71,7 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
         <input aria-label={label} className={cellInput} value={claim.ourRef} onChange={(e) => onChange?.({ ...claim, ourRef: e.target.value })} />
         {!numbered && !claim.ourRef.trim() && <p className="text-xs text-[var(--color-status-warning)]">Add your number</p>}
       </>
-    ) : claim.ourRef || '—';
+    ) : claim.ourRef.trim() || '—';
   const billDate = claim.fee.billDate || claim.reportDate;
   // Pairs read across: left label/value, right label/value.
   const meta: [string, ReactNode][] = [
@@ -150,7 +150,7 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
         <div className="my-4 border-y-2 border-[var(--color-neutral-900)] py-2 text-center">
           <h1 className="text-base font-bold uppercase tracking-wide">Professional Fee Bill Cum Advance Receipt</h1>
           <p className="text-xs text-[var(--color-neutral-600)]">
-            SAC 997162{numbered && !invoice && <span className="ml-2 rounded border border-[var(--color-neutral-400)] px-1.5 font-semibold tracking-widest">DRAFT</span>}
+            SAC 997162{numbered && !invoice && ' '}{numbered && !invoice && <span className="ml-2 rounded border border-[var(--color-neutral-400)] px-1.5 font-semibold tracking-widest">DRAFT</span>}
           </p>
         </div>
 

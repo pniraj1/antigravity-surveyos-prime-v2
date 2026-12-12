@@ -231,7 +231,7 @@ export function FeesTab() {
               </div>
               <div className="p-5 grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <label htmlFor="fees-report-no" style={labelStyle}>{usesInvoiceSeries(profile) ? 'Report No.' : 'Report / Invoice No.'}</label>
+                  <label htmlFor="fees-report-no" style={labelStyle}>{live || usesInvoiceSeries(profile) ? 'Report No.' : 'Report / Invoice No.'}</label>
                   <input
                     id="fees-report-no"
                     value={currentClaim.reportNo || ''}

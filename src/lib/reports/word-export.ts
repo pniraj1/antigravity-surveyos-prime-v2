@@ -82,7 +82,7 @@ export function buildWordDocument(bodyHtml: string, title: string, footerLeft = 
       xmlns="http://www.w3.org/TR/REC-html40">
 <head>
   <meta charset="utf-8">
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <style>${WORD_SHELL_CSS}${extraCss}</style>
 </head>
 <body><div class="Section1">${body}${footer}</div></body>

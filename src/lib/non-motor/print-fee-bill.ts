@@ -12,7 +12,7 @@ import type { InvoiceDoc } from '@/types/invoice';
 export function feeBillHtml(claim: NonMotorClaim, profile: SurveyorProfile, invoice?: InvoiceDoc | null, headExtra = ''): string {
   const body = renderToStaticMarkup(createElement(FeeBillPage, { claim, profile, mode: 'print', invoice }));
   const html = buildPrintShell(body, {
-    title: `Professional Fee Bill - ${escapeHtml(claim.insuredName)}`,
+    title: `Professional Fee Bill - ${escapeHtml(claim.fee.overrides?.insured || claim.insuredName)}`,
     footerLeft: footerFromProfile(profile),
   });
   return headExtra ? html.replace('</head>', () => `${headExtra}\n</head>`) : html;

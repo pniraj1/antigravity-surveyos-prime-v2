@@ -280,6 +280,7 @@ input[type="number"] {
 }
 
 /* Non-motor printed report: page breaks. Scoped to .nm-report so motor reports never match. */
+.nm-report thead,
 .nm-report tr,
 .nm-report .nm-sig {
   break-inside: avoid;
@@ -347,6 +348,8 @@ input[type="number"] {
   .nm-report .py-1 { padding-block: 0.25rem; }
   .nm-report .py-1\.5 { padding-block: 0.375rem; }
   .nm-report .py-2 { padding-block: 0.5rem; }
+  .nm-report .ml-2 { margin-left: 0.5rem; }
+  .nm-report .px-1\.5 { padding-inline: 0.375rem; }
 }
 
 /* Reduced motion: drop slides/zooms, keep spinners so loading still reads as loading. */
