@@ -6,6 +6,7 @@ import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ReportPage } from '@/components/non-motor/report/ReportPage';
 import { FeeBillPage } from '@/components/non-motor/FeeBillPage';
+import { DEPARTMENTS } from '@/lib/non-motor/departments';
 import { footerFromProfile } from '@/lib/reports/print-shell';
 import { downloadAsWord } from '@/lib/reports/word-export';
 import type { NonMotorClaim } from '@/types/non-motor';
@@ -107,12 +108,16 @@ export function toWordBody(markup: string): string {
     dl.replaceWith(t);
   }
   // Side-by-side cards
-  for (const grid of all('div.grid')) grid.replaceWith(table(doc, pairs(Array.from(grid.children)), ''));
+  for (const grid of all('div.grid')) {
+    const cards = Array.from(grid.children);
+    cards.forEach((card) => card.classList.remove('border'));
+    grid.replaceWith(table(doc, pairs(cards), 'width: 50%'));
+  }
   // Flex rows with an item at each end (letterhead licence line, date / our ref)
   for (const row of all('.justify-between, [style*="justify-content:space-between"]')) {
     const t = table(doc, [Array.from(row.children)], NO_BOX);
     // the licence line's own font size has to reach the cells
-    const look = (row.getAttribute('style') ?? '').replace(/(display|justify-content|margin-top):[^;]*;?/g, '');
+    const look = (row.getAttribute('style') ?? '').replace(/(display|justify-content|margin-top):[^;]*;?/g, '').replace(/;\s*$/, '');
     if (look) t.querySelectorAll('td').forEach((td) => addStyle(td, look, false));
     addStyle(t.rows[0].cells[t.rows[0].cells.length - 1], 'text-align: right');
     row.replaceWith(t);
@@ -154,9 +159,9 @@ function download(page: ReactElement, filename: string, profile: SurveyorProfile
 }
 
 export function downloadReportWord(claim: NonMotorClaim, profile: SurveyorProfile): void {
-  download(createElement(ReportPage, { claim, profile, mode: 'print' }), `${claim.insuredName}-Marine-Survey-Report`, profile);
+  download(createElement(ReportPage, { claim, profile, mode: 'print' }), `${claim.insuredName || 'Claim'}-${DEPARTMENTS[claim.department].label}-Survey-Report`, profile);
 }
 
 export function downloadFeeBillWord(claim: NonMotorClaim, profile: SurveyorProfile, invoice?: InvoiceDoc | null): void {
-  download(createElement(FeeBillPage, { claim, profile, mode: 'print', invoice }), `${claim.insuredName}-Fee-Bill`, profile);
+  download(createElement(FeeBillPage, { claim, profile, mode: 'print', invoice }), `${claim.insuredName || 'Claim'}-Fee-Bill`, profile);
 }

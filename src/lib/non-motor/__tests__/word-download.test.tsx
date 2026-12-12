@@ -81,6 +81,14 @@ describe('Marine fee bill in Word', () => {
     // Invoice To and Insured stay side by side
     const card = byText(doc, 'p', 'Invoice To').closest('td')!;
     expect(card.nextElementSibling!.textContent).toContain('Insured');
+    expect(card.querySelector('div')!.getAttribute('style') ?? '').not.toContain('border');
+  });
+});
+
+describe('Word file name', () => {
+  it('names the claim\'s own department, and copes with no insured name', () => {
+    downloadReportWord({ ...claim(), department: 'fire', insuredName: '' }, profile());
+    expect(saved[0].name).toBe('Claim-Fire-Survey-Report.doc');
   });
 });
 
