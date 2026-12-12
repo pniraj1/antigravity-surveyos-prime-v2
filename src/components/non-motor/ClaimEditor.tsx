@@ -67,9 +67,9 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
 }) {
   const viewParam = useSearchParams()?.get('view');
   // the sidebar's Report / Fee bill / Claim Check links set it; Claim Check is Marine only
-  const view = viewParam === 'fee' ? 'fee' : viewParam === 'check' && dept === 'marine' ? 'check' : 'report';
   const { seesEarnings } = useRights();
   const profile = useProfileStore((s) => s.profile);
+  const view = viewParam === 'fee' ? 'fee' : viewParam === 'check' && dept === 'marine' && profile.isAdmin === true ? 'check' : 'report';
   const { claim: loaded, loading, loadError, reload, setClaim, saveState, retry, isDirty, waitingForConnection } = useNonMotorClaim(uid, claimId);
   const setNonMotorDirty = useUIStore((s) => s.setNonMotorDirty);
   useEffect(() => { setNonMotorDirty(isDirty); }, [isDirty, setNonMotorDirty]);

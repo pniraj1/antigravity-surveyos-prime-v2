@@ -34,7 +34,7 @@ beforeEach(() => {
   nav.replace.mockClear();
   nav.search = 'claim=c1';
   useUIStore.getState().setSidebarMobileOpen(true);
-  useProfileStore.getState().updateProfile({ enabledDepartments: ['marine', 'fire'] });
+  useProfileStore.getState().updateProfile({ enabledDepartments: ['marine', 'fire'], isAdmin: true });
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -52,6 +52,13 @@ describe('Claim Check nav item', () => {
     await act(async () => { root.render(<Sidebar current="marine" />); });
     expect(find('Claim Check')!.getAttribute('aria-current')).toBe('page');
     expect(find('Report')!.getAttribute('aria-current')).toBeNull();
+  });
+  it('is hidden from a non-admin', async () => {
+    useProfileStore.getState().updateProfile({ isAdmin: false });
+    nav.search = 'claim=c1&view=check';
+    await act(async () => { root.render(<Sidebar current="marine" />); });
+    expect(find('Claim Check')).toBeUndefined();
+    expect(find('Report')!.getAttribute('aria-current')).toBe('page');
   });
   it('is not in Fire', async () => {
     await act(async () => { root.render(<Sidebar current="fire" />); });

@@ -49,6 +49,8 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const uid = useAuthStore((s) => s.activeWorkspaceUid);
   const { seesEarnings, modules } = useRights();
   const enabled = useProfileStore((s) => s.profile.enabledDepartments);
+  // ponytail: admin-only while the owner tries Claim Check; drop isAdmin to release it to everyone.
+  const claimCheck = useProfileStore((s) => s.profile.isAdmin === true) && dept === 'marine';
   // Firestore rules don't check modules for nonMotorClaims, so this is the gate.
   const allowed = availableDepartments(enabled, modules).includes(dept);
   const [creating, setCreating] = useState(false);
@@ -78,10 +80,10 @@ export function DepartmentNav({ dept, items, collapsed }: Props) {
   const views = [
     { id: 'report', label: 'Report', Icon: FileText },
     ...(seesEarnings ? [{ id: 'fee', label: 'Fee bill', Icon: Receipt }] : []),
-    ...(dept === 'marine' ? [{ id: 'check', label: 'Claim Check', Icon: FileText }] : []),
+    ...(claimCheck ? [{ id: 'check', label: 'Claim Check', Icon: FileText }] : []),
   ];
   const viewParam = params?.get('view');
-  const view = viewParam === 'fee' && seesEarnings ? 'fee' : viewParam === 'check' && dept === 'marine' ? 'check' : 'report'; // the view actually shown
+  const view = viewParam === 'fee' && seesEarnings ? 'fee' : viewParam === 'check' && claimCheck ? 'check' : 'report'; // the view actually shown
 
   const section = (group: NavItem['group'], title?: string) => {
     const list = items.filter((i) => i.group === group);

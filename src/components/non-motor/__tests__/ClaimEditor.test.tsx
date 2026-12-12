@@ -80,7 +80,7 @@ beforeEach(() => {
   const c = newClaimFromTemplate('marine', { id: 'c1', ownerId: 'u1', insuredName: 'Acme', insurerName: 'NIA', ourRef: 'R-1', now: 1 });
   m.claim = { ...c, fee: { ...c.fee, gst: 'none' }, billTo: { office: 'O', address: '', gstin: '' } };
   m.refresh.mockResolvedValue(undefined);
-  useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, gstNumber: FIRM } });
+  useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, gstNumber: FIRM, isAdmin: true } });
   useAuthStore.setState({ user: { uid: 'u1', email: 'a@b.c' } as never, activeWorkspaceUid: 'firm1' } as never);
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
@@ -205,6 +205,12 @@ describe('ClaimEditor check view', () => {
     nav.params = new URLSearchParams('claim=c1&view=check');
     await render();
     expect(byTid('check-page')).not.toBeNull();
+  });
+  it('?view=check shows the report to a non-admin', async () => {
+    useProfileStore.setState({ profile: { ...useProfileStore.getState().profile, isAdmin: false } });
+    nav.params = new URLSearchParams('claim=c1&view=check');
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/" backLabel="Back" />); });
+    expect(container.querySelector('[data-testid="check-page"]')).toBeNull();
   });
   it('printing from the check view prints the report', async () => {
     nav.params = new URLSearchParams('claim=c1&view=check');
