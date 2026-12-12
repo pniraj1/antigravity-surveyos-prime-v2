@@ -498,7 +498,7 @@ export function TabPlaceholder({ tab }: { tab: string }) {
           <p className="text-xs text-muted-foreground max-w-sm mt-1.5 leading-relaxed">
             {!noInvoicing ? 'Invoices are restricted to the primary surveyor.'
               : (profile.allowedModules?.includes('invoicing') ?? true) && !profile.useInvoiceSeries
-                ? 'Separate invoice numbers are switched off. Turn them on in Profile.'
+                ? `Separate invoice numbers are switched off. ${isTeamMember ? 'Ask the firm owner to turn them on' : 'Turn them on'} in Profile.`
                 : 'Invoicing is not part of your plan.'}
           </p>
         </div>

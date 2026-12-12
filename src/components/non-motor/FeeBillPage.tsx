@@ -4,7 +4,7 @@ import type { NonMotorClaim, FeeBillInput, FeeExtraLine } from '@/types/non-moto
 import type { BillTo } from '@/types/invoice';
 import type { SurveyorProfile } from '@/types/vehicle';
 import type { InvoiceDoc } from '@/types/invoice';
-import { formatDateDMY, getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
+import { getSigBlock, getSurveyorHeader, numberToWords } from '@/lib/reports/report-utils';
 import { GIPSA_FALLBACK_SCHEDULE, buildFeeBill, computeGipsaFee } from '@/lib/non-motor/fee-bill';
 import { gstinLooksValid } from '@/lib/invoices/invoice-rules';
 import { usesInvoiceSeries } from '@/lib/rights/rights';
@@ -56,7 +56,7 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
         ]
       : [
           ['Bill / Invoice No', claim.ourRef || '—'],
-          ['Date', claim.reportDate ? formatDateDMY(claim.reportDate) : '—'],
+          ['Date', claim.reportDate ? dmy(claim.reportDate) : '—'],
         ]) as [string, ReactNode][],
     ['Claim No', head('claimNo') || '—'],
     ['Policy No', head('certificatePolicyNo') || '—'],

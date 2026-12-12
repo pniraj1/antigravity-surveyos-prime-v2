@@ -203,7 +203,7 @@ describe('FeeBillPage', () => {
       const html = render({ ...base(), reportDate: '2026-11-22' }, null);
       expect(html).toContain('Bill / Invoice No');
       expect(html).toContain('R-1');
-      expect(html).toContain('22.11.2026');
+      expect(html).toContain('22/11/2026');
       expect(html).not.toContain('DRAFT');
       expect(html).not.toContain('Date of Issue');
       expect(html).not.toContain('Bill Ref');
