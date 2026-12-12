@@ -18,6 +18,9 @@ const WE_OBSERVED_RE = new RegExp(
   'i',
 );
 const SENTENCE_END_RE = /[.?!]["'\u201d\u2019)\s]*(?:\[[^\]]*\]\s*)*$/;
+// An abbreviation stop right before the last citation ("No. [F7]") is not a sentence end when the text goes on in lower-case, a comma or a digit.
+const ABBREV_CITED_RE = /\b(?:nos?|m\/s|ltd|pvt|co|dr|st|mr|mrs|ms|rs|inc|dt|ref|sr)\.[ \t]*(?:\[[^\]]*\][ \t]*)+$/i;
+const CONTINUES_RE = /^[a-z,;\d]/;
 const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion|percent|per\s+cent)\b/gi;
 const CITATION_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]?/g;
 
@@ -36,9 +39,11 @@ function splitSentences(text: string): string[] {
   // A piece with no final punctuation continues into the next one: one sentence, judged as a whole.
   const joined: string[] = [];
   let open = '';
-  for (const piece of sentences) {
-    open = open ? `${open} ${piece}` : piece;
-    if (SENTENCE_END_RE.test(open)) {
+  for (const [i, piece] of sentences.entries()) {
+    open = open ? `${open}${/^[,;.]/.test(piece) ? '' : ' '}${piece}` : piece;
+    const next = sentences[i + 1];
+    const abbrevContinues = next !== undefined && ABBREV_CITED_RE.test(open) && CONTINUES_RE.test(next);
+    if (SENTENCE_END_RE.test(open) && !abbrevContinues) {
       joined.push(open);
       open = '';
     }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NonMotorClaim } from '@/types/non-motor';
 import { checkSection, claimedTotal } from '../checks';
 import type { Fact } from '../types';
+import { okText } from '@/components/non-motor/claim-check/DraftRow';
 
 const f = (id: string, value: string): Fact => ({ id, what: 'x', value, source: 's' });
 const facts: Fact[] = [
@@ -184,5 +185,43 @@ describe('final review fixes: citation splits and we-observed', () => {
   it('C2: document facts and told-not-seen are not flagged', () => {
     expect(all('As per the Invoice, the value is Alpha [F1].')[0].status).toBe('ok');
     expect(all('We were informed by the consignee\'s representative [F1].')[0].status).toBe('ok');
+  });
+});
+
+describe('abbreviation stop before a citation keeps the sentence whole', () => {
+  const af: Fact[] = [f('F3', 'M/s. X'), f('F4', '5'), f('F7', 'INV-1'), f('F8', '2 Mar'), f('F9', 'torn')];
+  const run = (b: string) => checkSection(b, af, { seen: '', told: '', done: '' }, ctx);
+  it('Invoice No. [F7] dated 2 Mar [F8]. is one flagged sentence', () => {
+    const r = run('We observed Invoice No. [F7] dated 2 Mar [F8].');
+    expect(r).toHaveLength(1);
+    expect(r[0].status).toBe('flagged');
+  });
+  it('M/s. [F3], and ... 5 [F4]. is one sentence, no ok fragment', () => {
+    const r = run('We observed it was shipped to M/s. [F3], and the cartons were torn 5 [F4].');
+    expect(r).toHaveLength(1);
+    expect(r.some((s) => s.status === 'ok')).toBe(false);
+  });
+  it('abbreviation before citation then lower-case or digit continues', () => {
+    expect(run('Sent by Pvt. [F3] and received [F4].')).toHaveLength(1);
+    expect(run('Policy Ref. [F3] 12 was issued [F4].')).toHaveLength(1);
+  });
+  it('real sentence end before a citation then capital still closes', () => {
+    expect(run('It was torn. [F9] Then we left [F4].')).toHaveLength(2);
+    expect(run('It was torn. [F9]')).toHaveLength(1);
+  });
+  it('closing stop after the citation still splits', () => {
+    expect(run('Seen torn [F9]. We were informed B [F4].')).toHaveLength(2);
+  });
+  it('no catastrophic backtracking on a 100k paste', () => {
+    const t0 = Date.now();
+    const r = run('word '.repeat(20000));
+    expect(r).toHaveLength(1);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+  it('no stray space before a comma after a citation', () => {
+    const r = checkSection('Sent by Alpha [F1], M/s. A Ltd. dispatched it [F2].', facts, undefined, ctx);
+    expect(r[0].text).toContain('[F1], M/s.');
+    expect(r[0].text).not.toContain(' ,');
+    expect(okText({ sentences: r } as never)).not.toContain(' ,');
   });
 });
