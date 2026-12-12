@@ -1,8 +1,12 @@
+import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { cleanHtml } from '@/lib/non-motor/rich-text';
 import type { ReportSection } from '@/types/non-motor';
 import { IconButton, cellInput } from './ui';
+
+// The editor is large: fetched only when a section is being edited, never for print or other pages.
+const RichText = lazy(() => import('./RichText').then((m) => ({ default: m.RichText })));
 
 interface Props {
   section: ReportSection;
@@ -53,13 +57,19 @@ export function SectionBlock({ section, number, edit, onChange, onMove, onRemove
         Start new page before this section
       </label>
       {!section.included && <p className="mt-1 text-xs text-[var(--color-neutral-600)]">Excluded: not printed.</p>}
-      <textarea
-        aria-label={`${section.title} text`}
-        rows={3}
-        className={`${cellInput} mt-1`}
-        value={section.body}
-        onChange={(e) => onChange({ ...section, body: e.target.value })}
-      />
+      <Suspense fallback={<p className="mt-1 text-sm text-[var(--color-neutral-600)]">Loading editor...</p>}>
+        <RichText
+          label={`${section.title} text`}
+          body={section.body}
+          format={section.format}
+          onChange={(body, html) => {
+            const next: ReportSection = { ...section, body };
+            if (html) next.format = 'html';
+            else delete next.format;
+            onChange(next);
+          }}
+        />
+      </Suspense>
       {children}
     </section>
   );

@@ -292,6 +292,9 @@ input[type="number"] {
   min-height: 1lh; /* a blank line is an empty paragraph */
   white-space: pre-wrap;
 }
+.nm-report .nm-rich .selectedCell {
+  background: var(--color-neutral-100); /* editor only: the cells picked by dragging */
+}
 .nm-report .nm-rich ul {
   list-style: disc;
   padding-left: 1.5rem;
