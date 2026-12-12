@@ -107,6 +107,21 @@ describe('RichText', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('Undo does not bring old text back over an outside change', async () => {
+    const editor = await mount('<p>old</p>', 'html');
+    await run(() => editor.chain().focus('end').insertContent(' typed').run());
+    await run(() => setOutside({ body: 'Draft' }));
+    onChange.mockClear();
+    await run(() => editor.commands.undo());
+    expect(editor.getText()).toBe('Draft');
+    expect(onChange).not.toHaveBeenCalled();
+    // typing after it can still be undone, back to the inserted text and no further
+    await run(() => editor.chain().focus('end').insertContent('!').run());
+    await run(() => editor.commands.undo());
+    await run(() => editor.commands.undo());
+    expect(editor.getText()).toBe('Draft');
+  });
+
   it('shows the toolbar only while the section has focus', async () => {
     await mount('a');
     expect(toolbar()).toBeNull();

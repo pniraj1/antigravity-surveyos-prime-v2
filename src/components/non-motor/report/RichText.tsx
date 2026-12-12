@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { EditorState } from '@tiptap/pm/state';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
@@ -39,19 +40,22 @@ export function RichText({ label, body, format, onChange }: {
   const hiding = useRef<ReturnType<typeof setTimeout>>(undefined);
   const emitted = useRef(body); // resync only when the body is not what this editor last sent
 
+  // Kept the same between renders: a new object makes Tiptap reconfigure every section's editor on each keystroke.
+  const editorProps = useMemo(() => ({
+    attributes: {
+      class: 'nm-rich min-h-20 border border-[var(--color-neutral-200)] bg-white px-2 py-1 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30',
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-label': label,
+    },
+  }), [label]);
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions,
     content: toContent(body, format),
     parseOptions: PARSE,
-    editorProps: {
-      attributes: {
-        class: 'nm-rich min-h-20 border border-[var(--color-neutral-200)] bg-white px-2 py-1 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30',
-        role: 'textbox',
-        'aria-multiline': 'true',
-        'aria-label': label,
-      },
-    },
+    editorProps,
     onUpdate: ({ editor: e }) => {
       const html = cleanHtml(e.getHTML());
       const next = isEmptyHtml(html) ? '' : html;
@@ -64,6 +68,9 @@ export function RichText({ label, body, format, onChange }: {
     if (!editor || body === emitted.current) return;
     emitted.current = body;
     editor.commands.setContent(toContent(body, format), { emitUpdate: false, parseOptions: PARSE });
+    // A fresh state has no history, so Undo cannot put the old text back over what came from outside.
+    const { doc, plugins } = editor.state;
+    editor.view.updateState(EditorState.create({ doc, plugins }));
   }, [editor, body, format]);
 
   useEffect(() => () => clearTimeout(hiding.current), []);
