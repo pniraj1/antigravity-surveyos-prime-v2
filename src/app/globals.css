@@ -333,6 +333,20 @@ input[type="number"] {
   .nm-report td {
     padding: 0.25rem 0.5rem;
   }
+  /* the same reset beats margins and padding everywhere else: Tailwind's values again (checked by print-spacing.test) */
+  .nm-report .my-3 { margin-block: 0.75rem; }
+  .nm-report .my-4 { margin-block: 1rem; }
+  .nm-report .mt-1 { margin-top: 0.25rem; }
+  .nm-report .mt-2 { margin-top: 0.5rem; }
+  .nm-report .mt-4 { margin-top: 1rem; }
+  .nm-report .mb-1 { margin-bottom: 0.25rem; }
+  .nm-report .mb-4 { margin-bottom: 1rem; }
+  .nm-report .p-3 { padding: 0.75rem; }
+  .nm-report .px-2 { padding-inline: 0.5rem; }
+  .nm-report .px-3 { padding-inline: 0.75rem; }
+  .nm-report .py-1 { padding-block: 0.25rem; }
+  .nm-report .py-1\.5 { padding-block: 0.375rem; }
+  .nm-report .py-2 { padding-block: 0.5rem; }
 }
 
 /* Reduced motion: drop slides/zooms, keep spinners so loading still reads as loading. */
