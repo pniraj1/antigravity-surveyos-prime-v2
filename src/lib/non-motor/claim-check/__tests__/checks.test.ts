@@ -246,3 +246,20 @@ describe('no ok fragment from a stop before a citation', () => {
     expect(r[0].text).toContain("[F3]'s agent");
   });
 });
+
+describe('figures are checked against their own citation', () => {
+  const pf: Fact[] = [f('F9', 'bags torn'), f('F10', 'Claim Rs 500000')];
+  const run = (b: string) => checkSection(b, pf, undefined, ctx);
+  it.each([
+    'Cargo of 5,00,000 bags torn. [F9] Claim lodged for Rs 5,00,000. [F10]',
+    'Cargo of 5,00,000 bags torn [F9]\nClaim lodged for Rs 5,00,000 [F10].',
+  ])('no pooling: %s', (body) => {
+    expect(run(body).some((s) => s.status === 'ok')).toBe(false);
+  });
+  it('a supported figure still passes', () => {
+    expect(run('Bags torn. [F9] Claim lodged for Rs 5,00,000. [F10]')[0].status).toBe('ok');
+  });
+  it('a stop followed by lower-case text does not split', () => {
+    expect(run('We observed Bill No. [F9]. shows torn bags [F9].')).toHaveLength(1);
+  });
+});

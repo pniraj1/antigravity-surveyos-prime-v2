@@ -20,7 +20,7 @@ const WE_OBSERVED_RE = new RegExp(
 const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion|percent|per\s+cent)\b/gi;
 // Only a stop AFTER a citation ends a sentence. A stop before one ("M/s. [F3]", "Rs. [F10]/-") may be an abbreviation,
 // so the text stays joined and is judged as a whole: a flagged sentence can never leave an "ok" fragment behind.
-const CITED_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]["'”’)]*(?=\s|$)/g;
+const CITED_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]["'”’)]*(?=$|\s(?!\s*[a-z]))/g;
 
 function splitSentences(text: string): string[] {
   const sentences: string[] = [];
@@ -86,31 +86,46 @@ function numberWords(text: string): string[] {
   return [...new Set(found)];
 }
 
+// Figures are checked against the citation that follows them, so one sentence's facts can't vouch for another's.
+function figureReasons(
+  text: string,
+  factMap: ReadonlyMap<string, Fact>,
+  ctx: CheckSectionContext,
+): string[] {
+  const reasons = new Set<string>();
+  let ids: string[] = [];
+  for (const segment of text.split(/((?:\[[^\]]*F\d+[^\]]*\][ \t]*)+)/).reduce<string[]>(
+    // split() alternates text and citation group: glue each group to the text before it
+    (out, part, i) => (i % 2 ? [...out.slice(0, -1), out[out.length - 1] + part] : [...out, part]),
+    [],
+  )) {
+    const { factIds, strippedText } = extractCitations(segment);
+    if (factIds.length > 0) ids = factIds; // trailing words with no citation belong to the one before
+    const allowed = buildAllowedNumbers(ids, factMap);
+    for (const num of extractNumbers(strippedText)) {
+      if (!allowed.has(num) && !isAllowedClaimedTotal(num, ctx)) {
+        reasons.add(`number ${num} not in cited facts`);
+      }
+    }
+    const allowedWords = new Set(numberWords(ids.map((id) => factMap.get(id)?.value ?? '').join(' ')));
+    for (const word of numberWords(strippedText)) {
+      if (!allowedWords.has(word)) reasons.add(`figure in words: ${word}`);
+    }
+  }
+  return [...reasons];
+}
+
 function collectFlagReasons(
   strippedText: string,
-  allowedNumbers: ReadonlySet<string>,
-  factText: string,
+  figures: readonly string[],
   notes: SiteNotes | undefined,
-  ctx: CheckSectionContext,
 ): string[] {
   const reasons: string[] = [];
   if (strippedText.includes('%')) {
     reasons.push('percentage: surveyor to decide');
   }
 
-  const seenInvalid = new Set<string>();
-  for (const num of extractNumbers(strippedText)) {
-    if (allowedNumbers.has(num) || isAllowedClaimedTotal(num, ctx)) continue;
-    if (!seenInvalid.has(num)) {
-      seenInvalid.add(num);
-      reasons.push(`number ${num} not in cited facts`);
-    }
-  }
-
-  const allowedWords = new Set(numberWords(factText));
-  for (const word of numberWords(strippedText)) {
-    if (!allowedWords.has(word)) reasons.push(`figure in words: ${word}`);
-  }
+  reasons.push(...figures);
 
   if (WE_OBSERVED_RE.test(strippedText) && !notes?.seen?.trim()) {
     reasons.push('we observed: no Seen note recorded');
@@ -139,9 +154,7 @@ function checkSentence(
     };
   }
 
-  const allowedNumbers = buildAllowedNumbers(factIds, factMap);
-  const factText = factIds.map((id) => factMap.get(id)?.value ?? '').join(' ');
-  const reasons = collectFlagReasons(strippedText, allowedNumbers, factText, notes, ctx);
+  const reasons = collectFlagReasons(strippedText, figureReasons(text, factMap, ctx), notes);
   if (reasons.length > 0) {
     return { text, factIds, status: 'flagged', reason: reasons.join('; ') };
   }

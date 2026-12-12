@@ -48,6 +48,7 @@ const MESSAGE_2_RULES = `Rules:
 - Write only the sections listed above; add no other section.
 - Do not write an Assessment of Loss section.
 - After each sentence put the fact IDs it rests on in square brackets, e.g. [F12, F20].
+  Write it like this: The outer box was torn [F12]. (IDs first, then the full stop.)
 - Use only facts from the fact sheet. If a section has no facts, keep its === key === header and put the line below it, written exactly: NO FACTS — surveyor to write. Then go on; never leave a block out.
 - Keep "seen by us", "told to us" and "from a document" apart. Use "we observed" ONLY for things in the surveyor's Seen notes.
 - No text outside the blocks.`;
