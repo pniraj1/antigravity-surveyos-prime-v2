@@ -4,7 +4,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-12-editable-report-and-fee-bill-design.md` · **Plan:** `docs/superpowers/plans/2026-12-12-editable-report-and-fee-bill.md`
 
 ## Built
-- Fee bill: carried values editable; motor Fees tab "Report / Invoice No." box (added without being asked; owner to keep or drop).
+- Fee bill: carried values editable; motor Fees tab "Report / Invoice No." box (second copy of the Details tab box; owner: keep it, 2026-12-12).
 - Marine report: typed-over figures, reworded headings and labels, formatting editor per section (Tiptap), ticked page breaks.
 - Word download of report and fee bill (`.doc`, reuses motor `downloadAsWord`); Word edits do not return to Prime.
 - Claim Check: tick to draft an added section; no false flags on written dates / ".00" money; no money in added sections.
