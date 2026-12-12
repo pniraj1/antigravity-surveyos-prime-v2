@@ -150,7 +150,7 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals,
                     {edit ? (
                       <div className="flex items-start justify-end gap-1">
                         {sign < 0 && <span className="flex min-h-9 items-center">−</span>}
-                        <TypedFigure label={`Figure for ${s.label}`} edit calc={sign * row.calc}
+                        <TypedFigure label={`Figure for ${s.label.trim() || `step ${i + 1}`}`} edit calc={sign * row.calc}
                           typed={s.override == null ? null : Math.abs(s.override)}
                           onType={(n) => emit(replaceAt(chain, i, { ...s, override: n == null ? null : Math.abs(n) }))} />
                       </div>

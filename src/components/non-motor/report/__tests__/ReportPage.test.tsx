@@ -373,3 +373,49 @@ describe('ReportPage typed figures', () => {
     expect(hasUndefined(current)).toBe(false);
   });
 });
+
+describe('ReportPage typed figures: pasted and refused input', () => {
+  const blur = async (el: Element) => { await act(async () => { el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
+  const netBox = () => byLabel('Net Assessed Loss') as HTMLInputElement;
+
+  it.each(['1,00,000/-', 'Rs. 1,00,000', 'INR 1,00,000', '₹1,00,000/-', ' 100000 '])('reads "%s" as money', async (text) => {
+    await mount({ ...base(), totalOverrides: { net: 50000 } });
+    await setValue(netBox(), text);
+    expect(current.totalOverrides).toEqual({ net: 100000 });
+    expect(netBox().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('keeps refused input on screen and marked after leaving the box', async () => {
+    await mount({ ...base(), totalOverrides: { net: 50000 } });
+    await setValue(netBox(), '1 lakh');
+    await blur(netBox());
+    expect(netBox().value).toBe('1 lakh');
+    expect(netBox().getAttribute('aria-invalid')).toBe('true');
+    expect(netBox().className).toContain('border-[var(--color-status-danger)]');
+    expect(current.totalOverrides).toEqual({ net: 50000 });
+  });
+
+  it('"use calculated" clears the refused input', async () => {
+    await mount({ ...base(), totalOverrides: { net: 50000 } });
+    await setValue(netBox(), 'abc');
+    await blur(netBox());
+    await click(calcButton('Net Assessed Loss')!);
+    expect(netBox().value).toBe('');
+    expect(netBox().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('shows the calculated figure in dark text and says when a figure is typed', async () => {
+    await mount(base());
+    expect(netBox().className).toContain('placeholder:text-[var(--color-neutral-900)]');
+    expect(netBox().getAttribute('aria-description')).toBeNull();
+    await setValue(netBox(), '5');
+    expect(netBox().getAttribute('aria-description')).toBe('typed figure');
+    expect(byLabel('Flat amount for Less: Excess').className).not.toContain('placeholder:');
+  });
+
+  it('names the box of a step with a blank label by its row number', async () => {
+    const c = base();
+    await mount({ ...c, chain: c.chain.map((s, i) => (i === 1 ? { ...s, label: ' ' } : s)) });
+    expect(byLabel('Figure for step 2')).not.toBeNull();
+  });
+});

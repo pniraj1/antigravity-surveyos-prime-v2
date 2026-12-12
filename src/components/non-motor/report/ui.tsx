@@ -39,23 +39,27 @@ export function TextButton({ onClick, children }: { onClick: () => void; childre
   );
 }
 
-/** A complete number as typed, decimals included (commas and a leading Rs./₹ allowed); null for anything partial or odd. */
+/** A complete number, decimals included (commas, a leading Rs./INR/₹ and a trailing /- allowed); else null. */
 function strictNumber(raw: string): number | null {
-  const t = raw.replace(/^\s*(rs\.?|₹)/i, '').replace(/[,\s]/g, '');
+  const t = raw.trim().replace(/^(rs\.?|inr|₹)\s*/i, '').replace(/\/-$/, '').replace(/[,\s]/g, '');
   return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null;
 }
 
 // Keeps the typed text while focused so "1." and "" survive the number round-trip.
-// strict: odd input is not committed (instead of becoming 0); blank still gives null.
+// strict (the type-over boxes): odd input is not committed (instead of becoming 0) and stays on screen,
+// marked, so a refused paste is never mistaken for accepted money. Blank still gives null.
 export function NumInput({ value, onValue, label, placeholder, strict }: {
   value: number | null; onValue: (n: number | null) => void; label: string; placeholder?: string; strict?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const bad = strict && draft != null && draft.trim() !== '' && strictNumber(draft) === null;
   return (
     <input
       type="text"
       inputMode="decimal"
       aria-label={label}
+      aria-invalid={bad || undefined}
+      aria-description={strict && value != null ? 'typed figure' : undefined}
       placeholder={placeholder}
       value={draft ?? (value == null ? '' : String(value))}
       onChange={(e) => {
@@ -64,8 +68,11 @@ export function NumInput({ value, onValue, label, placeholder, strict }: {
         const n = strict ? strictNumber(e.target.value) : toNumber(e.target.value);
         if (n !== null) onValue(n);
       }}
-      onBlur={() => setDraft(null)}
-      className={`${cellInput} ${moneyCls}`}
+      onBlur={() => { if (!bad) setDraft(null); }}
+      // strict placeholders are calculated figures, so they must not look like empty boxes
+      className={`${cellInput} ${moneyCls}${strict ? ' placeholder:text-[var(--color-neutral-900)]' : ''}${
+        bad ? ' border-[var(--color-status-danger)]!' : ''
+      }`}
     />
   );
 }
@@ -74,16 +81,17 @@ export function NumInput({ value, onValue, label, placeholder, strict }: {
 export function TypedFigure({ label, typed, calc, edit, onType }: {
   label: string; typed: number | null | undefined; calc: number; edit: boolean; onType: (n: number | null) => void;
 }) {
+  const [resets, setResets] = useState(0); // remounts the box, dropping any refused text
   if (!edit) return <>{formatRupees(typed ?? calc)}</>;
   const back = `use calculated ${formatRupees(calc)}`;
   return (
     <div className="min-w-24">
       <div className="flex items-center gap-1">
         {typed != null && <span aria-hidden title="Typed figure" className="text-primary">•</span>}
-        <NumInput strict label={label} value={typed ?? null} placeholder={formatRupees(calc)} onValue={onType} />
+        <NumInput key={resets} strict label={label} value={typed ?? null} placeholder={formatRupees(calc)} onValue={onType} />
       </div>
       {typed != null && (
-        <button type="button" aria-label={`${back} for ${label}`} onClick={() => onType(null)}
+        <button type="button" aria-label={`${back} for ${label}`} onClick={() => { setResets((n) => n + 1); onType(null); }}
           className="min-h-9 whitespace-normal text-right text-xs font-normal text-primary underline">
           {back}
         </button>
