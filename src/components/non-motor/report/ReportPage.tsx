@@ -53,7 +53,8 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
           )}
         </div>
       )}
-      <LineItemsTable lines={claim.lineItems} edit={edit} onChange={(lineItems) => update({ lineItems })} />
+      <LineItemsTable lines={claim.lineItems} totals={claim.totalOverrides} edit={edit}
+        onChange={(lineItems) => update({ lineItems })} onTotals={(totalOverrides) => update({ totalOverrides })} />
       <ChainTable
         lines={claim.lineItems}
         chain={claim.chain}

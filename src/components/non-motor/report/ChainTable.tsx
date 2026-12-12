@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { ChainStep, LineItem, TotalOverrides } from '@/types/non-motor';
 import { computeChain, formatRupees } from '@/lib/non-motor/money-chain';
 import {
-  IconButton, NumInput, cellInput, moneyCls, reasonNeeded, removeAt, replaceAt, swap, td, th,
+  IconButton, NumInput, TypedFigure, cellInput, moneyCls, reasonNeeded, removeAt, replaceAt, swap, td, th,
 } from './ui';
 
 interface Props {
@@ -12,13 +12,14 @@ interface Props {
   sumInsured: number;
   totals: TotalOverrides | undefined;
   edit: boolean;
-  onChange: (next: { chain: ChainStep[]; grossAfterStepId: string | null }) => void;
+  onChange: (next: { chain: ChainStep[]; grossAfterStepId: string | null; totalOverrides?: TotalOverrides }) => void;
 }
 
 const OF_TEXT = { running: 'running total', sumInsured: 'sum insured' } as const;
 
 /** What a printed row says: the step's own parameters, never numbers typed into the label. */
 export function printedLabel(s: ChainStep): string {
+  if (s.override != null) return s.label; // "@ 10%" could contradict a typed figure
   switch (s.kind) {
     case 'add-pct':
     case 'deduct-pct': return `${s.label} @ ${s.pct}%`;
@@ -46,12 +47,25 @@ function newStep(kind: ChainStep['kind']): ChainStep {
 export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals, edit, onChange }: Props) {
   const result = computeChain(lines, chain, grossAfterStepId, { sumInsured, totals });
   const markerFound = grossAfterStepId != null && chain.some((s) => s.id === grossAfterStepId);
-  const emit = (c: ChainStep[], g: string | null = grossAfterStepId) => onChange({ chain: c, grossAfterStepId: g });
+  // A typed Gross belongs to one place in the chain: forget it when the gross point is changed or moved.
+  const emit = (c: ChainStep[], g: string | null = grossAfterStepId, moved = false) => onChange({
+    chain: c,
+    grossAfterStepId: g,
+    ...((moved || g !== grossAfterStepId) && totals?.gross != null && { totalOverrides: { ...totals, gross: null } }),
+  });
+  const move = (i: number, j: number) =>
+    emit(swap(chain, i, j), grossAfterStepId, [chain[i].id, chain[j].id].includes(grossAfterStepId ?? ''));
+  const typeTotal = (key: 'gross' | 'net') => (n: number | null) =>
+    onChange({ chain, grossAfterStepId, totalOverrides: { ...totals, [key]: n } });
 
   const grossRow = (
     <tr key="gross" className="bg-[var(--color-neutral-100)] font-semibold">
       <td className={td} colSpan={2}>Gross Assessed Loss</td>
-      <td className={`${td} ${moneyCls}`}>{formatRupees(result.grossAssessed)}</td>
+      <td className={`${td} ${moneyCls}`}>
+        {markerFound ? (
+          <TypedFigure label="Gross Assessed Loss" typed={totals?.gross} calc={result.grossCalc} edit={edit} onType={typeTotal('gross')} />
+        ) : formatRupees(result.grossAssessed)}
+      </td>
       {edit && <td className={td} />}
     </tr>
   );
@@ -113,6 +127,7 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals,
             {chain.map((s, i) => {
               const row = result.rows[i];
               const missing = edit && NEEDS_REASON.includes(s.kind) && s.reason.trim() === '';
+              const sign = s.kind === 'add-pct' ? 1 : -1; // the box holds a positive figure for deductions
               return [
                 <tr key={s.id}>
                   <td className={td}>
@@ -131,12 +146,21 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals,
                       </>
                     ) : s.reason}
                   </td>
-                  <td className={`${td} ${moneyCls}`}>{formatRupees(row.amount)}</td>
+                  <td className={`${td} ${moneyCls}`}>
+                    {edit ? (
+                      <div className="flex items-start justify-end gap-1">
+                        {sign < 0 && <span className="flex min-h-9 items-center">−</span>}
+                        <TypedFigure label={`Figure for ${s.label}`} edit calc={sign * row.calc}
+                          typed={s.override == null ? null : Math.abs(s.override)}
+                          onType={(n) => emit(replaceAt(chain, i, { ...s, override: n == null ? null : Math.abs(n) }))} />
+                      </div>
+                    ) : formatRupees(row.amount)}
+                  </td>
                   {edit && (
                     <td className={td}>
                       <div className="flex">
-                        <IconButton label={`Move ${s.label} up`} disabled={i === 0} onClick={() => emit(swap(chain, i, i - 1))}><ArrowUp size={14} /></IconButton>
-                        <IconButton label={`Move ${s.label} down`} disabled={i === chain.length - 1} onClick={() => emit(swap(chain, i, i + 1))}><ArrowDown size={14} /></IconButton>
+                        <IconButton label={`Move ${s.label} up`} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp size={14} /></IconButton>
+                        <IconButton label={`Move ${s.label} down`} disabled={i === chain.length - 1} onClick={() => move(i, i + 1)}><ArrowDown size={14} /></IconButton>
                         <IconButton label={`Remove ${s.label}`} onClick={() => emit(removeAt(chain, i), s.id === grossAfterStepId ? null : grossAfterStepId)}><Trash2 size={14} /></IconButton>
                       </div>
                     </td>
@@ -153,7 +177,9 @@ export function ChainTable({ lines, chain, grossAfterStepId, sumInsured, totals,
               <td className={td} colSpan={2}>
                 Net Assessed Loss{result.negative ? ' (negative: check deductions)' : ''}
               </td>
-              <td className={`${td} ${moneyCls}`}>{formatRupees(result.net)}</td>
+              <td className={`${td} ${moneyCls}`}>
+                <TypedFigure label="Net Assessed Loss" typed={totals?.net} calc={result.netCalc} edit={edit} onType={typeTotal('net')} />
+              </td>
               {edit && <td className={td} />}
             </tr>
           </tbody>

@@ -1,12 +1,14 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { LineItem } from '@/types/non-motor';
-import { formatRupees, lineAmount } from '@/lib/non-motor/money-chain';
-import { IconButton, NumInput, TextButton, cellInput, moneyCls, removeAt, replaceAt, td, th } from './ui';
+import type { LineItem, TotalOverrides } from '@/types/non-motor';
+import { computeChain } from '@/lib/non-motor/money-chain';
+import { IconButton, NumInput, TextButton, TypedFigure, cellInput, moneyCls, removeAt, replaceAt, td, th } from './ui';
 
 interface Props {
   lines: LineItem[];
+  totals: TotalOverrides | undefined;
   edit: boolean;
   onChange: (lines: LineItem[]) => void;
+  onTotals: (totals: TotalOverrides) => void;
 }
 
 const fmtNum = (n: number, max: number): string => n.toLocaleString('en-IN', { maximumFractionDigits: max });
@@ -17,11 +19,8 @@ const blankLine = (): LineItem => ({
   assessedQty: 0, assessedRate: 0, assessedAmount: null, remarks: '',
 });
 
-export function LineItemsTable({ lines, edit, onChange }: Props) {
-  const claimedOf = (l: LineItem) => lineAmount(l.claimedQty, l.claimedRate, l.claimedAmount);
-  const assessedOf = (l: LineItem) => lineAmount(l.assessedQty, l.assessedRate, l.assessedAmount);
-  const claimedSum = lines.reduce((t, l) => t + claimedOf(l), 0);
-  const assessedSum = lines.reduce((t, l) => t + assessedOf(l), 0);
+export function LineItemsTable({ lines, totals, edit, onChange, onTotals }: Props) {
+  const sums = computeChain(lines, [], null, { sumInsured: 0, totals });
 
   const text = (l: LineItem, i: number, key: 'particulars' | 'uom' | 'remarks', label: string) =>
     edit ? (
@@ -38,13 +37,14 @@ export function LineItemsTable({ lines, edit, onChange }: Props) {
       fmtNum(l[key], key.endsWith('Qty') ? 3 : 2)
     );
 
-  const amount = (l: LineItem, i: number, key: 'claimedAmount' | 'assessedAmount', computed: number, label: string) =>
-    edit ? (
-      <NumInput label={`${label} ${i + 1}`} value={l[key]} placeholder={formatRupees(computed)}
-        onValue={(n) => onChange(replaceAt(lines, i, { ...l, [key]: n }))} />
-    ) : (
-      formatRupees(computed)
-    );
+  const amount = (l: LineItem, i: number, key: 'claimedAmount' | 'assessedAmount', calc: number, label: string) => (
+    <TypedFigure label={`${label} ${i + 1}`} typed={l[key]} calc={calc} edit={edit}
+      onType={(n) => onChange(replaceAt(lines, i, { ...l, [key]: n }))} />
+  );
+
+  const total = (key: 'claimed' | 'assessed', calc: number, label: string) => (
+    <TypedFigure label={label} typed={totals?.[key]} calc={calc} edit={edit} onType={(n) => onTotals({ ...totals, [key]: n })} />
+  );
 
   return (
     <div className="my-3">
@@ -72,10 +72,10 @@ export function LineItemsTable({ lines, edit, onChange }: Props) {
                 <td className={td}>{text(l, i, 'uom', 'UOM')}</td>
                 <td className={`${td} ${moneyCls}`}>{num(l, i, 'claimedQty', 'Claimed qty')}</td>
                 <td className={`${td} ${moneyCls}`}>{num(l, i, 'claimedRate', 'Claimed rate')}</td>
-                <td className={`${td} ${moneyCls}`}>{amount(l, i, 'claimedAmount', claimedOf(l), 'Claimed amount')}</td>
+                <td className={`${td} ${moneyCls}`}>{amount(l, i, 'claimedAmount', l.claimedQty * l.claimedRate, 'Claimed amount')}</td>
                 <td className={`${td} ${moneyCls}`}>{num(l, i, 'assessedQty', 'Assessed qty')}</td>
                 <td className={`${td} ${moneyCls}`}>{num(l, i, 'assessedRate', 'Assessed rate')}</td>
-                <td className={`${td} ${moneyCls}`}>{amount(l, i, 'assessedAmount', assessedOf(l), 'Assessed amount')}</td>
+                <td className={`${td} ${moneyCls}`}>{amount(l, i, 'assessedAmount', l.assessedQty * l.assessedRate, 'Assessed amount')}</td>
                 <td className={td}>{text(l, i, 'remarks', 'Remarks')}</td>
                 {edit && (
                   <td className={td}>
@@ -86,9 +86,9 @@ export function LineItemsTable({ lines, edit, onChange }: Props) {
             ))}
             <tr className="bg-[var(--color-neutral-100)] font-semibold">
               <td className={td} colSpan={4}>Total</td>
-              <td className={`${td} ${moneyCls}`}>{formatRupees(claimedSum)}</td>
+              <td className={`${td} ${moneyCls}`}>{total('claimed', sums.claimedLinesCalc, 'Claimed total')}</td>
               <td className={td} colSpan={2} />
-              <td className={`${td} ${moneyCls}`}>{formatRupees(assessedSum)}</td>
+              <td className={`${td} ${moneyCls}`}>{total('assessed', sums.assessedLinesCalc, 'Assessed total')}</td>
               <td className={td} colSpan={edit ? 2 : 1} />
             </tr>
           </tbody>

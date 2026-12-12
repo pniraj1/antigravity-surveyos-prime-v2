@@ -49,6 +49,15 @@ const setValue = async (el: HTMLInputElement | HTMLSelectElement, value: string)
   });
 };
 const net = () => container.querySelector('[data-testid="net-row"]') as HTMLElement;
+const row = (text: string) => Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes(text)) as HTMLElement;
+/** What a row shows: its text, plus the typed or calculated figure of any box in it. */
+const shown = (el: Element) =>
+  `${el.textContent} ${Array.from(el.querySelectorAll('input')).map((i) => i.value || i.placeholder).join(' ')}`;
+const calcButton = (label: string) =>
+  container.querySelector(`button[aria-label^="use calculated "][aria-label$=" for ${label}"]`) as HTMLButtonElement | null;
+const click = async (el: Element) => { await act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); };
+const hasUndefined = (v: unknown): boolean =>
+  v === undefined || (typeof v === 'object' && v !== null && Object.values(v).some(hasUndefined));
 
 beforeEach(() => {
   container = document.createElement('div');
@@ -77,17 +86,17 @@ describe('ReportPage edit mode', () => {
 
   it('flat excess updates the net row', async () => {
     await mount(base());
-    expect(net().textContent).toContain('2,20,000');
+    expect(shown(net())).toContain('2,20,000');
     await setValue(byLabel('Flat amount for Less: Excess'), '36703');
-    expect(net().textContent).toContain('1,83,297');
+    expect(shown(net())).toContain('1,83,297');
   });
 
   it('moving the marker changes the Gross Assessed Loss figure', async () => {
     await mount(base());
-    const gross = () => Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes('Gross Assessed Loss'))!.textContent!;
-    expect(gross()).toContain('2,20,000');
+    const gross = () => Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes('Gross Assessed Loss'))!;
+    expect(shown(gross())).toContain('2,20,000');
     await setValue(byLabel('Gross Assessed Loss position'), '');
-    expect(gross()).toContain('2,00,000');
+    expect(shown(gross())).toContain('2,00,000');
   });
 
   it('marks a negative net', async () => {
@@ -141,7 +150,7 @@ describe('ReportPage numbers and layout', () => {
   it.each(['edit', 'print'] as const)('gross amount sits in the same column as net (%s)', async (mode) => {
     await mount(base(), mode);
     const gross = Array.from(container.querySelectorAll('tr')).find((r) => r.textContent?.includes('Gross Assessed Loss'))!;
-    const idx = (tr: Element) => Array.from(tr.children).findIndex((td) => /\d/.test(td.textContent ?? ''));
+    const idx = (tr: Element) => Array.from(tr.children).findIndex((td) => /\d/.test(shown(td)));
     expect(idx(gross)).toBe(idx(net()));
     expect(gross.children.length).toBe(net().children.length);
   });
@@ -254,5 +263,113 @@ describe('useNonMotorClaim', () => {
     expect(api.saveState).toBe('saved');
     expect(api.claim?.insuredName).toBe('Edited');
     expect(api.claim?.updatedAt).toBe(99);
+  });
+});
+
+describe('ReportPage typed figures', () => {
+  const STEP = 'Figure for Add: basis of valuation loading';
+
+  it('a figure typed on the 10% step changes Gross and Net, and can be taken back', async () => {
+    await mount(base());
+    expect(calcButton(STEP)).toBeNull();
+    await setValue(byLabel(STEP), '10000');
+    expect(shown(row('Gross Assessed Loss'))).toContain('2,10,000');
+    expect(shown(net())).toContain('2,10,000');
+    expect(byLabel(STEP).closest('tr')!.textContent).toContain('\u2022');
+    expect(calcButton(STEP)!.textContent).toBe('use calculated 20,000');
+    await click(calcButton(STEP)!);
+    expect(calcButton(STEP)).toBeNull();
+    expect(byLabel(STEP).closest('tr')!.textContent).not.toContain('\u2022');
+    expect(shown(net())).toContain('2,20,000');
+    expect(hasUndefined(current)).toBe(false);
+  });
+
+  it('prints a typed step without its percentage, and no marks', async () => {
+    const c = base();
+    const chain = c.chain.map((s) => (s.id === 'bov' ? { ...s, override: 10000 } : s));
+    await mount({ ...c, chain, totalOverrides: { claimed: 1000, net: 5 } }, 'print');
+    expect(container.textContent).toContain('Add: basis of valuation loading');
+    expect(container.textContent).not.toContain('@ 10%');
+    expect(container.textContent).toContain('10,000');
+    expect(container.textContent).not.toContain('\u2022');
+    expect(container.textContent).not.toContain('use calculated');
+    expect(container.querySelector('button')).toBeNull();
+  });
+
+  it('the items assessed total is the one box and feeds the money table', async () => {
+    await mount(base());
+    await setValue(byLabel('Assessed total'), '100000');
+    const moneyRow = row('Total of line items (assessed)');
+    expect(moneyRow.textContent).toContain('1,00,000');
+    expect(moneyRow.querySelector('input')).toBeNull();
+    expect(shown(net())).toContain('1,10,000');
+    expect(calcButton('Assessed total')!.textContent).toBe('use calculated 2,00,000');
+    await setValue(byLabel('Claimed total'), '300000');
+    expect(current.totalOverrides).toEqual({ assessed: 100000, claimed: 300000 });
+  });
+
+  it('marks a typed line amount', async () => {
+    await mount(base());
+    await setValue(byLabel('Assessed amount 1'), '150000');
+    expect(calcButton('Assessed amount 1')!.textContent).toBe('use calculated 2,00,000');
+    await click(calcButton('Assessed amount 1')!);
+    expect(current.lineItems[0].assessedAmount).toBeNull();
+  });
+
+  it('keeps the mark when the typed figure equals the calculated one', async () => {
+    await mount(base());
+    await setValue(byLabel('Net Assessed Loss'), '220000');
+    expect(calcButton('Net Assessed Loss')).not.toBeNull();
+  });
+
+  it.each(['-', 'abc', '12abc', '.'])('does not commit "%s" into a typed figure', async (bad) => {
+    await mount({ ...base(), totalOverrides: { net: 500 } });
+    await setValue(byLabel('Net Assessed Loss'), bad);
+    expect(current.totalOverrides).toEqual({ net: 500 });
+    await setValue(byLabel('Assessed amount 1'), bad);
+    expect(current.lineItems[0].assessedAmount).toBeNull();
+  });
+
+  it('reads a figure written with commas, and drops the sign on a step', async () => {
+    await mount(base());
+    await setValue(byLabel('Figure for Less: Salvage'), '-1,000');
+    expect(current.chain.find((s) => s.label === 'Less: Salvage')!.override).toBe(1000);
+    expect(shown(net())).toContain('2,19,000');
+  });
+
+  it('has no Gross box with no gross step', async () => {
+    await mount({ ...base(), grossAfterStepId: null });
+    expect(row('Gross Assessed Loss').querySelector('input')).toBeNull();
+    expect(row('Gross Assessed Loss').textContent).toContain('2,00,000');
+  });
+
+  it.each([
+    ['removing the gross step', () => click(byLabel('Remove Add: basis of valuation loading'))],
+    ['choosing the total of line items', () => setValue(byLabel('Gross Assessed Loss position'), '')],
+    ['choosing another step', () => setValue(byLabel('Gross Assessed Loss position'), current.chain[1].id)],
+    ['moving the gross step', () => click(byLabel('Move Add: basis of valuation loading down'))],
+    ['moving a step past it', () => click(byLabel('Move Less: Salvage up'))],
+  ])('clears a typed Gross on %s', async (_name, act_) => {
+    await mount({ ...base(), totalOverrides: { gross: 999, net: 5 } });
+    await act_();
+    expect(current.totalOverrides).toEqual({ gross: null, net: 5 });
+  });
+
+  it('does not add totalOverrides to a claim when the chain changes', async () => {
+    await mount(base());
+    await click(byLabel('Remove Add: basis of valuation loading'));
+    expect('totalOverrides' in current).toBe(false);
+    expect(hasUndefined(current)).toBe(false);
+  });
+
+  it('clearing every typed figure leaves no undefined in the claim', async () => {
+    await mount(base());
+    const labels = ['Claimed total', 'Assessed total', 'Gross Assessed Loss', 'Net Assessed Loss', STEP, 'Claimed amount 1'];
+    for (const label of labels) {
+      await setValue(byLabel(label), '7');
+      await setValue(byLabel(label), '');
+      expect(calcButton(label), label).toBeNull();
+    }
+    expect(hasUndefined(current)).toBe(false);
   });
 });

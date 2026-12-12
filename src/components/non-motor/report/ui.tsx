@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { toNumber } from '@/lib/non-motor/money-chain';
+import { formatRupees, toNumber } from '@/lib/non-motor/money-chain';
 
 // Shared look: inputs are flat cells with a hairline border (Word/Excel feel).
 export const cellInput =
@@ -39,9 +39,16 @@ export function TextButton({ onClick, children }: { onClick: () => void; childre
   );
 }
 
+/** A whole number as typed (commas and a leading Rs./₹ allowed); null for anything partial or odd. */
+function strictNumber(raw: string): number | null {
+  const t = raw.replace(/^\s*(rs\.?|₹)/i, '').replace(/[,\s]/g, '');
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null;
+}
+
 // Keeps the typed text while focused so "1." and "" survive the number round-trip.
-export function NumInput({ value, onValue, label, placeholder }: {
-  value: number | null; onValue: (n: number | null) => void; label: string; placeholder?: string;
+// strict: odd input is not committed (instead of becoming 0); blank still gives null.
+export function NumInput({ value, onValue, label, placeholder, strict }: {
+  value: number | null; onValue: (n: number | null) => void; label: string; placeholder?: string; strict?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -53,11 +60,35 @@ export function NumInput({ value, onValue, label, placeholder }: {
       value={draft ?? (value == null ? '' : String(value))}
       onChange={(e) => {
         setDraft(e.target.value);
-        onValue(e.target.value.trim() === '' ? null : toNumber(e.target.value));
+        if (e.target.value.trim() === '') return onValue(null);
+        const n = strict ? strictNumber(e.target.value) : toNumber(e.target.value);
+        if (n !== null) onValue(n);
       }}
       onBlur={() => setDraft(null)}
       className={`${cellInput} ${moneyCls}`}
     />
+  );
+}
+
+/** A sum the surveyor may type over. The mark and the way back are on screen only; print is the bare figure. */
+export function TypedFigure({ label, typed, calc, edit, onType }: {
+  label: string; typed: number | null | undefined; calc: number; edit: boolean; onType: (n: number | null) => void;
+}) {
+  if (!edit) return <>{formatRupees(typed ?? calc)}</>;
+  const back = `use calculated ${formatRupees(calc)}`;
+  return (
+    <div className="min-w-24">
+      <div className="flex items-center gap-1">
+        {typed != null && <span aria-hidden title="Typed figure" className="text-primary">•</span>}
+        <NumInput strict label={label} value={typed ?? null} placeholder={formatRupees(calc)} onValue={onType} />
+      </div>
+      {typed != null && (
+        <button type="button" aria-label={`${back} for ${label}`} onClick={() => onType(null)}
+          className="min-h-9 whitespace-normal text-right text-xs font-normal text-primary underline">
+          {back}
+        </button>
+      )}
+    </div>
   );
 }
 
