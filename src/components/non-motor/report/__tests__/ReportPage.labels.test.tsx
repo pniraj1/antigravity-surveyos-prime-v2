@@ -85,6 +85,25 @@ describe('reworded labels', () => {
     expect(print(current)).toContain(fallback);
   });
 
+  it('a heading cleared to retype stays empty until the box is left', async () => {
+    await mount(base());
+    const heading = box('Report heading');
+    await act(async () => { heading.focus(); });
+    await type(heading, '');
+    expect(heading.value).toBe('');
+    await type(heading, 'Interim Report');
+    expect(current.labels?.title).toBe('Interim Report');
+    await type(heading, '');
+    await act(async () => { heading.blur(); });
+    expect(heading.value).toBe('Final Survey Report');
+  });
+
+  it('retyping the default stores nothing', async () => {
+    await mount(base());
+    await type(box('Report heading'), 'Final Survey Report');
+    expect(current.labels && 'title' in current.labels).toBeFalsy();
+  });
+
   it('a locked header row can be reworded but not removed, and keeps its key', async () => {
     await mount(base());
     const field = base().header.find((f) => f.locked)!;

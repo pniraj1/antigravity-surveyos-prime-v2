@@ -110,6 +110,7 @@ export function Label({ k, fallback, name, labels, edit, onChange, className }: 
   onChange?: (next: Record<string, string>) => void;
   className?: string;
 }) {
+  const [draft, setDraft] = useState<string | null>(null); // lets the box stay empty while retyping
   const text = labels?.[k] ?? fallback;
   if (!edit) return <>{text}</>;
   return (
@@ -117,10 +118,12 @@ export function Label({ k, fallback, name, labels, edit, onChange, className }: 
       type="text"
       aria-label={name}
       className={className ? `${cellInput} ${className}` : cellInput}
-      value={text}
+      value={draft ?? text}
+      onBlur={() => setDraft(null)}
       onChange={(e) => {
         const val = e.target.value;
-        if (val === '') {
+        setDraft(val);
+        if (val === '' || val === fallback) {
           const next = { ...labels };
           delete next[k];
           onChange?.(next);
