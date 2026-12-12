@@ -14,6 +14,7 @@ import type { BillTo } from '@/types/invoice';
 import type { InvoiceDoc } from '@/types/invoice';
 import { ReportPreviewPanel } from '@/components/shared/ReportPreviewPanel';
 import { footerFromProfile } from '@/lib/reports/print-shell';
+import { usesInvoiceSeries } from '@/lib/rights/rights';
 import {
   Receipt, Calculator, Percent, Plus, Minus,
   TrendingDown, FileText, Calendar, Banknote, Car, Camera,
@@ -61,7 +62,7 @@ const EMPTY_BILL_TO: BillTo = { office: '', address: '', gstin: '' };
 
 // ─── Component ───────────────────────────────────────────────────────────────
 export function FeesTab() {
-  const { currentClaim, updateFeeBill } = useClaimStore();
+  const { currentClaim, updateFeeBill, updateClaim, updateSpotDetails } = useClaimStore();
   const { profile } = useProfileStore();
   const firmUid = useAuthStore((s) => s.activeWorkspaceUid);
   const email = useAuthStore((s) => s.user?.email) ?? '';
@@ -229,6 +230,18 @@ export function FeesTab() {
                 </div>
               </div>
               <div className="p-5 grid grid-cols-2 gap-4">
+                <div className="col-span-2">
+                  <label htmlFor="fees-report-no" style={labelStyle}>{usesInvoiceSeries(profile) ? 'Report No.' : 'Report / Invoice No.'}</label>
+                  <input
+                    id="fees-report-no"
+                    value={currentClaim.reportNo || ''}
+                    onChange={e => {
+                      updateClaim({ reportNo: e.target.value });
+                      if (currentClaim.surveyType === 'spot') updateSpotDetails({ reportNo: e.target.value });
+                    }}
+                    style={inputStyle}
+                  />
+                </div>
                 <div>
                   <label style={labelStyle}>Bill Date</label>
                   <input type="date" value={live ? live.date : fb.billDate} onChange={e => changeBillDate(e.target.value)} style={inputStyle} />
