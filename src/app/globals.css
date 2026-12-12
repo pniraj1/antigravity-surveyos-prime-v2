@@ -279,6 +279,30 @@ input[type="number"] {
   }
 }
 
+/* Non-motor printed report: page breaks. Scoped to .nm-report so motor reports never match. */
+.nm-report tr,
+.nm-report .nm-sig {
+  break-inside: avoid;
+}
+.nm-report h2 {
+  break-after: avoid;
+}
+@media print {
+  .nm-report table {
+    min-width: 0 !important;
+  }
+  /* a scroll box may refuse to split across pages */
+  .nm-report .overflow-x-auto {
+    overflow: visible;
+  }
+  /* print-shell's unlayered `* { padding: 0 }` beats Tailwind's px-2 py-1; same values here.
+     Body cells and headings only: the letterhead's cells set padding inline. */
+  .nm-report th,
+  .nm-report td {
+    padding: 0.25rem 0.5rem;
+  }
+}
+
 /* Reduced motion: drop slides/zooms, keep spinners so loading still reads as loading. */
 @media (prefers-reduced-motion: reduce) {
   *:not(.animate-spin),

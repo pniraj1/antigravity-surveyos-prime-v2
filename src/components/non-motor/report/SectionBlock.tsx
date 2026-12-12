@@ -16,7 +16,7 @@ interface Props {
 export function SectionBlock({ section, number, edit, onChange, onMove, onRemove, children }: Props) {
   if (!edit) {
     return (
-      <section className="my-4 break-inside-avoid-page">
+      <section className={`my-4${section.newPage ? ' break-before-page' : ''}`}>
         <h2 className="text-sm font-bold uppercase">{number}. {section.title}</h2>
         {section.body && <p className="mt-1 whitespace-pre-wrap text-sm">{section.body}</p>}
         {children}
@@ -44,6 +44,11 @@ export function SectionBlock({ section, number, edit, onChange, onMove, onRemove
         </IconButton>
         {custom && <IconButton label={`Delete ${section.title}`} onClick={onRemove}><Trash2 size={14} /></IconButton>}
       </div>
+      <label className="flex min-h-9 w-fit items-center gap-2 text-xs">
+        <input type="checkbox" checked={section.newPage ?? false}
+          onChange={(e) => onChange({ ...section, newPage: e.target.checked })} />
+        Start new page before this section
+      </label>
       {!section.included && <p className="mt-1 text-xs text-[var(--color-neutral-600)]">Excluded: not printed.</p>}
       <textarea
         aria-label={`${section.title} text`}

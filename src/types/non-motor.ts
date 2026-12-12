@@ -15,6 +15,7 @@ export interface ReportSection {
   body: string;
   included: boolean;
   money: boolean;
+  newPage?: boolean; // print only: start a new page before this section
 }
 
 export interface LineItem {

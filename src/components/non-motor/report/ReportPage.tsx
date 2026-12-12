@@ -74,7 +74,7 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
   return (
     <div className={edit ? 'bg-[var(--color-neutral-100)] p-0 md:p-6' : ''}>
       <article
-        className={`mx-auto w-full bg-white text-[var(--color-neutral-900)] ${
+        className={`nm-report mx-auto w-full bg-white text-[var(--color-neutral-900)] ${
           edit ? 'p-4 md:min-h-[297mm] md:max-w-[210mm] md:p-[15mm] md:shadow-lg' : ''
         }`}
       >
@@ -165,7 +165,7 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
           </TextButton>
         )}
 
-        <div dangerouslySetInnerHTML={{ __html: getSigBlock(profile) }} />
+        <div className="nm-sig" dangerouslySetInnerHTML={{ __html: getSigBlock(profile) }} />
       </article>
     </div>
   );
