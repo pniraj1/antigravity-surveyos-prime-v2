@@ -53,6 +53,8 @@ vi.mock('../FeeBillPage', () => ({
 }));
 
 import { ClaimEditor } from '../ClaimEditor';
+import { GIPSA_FALLBACK_SCHEDULE, buildFeeBill } from '@/lib/non-motor/fee-bill';
+import { nonMotorInvoiceAmounts } from '@/lib/non-motor/fee-bill';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -128,6 +130,16 @@ describe('ClaimEditor invoice wiring', () => {
     await mount(); await click(button('Print'));
     expect(m.order).toEqual(['print', 'refresh']);
     expect(m.print.mock.calls[0][2]).toBe(m.live);
+  });
+  it('the invoice amounts follow a figure typed over the sum', async () => {
+    m.live = { id: 'i1', number: 'N/1', date: '2026-10-28', status: 'issued' } as InvoiceDoc;
+    const claim = { ...(m.claim as unknown as NonMotorClaim), department: 'fire' as const, grossAfterStepId: null, totalOverrides: { assessed: 5000000 } };
+    m.claim = claim;
+    nav.params = new URLSearchParams('view=fee');
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="fire" backHref="/x" backLabel="Back" />); });
+    await click(button('Print'));
+    const expected = nonMotorInvoiceAmounts(buildFeeBill('fire', 5000000, claim.fee, GIPSA_FALLBACK_SCHEDULE), 'none');
+    expect(m.refresh.mock.calls[0][3]).toEqual(expected);
   });
   it('a failed refresh toasts and the bill was still printed', async () => {
     m.live = { id: 'i1', number: 'N/1', date: '2026-10-28', status: 'issued' } as InvoiceDoc;

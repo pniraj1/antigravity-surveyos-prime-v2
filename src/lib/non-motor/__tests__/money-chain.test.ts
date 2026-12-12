@@ -89,6 +89,7 @@ describe('typed figures', () => {
     const r = run([{ ...ten, override: 10000 }, half], undefined, 'ten');
     expect(r.rows[0]).toMatchObject({ amount: 10000, calc: 10600, running: 116000 });
     expect(r.grossAssessed).toBe(116000);
+    expect(r.grossCalc).toBe(116000); // *Calc includes figures typed above it
     expect(r.rows[1]).toMatchObject({ amount: -58000, calc: -58000 });
     expect(r.net).toBe(58000);
   });
