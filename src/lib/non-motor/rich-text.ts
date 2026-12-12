@@ -5,7 +5,7 @@
 import DOMPurify from 'dompurify';
 import { escapeHtml } from '@/lib/reports/report-utils';
 
-const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'u', 's', 'span', 'ul', 'ol', 'li', 'table', 'colgroup', 'col', 'tbody', 'tr', 'th', 'td'];
+const ALLOWED_TAGS = ['p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'span', 'ul', 'ol', 'li', 'table', 'caption', 'colgroup', 'col', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'];
 const ALLOWED_ATTR = ['style', 'colspan', 'rowspan'];
 const STYLE_PROPS = ['font-family', 'font-size', 'text-align', 'width'];
 // no brackets, backslash, slash or colon: rules out url(), expression(), var(), escapes and comments

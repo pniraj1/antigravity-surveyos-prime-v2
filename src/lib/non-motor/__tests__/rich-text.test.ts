@@ -42,6 +42,13 @@ describe('cleanHtml', () => {
     ]) expect(style(bad)).toBeNull();
   });
 
+  it('keeps what Word and other editors paste: header rows, captions, b, i and div lines', () => {
+    const html =
+      '<table><caption>C</caption><thead><tr><th>H</th></tr></thead><tbody><tr><td>d</td></tr></tbody>' +
+      '<tfoot><tr><td>F</td></tr></tfoot></table><div><b>one</b></div><div><i>two</i></div>';
+    expect(cleanHtml(html)).toBe(html);
+  });
+
   it('keeps the formatting the editor writes, and cleaning twice changes nothing', () => {
     const html =
       '<p style="text-align: right"><strong>b</strong><em>i</em><u>u</u><s>s</s><br><span style="font-family: Arial">x</span></p>' +
