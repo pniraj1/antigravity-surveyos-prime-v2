@@ -1,3 +1,8 @@
+## 2026-12-12 (Claude Code + Antigravity) — Invoice series switch (NOT DEPLOYED, NOT PUSHED)
+- feat(invoices): separate invoice numbering is off unless the firm owner turns it on (`profile.useInvoiceSeries`). Off: no Invoices page, Assign panel or DRAFT; the motor bill prints "Report / Invoice No.", the non-motor bill "Bill / Invoice No" from Bill Ref. Already-issued invoices still print.
+- feat(profile): the choice sits in "Report & invoice numbers" with a header pill; team rights hide invoice switches while off.
+- test: vitest 478 files / 4,425 tests passed, `tsc --noEmit` and `next build` clean. Prime <-> Scan impact: none. Session: `Sessions/2026-12-12-invoice-series-switch.md`.
+
 ## 2026-12-11 (Claude Code) — Claim Check Plan 1: guided mode for Marine (DEPLOYED 2026-12-12 hosting motorsurveyos-in + surveyos.in, admin-only; NOT PUSHED, not browser-tested)
 - feat(claim-check): parsers for the NotebookLM answers (facts, doubts, questions, suggestion, section blocks); draft checks (citations, numbers, percent and number words, "we observed" needs a Seen note, locked sections); the two NotebookLM messages; apply and confirm of the suggested origin / loss / outcome.
 - feat(claim-check): Firestore `users/{uid}/nonMotorClaims/{claimId}/claimChecks/{runId}`; Guided steps and review screen at `?view=check` (Marine only); first-run privacy notice.

@@ -1,3 +1,8 @@
+## Done: Invoice series is a firm switch, off by default (2026-12-12, Claude Code + Antigravity) — BUILT ON MAIN, NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
+- **Session:** `Sessions/2026-12-12-invoice-series-switch.md` · **Spec:** `docs/superpowers/specs/2026-12-12-invoice-series-switch-design.md` · **Plan:** `docs/superpowers/plans/2026-12-12-invoice-series-switch.md`.
+- Profile -> Report & invoice numbers: "Same as the report number" (default) or "Separate invoice series"; owner only, applies to the whole firm.
+- Open: owner browser check, then deploy (hosting only, no rules change). Firms already using the series (Diligent) must switch it on once after the deploy. Prime <-> Scan coupling: none.
+
 ## Done: Claim Check Plan 1, guided mode for Marine (2026-12-11, Claude Code) — BUILT ON MAIN (539a141ac..HEAD), NOT DEPLOYED, NOT PUSHED, NOT BROWSER-TESTED
 - **Session:** `Sessions/2026-12-11-claim-check-guided-mode.md` · **Spec:** `docs/superpowers/specs/2026-12-11-claim-check-marine-design.md` · **Plan:** `docs/superpowers/plans/2026-12-11-claim-check-guided-mode.md` · Parser check on the two real trials: `docs/ideas/marine-gemini-trial/04-parser-check.md`.
 - Built: print snapshot, parsers (facts, doubts, questions, suggestion, section blocks), draft checks (citations, numbers, percent and number words, "we observed" needs a Seen note, locked sections), the two NotebookLM messages, apply and confirm, Firestore `claimChecks` subcollection, Guided steps and review screen at `?view=check` (Marine only), first-run notice. Prime <-> Scan impact: none.
