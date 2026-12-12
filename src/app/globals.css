@@ -292,6 +292,10 @@ input[type="number"] {
   min-height: 1lh; /* a blank line is an empty paragraph */
   white-space: pre-wrap;
 }
+/* the editor leaves an empty line after a closing list or table, to type in; do not print it */
+.nm-report .nm-rich > p:empty:last-child {
+  min-height: 0;
+}
 .nm-report .nm-rich .selectedCell {
   background: var(--color-neutral-100); /* editor only: the cells picked by dragging */
 }
