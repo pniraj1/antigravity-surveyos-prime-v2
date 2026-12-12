@@ -23,3 +23,4 @@ Prime <-> Scan impact: the motor box writes `reportNo` / `spotDetails.reportNo` 
 2. Screen: paste from Word, print preview (page breaks, spacing, a heading stranded above a table).
 3. Word: open both files in `docs/samples/` (logo, signature, tables, page break).
 4. Invoice-series firms must switch it on after deploy.
+- Fee for departments other than Marine comes from the gross, so a typed gross will change their fee when they open.
