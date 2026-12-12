@@ -17,6 +17,7 @@ export interface ReportSection {
   included: boolean;
   money: boolean;
   newPage?: boolean; // print only: start a new page before this section
+  draft?: boolean; // added sections only: Claim Check may draft it
 }
 
 export interface LineItem {

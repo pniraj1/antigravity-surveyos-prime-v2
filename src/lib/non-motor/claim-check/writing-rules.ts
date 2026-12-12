@@ -1,7 +1,7 @@
-// Verbatim copy of docs/ideas/marine-gemini-trial/01-style-rules.md, pasted into the notebook as a source.
+// Copy (no firm name) of docs/ideas/marine-gemini-trial/01-style-rules.md, pasted into the notebook as a source.
 export const MARINE_WRITING_RULES = `# Marine survey report — writing rules (source for the notebook)
 
-Upload this file as a source in every Marine trial notebook. It tells Gemini how a Diligent Surveyors
+Upload this file as a source in every Marine trial notebook. It tells Gemini how a
 Marine (cargo transit) report is written. All examples below are made up.
 
 ## Who is writing

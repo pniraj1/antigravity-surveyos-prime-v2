@@ -12,13 +12,14 @@ interface Props {
   section: ReportSection;
   number: number;
   edit: boolean;
+  canDraft?: boolean; // the user has Claim Check for this claim
   onChange: (s: ReportSection) => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
   children?: ReactNode;
 }
 
-export function SectionBlock({ section, number, edit, onChange, onMove, onRemove, children }: Props) {
+export function SectionBlock({ section, number, edit, canDraft, onChange, onMove, onRemove, children }: Props) {
   if (!edit) {
     return (
       <section className={`my-4${section.newPage ? ' break-before-page' : ''}`}>
@@ -56,6 +57,13 @@ export function SectionBlock({ section, number, edit, onChange, onMove, onRemove
           onChange={(e) => onChange({ ...section, newPage: e.target.checked })} />
         Start new page before this section
       </label>
+      {custom && canDraft && (
+        <label className="flex min-h-9 w-fit items-center gap-2 text-xs">
+          <input type="checkbox" checked={section.draft ?? false}
+            onChange={(e) => onChange({ ...section, draft: e.target.checked })} />
+          Let Claim Check draft this
+        </label>
+      )}
       {!section.included && <p className="mt-1 text-xs text-[var(--color-neutral-600)]">Excluded: not printed.</p>}
       <Suspense fallback={<p className="mt-1 text-sm text-[var(--color-neutral-600)]">Loading editor...</p>}>
         <RichText

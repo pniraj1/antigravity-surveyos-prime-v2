@@ -145,6 +145,7 @@ export function ReportPage({ claim, profile, mode, onChange }: ReportPageProps) 
             section={s}
             number={n + 1}
             edit={edit}
+            canDraft={claim.department === 'marine' && profile.isAdmin === true}
             onChange={(next) => update({ sections: replaceAt(claim.sections, index, next) })}
             onMove={(dir) => moveSection(index, dir)}
             onRemove={() => update({ sections: removeAt(claim.sections, index) })}

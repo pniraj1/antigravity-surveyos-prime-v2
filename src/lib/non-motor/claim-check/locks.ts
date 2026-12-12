@@ -7,9 +7,9 @@ const LOCKED_SECTION_KEYS: ReadonlySet<string> = new Set([
   'resultsRecommendation',
 ]);
 
-export function isLockedSection(s: Pick<ReportSection, 'key' | 'money'>): boolean {
+export function isLockedSection(s: Pick<ReportSection, 'key' | 'money' | 'draft'>): boolean {
   if (LOCKED_SECTION_KEYS.has(s.key)) return true;
-  if (s.key.startsWith('custom-')) return true;
+  if (s.key.startsWith('custom-') && !s.draft) return true;
   return s.money && s.key !== 'insuredsClaim';
 }
 
