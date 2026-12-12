@@ -1,4 +1,4 @@
-import type { ClaimEnding, NonMotorClaim } from '@/types/non-motor';
+import type { ClaimEnding, NonMotorClaim, ReportSection } from '@/types/non-motor';
 import { isLockedSection } from './locks';
 import type { Suggestion } from './types';
 
@@ -20,9 +20,11 @@ export function insertDraft(claim: NonMotorClaim, key: string, text: string): No
   if (!section) {
     throw new Error('Unknown section');
   }
+  const next: ReportSection = { ...section, body: text };
+  delete next.format; // a draft is plain text
   return {
     ...claim,
-    sections: claim.sections.map((s) => (s.key === key ? { ...s, body: text } : s)),
+    sections: claim.sections.map((s) => (s.key === key ? next : s)),
   };
 }
 

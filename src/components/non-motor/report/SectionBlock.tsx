@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { cleanHtml } from '@/lib/non-motor/rich-text';
 import type { ReportSection } from '@/types/non-motor';
 import { IconButton, cellInput } from './ui';
 
@@ -18,7 +19,9 @@ export function SectionBlock({ section, number, edit, onChange, onMove, onRemove
     return (
       <section className={`my-4${section.newPage ? ' break-before-page' : ''}`}>
         <h2 className="text-sm font-bold uppercase">{number}. {section.title}</h2>
-        {section.body && <p className="mt-1 whitespace-pre-wrap text-sm">{section.body}</p>}
+        {section.body && (section.format === 'html'
+          ? <div className="nm-rich mt-1 text-sm" dangerouslySetInnerHTML={{ __html: cleanHtml(section.body) }} />
+          : <p className="mt-1 whitespace-pre-wrap text-sm">{section.body}</p>)}
         {children}
       </section>
     );

@@ -44,6 +44,18 @@ describe('insertDraft', () => {
       expect({ ...out, sections: [] }).toEqual({ ...claim, sections: [] });
     }
   });
+  it('takes the format mark off the section it writes, since a draft is plain text', () => {
+    const claim = fresh();
+    const key = draftableSections(claim.sections)[0].key;
+    const marked: NonMotorClaim = {
+      ...claim,
+      sections: claim.sections.map((s) => (s.key === key ? { ...s, body: '<p>old</p>', format: 'html' as const } : s)),
+    };
+    const out = insertDraft(marked, key, 'new').sections.find((s) => s.key === key);
+    expect(out).not.toHaveProperty('format');
+    expect(out?.body).toBe('new');
+    expect(marked.sections.find((s) => s.key === key)?.format).toBe('html');
+  });
   it('refuses every locked section', () => {
     const claim = fresh();
     const locked = claim.sections.filter((s) => isLockedSection(s));

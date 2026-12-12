@@ -13,6 +13,7 @@ export interface ReportSection {
   key: string;
   title: string;
   body: string;
+  format?: 'html'; // body is HTML (always cleaned before showing); absent = plain text
   included: boolean;
   money: boolean;
   newPage?: boolean; // print only: start a new page before this section
