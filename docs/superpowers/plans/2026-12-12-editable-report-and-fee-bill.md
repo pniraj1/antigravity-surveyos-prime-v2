@@ -148,3 +148,21 @@ computeChain(lines, steps, grossAfterStepId, ctx: { sumInsured: number; totals: 
 
 ## Not in this plan
 **Page view (spec part G):** its pass mark is a comparison with the browser's print preview, which needs a browser run. Ask the owner first.
+
+---
+
+### Task 11: Word download for the Marine report and fee bill
+
+Spec section H. Built after Task 8, before Task 9.
+
+**Files:** `src/lib/reports/word-export.ts` (optional extra-CSS argument, default empty; motor output unchanged),
+`src/lib/non-motor/` (a new small word module with the Word stylesheet), `src/components/non-motor/ClaimEditor.tsx`
+(button beside Print), tests.
+
+- [ ] Failing tests: the Word document contains the report's text and a border rule for table cells; a ticked section
+  produces `<br clear=all style="page-break-before:always">`; typed line breaks in a plain section survive as `<br>`;
+  the fee bill document contains its total; `word-export.test.ts` passes unedited.
+- [ ] Implement. Word ignores Tailwind, so the stylesheet uses plain element and simple class selectors.
+- [ ] The Word button goes through the same handler as Print (same `seesEarnings` gate, same `refreshInvoiceOnPrint`).
+- [ ] A line near the button: changes made in Word stay in the Word file.
+- [ ] Write a sample `.doc` of each, from made-up data, to `docs/samples/` (not committed) for the owner to open.

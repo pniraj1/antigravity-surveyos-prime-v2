@@ -130,3 +130,14 @@ Page layout cannot be unit tested: the owner checks print preview after deploy, 
 
 ## Left to the builder
 Toolbar layout, how the dot looks, field names beyond those above.
+
+## H. Word download (added by the owner during the build, 2026-12-12)
+
+The owner: "let there be a word export too for files too". Taken as: the Marine report and its fee bill.
+
+- A **Word** button next to **Print** saves a `.doc` of whichever of the two is on screen, built from the same
+  print markup, through the motor side's `downloadAsWord` (HTML that Word opens; no new dependency).
+- Edits made in Word do not come back into Prime. The owner raised this earlier; the screen says so next to the button.
+- The fee bill's Word download follows the same access rule and invoice-record update as its Print.
+- Must look like the printout in structure: bordered tables, money right-aligned, headings bold, the
+  section's own formatting, ticked page breaks, typed line breaks kept. Exact Word layout is checked by the owner opening a file.
