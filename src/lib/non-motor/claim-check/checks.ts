@@ -13,12 +13,12 @@ const SEEN_VERBS = 'observed|found|saw|noticed|noted|inspected|examined|witnesse
 // "we (also) observed", impersonal "it was observed", "our inspection revealed", "on inspection"
 const WE_OBSERVED_RE = new RegExp(
   `\\bwe\\s+(?:\\w+\\s+){0,2}?(?:${SEEN_VERBS})\\b` +
-    '|\\b(?:was|were)\\s+(?:observed|found|noticed|noted)\\b' +
-    '|\\bour\\s+inspection\\s+(?:revealed|showed|found)\\b|\\bon\\s+inspection\\b',
+    '|\\b(?:was|were)\\s+(?:observed|found|noticed|noted|seen)\\b' +
+    '|\\bour\\s+inspection\\s+(?:revealed|showed|found)\\b|\\b(?:up)?on\\s+inspection\\b',
   'i',
 );
 const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion)\b/gi;
-const PERCENT_RE = /%|\bper\s*cent(?:ages?)?\b/i;
+const PERCENT_RE = /%|\bper[\s-]*cent(?:ages?)?\b/i;
 const CURRENCY_BEFORE_RE = /(?:\bRs\.?|\bINR\.?|\u20B9|\bUSD|\bUS\$|\$)\s*$/i;
 const COMMA_GROUPED_RE = /^\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)/;
 // glued to a word or code (M3363, 2101/00), or named as a number ("Policy No. 2101002126"): an identifier, not money

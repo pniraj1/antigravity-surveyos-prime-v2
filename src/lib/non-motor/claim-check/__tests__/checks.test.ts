@@ -328,3 +328,15 @@ describe('format guard: percent words, we-observed forms, claimed total only', (
     expect(run('The value was Rs. 2,94,804 [F5].').status).toBe('ok');
   });
 });
+
+describe('impersonal observation wordings', () => {
+  const of_: Fact[] = [f('F1', 'torn 10')];
+  it.each([
+    'It was seen that the cartons were torn [F1].',
+    'The cartons were seen to be torn [F1].',
+    'Upon inspection the cartons were torn [F1].',
+    'Damage was 10 per-cent [F1].',
+  ])('%s', (body) => {
+    expect(checkSection(body, of_, undefined, ctx)[0].status).toBe('flagged');
+  });
+});
