@@ -11,11 +11,16 @@ Spec: `docs/superpowers/specs/2026-12-11-claim-check-marine-design.md`. Plan: `d
 - **Firestore:** `users/{uid}/nonMotorClaims/{claimId}/claimChecks/{runId}` (`repo.ts`: `saveClaimCheck`, `latestClaimCheck`).
 - **UI:** Guided steps screen and review screen at `?view=check`, Marine only (`components/non-motor/claim-check/`); `FirstRunNotice` privacy notice; entry from `ClaimEditor` and `DepartmentNav`.
 
+## Fixes after the final review
+- `a22eb1dc9`: final review fixes to citation splitting, the "we observed" patterns, figures inside brackets and headings.
+- `2fd6b79df`: a sentence stays whole when a citation follows an abbreviation.
+- `a273e096b`: drafts are split only at a stop that comes after a citation.
+
 ## Checked on the two real trials
-`docs/ideas/marine-gemini-trial/04-parser-check.md`: 103 + 86 facts parsed, 9 of 9 draftable sections found in both, 30 sentences ok, 17 flagged, 0 dropped. Flags are "we observed" with no Seen note, numbers or dates not in the cited fact, one quoted percentage. Locked sections in the old answers were ignored.
+`docs/ideas/marine-gemini-trial/04-parser-check.md`: 103 + 86 facts parsed, 9 of 9 draftable sections found in both, 25 sentences ok, 22 flagged, 0 dropped (re-run 2026-12-12 at `a273e096b`). Flags are the "we observed" rule with no Seen note (15), numbers not in the cited fact (6, of which 4 are only a format difference), one quoted percentage. Locked sections in the old answers were ignored.
 
 ## Verification
-`npx vitest run`: 478 files passed, 1 skipped / 4,347 tests. `npx tsc --noEmit` clean. `npx eslint` on the claim-check folders, `ClaimEditor.tsx`, `DepartmentNav.tsx`: 1 error (`react-hooks/refs` in ClaimEditor FeeView, existing), 5 unused-var warnings in `repo.test.ts`. Print snapshot: no diff.
+`npx vitest run`: 478 files passed, 1 skipped / 4,380 tests (2026-12-12). `npx tsc --noEmit` clean. `npx eslint` on the claim-check folders, `ClaimEditor.tsx`, `DepartmentNav.tsx`: 1 error (`react-hooks/refs` in ClaimEditor FeeView, existing), 5 unused-var warnings in `repo.test.ts`. Print snapshot: no diff.
 
 ## Not done (later plans)
 Transport spike and Chrome Web Store check; extension module; claim files in Drive plus local backup; PC backup; health check and repair loop; sub-type to sections table; other departments. Marine wording and writing rules are hard-coded (need a department parameter later). Small deferred items: `.superpowers/sdd/2026-12-11-claim-check-guided-mode/progress.md` (git-ignored).

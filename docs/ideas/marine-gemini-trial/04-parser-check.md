@@ -17,35 +17,45 @@ No suggestion is expected: the old answers have no ORIGIN / LOSS / OUTCOME lines
 
 Both answers have 14 headings. All 14 matched a template section by the old titles (titles are unchanged in the template, so title matching works). 9 of 9 draftable sections were found in each answer, none missing. 5 headings are locked sections (Adequacy of Packing, Liability Under Policy, Salvage, Excess, Results and Recommendation) and are ignored by `draftableSections`. In trial A, Salvage, Excess and Results contained rupee figures and the checker never saw them; Adequacy and Liability were "NO FACTS".
 
-Sentences per draftable section (ok / flagged / dropped):
+Sentences per draftable section (ok / flagged / dropped). Re-run on 2026-12-12 at `a273e096b`; a sentence now ends only at a stop after a citation.
 
 | Section | Trial A | Trial B |
 |---|---|---|
 | Nature of Packing | 1 / 1 / 0 | 1 / 1 / 0 |
 | Packing Condition at Survey | 1 / 1 / 0 | 0 / 2 / 0 |
-| Nature and Extent of Damage | 2 / 1 / 0 | 3 / 1 / 0 |
+| Nature and Extent of Damage | 2 / 1 / 0 | 2 / 2 / 0 |
 | Nature of Receipt Given to Carriers | no facts | 1 / 0 / 0 |
-| Claim Against Carriers | 3 / 0 / 0 | 2 / 0 / 0 |
+| Claim Against Carriers | 3 / 0 / 0 | 1 / 1 / 0 |
 | Supposed Cause | 2 / 1 / 0 | 1 / 0 / 0 |
-| Schedule and Circumstances of Loss | 3 / 3 / 0 | 2 / 1 / 0 |
-| Course of Action / Observations and Verifications | 5 / 2 / 0 | 2 / 1 / 0 |
+| Schedule and Circumstances of Loss | 3 / 3 / 0 | 1 / 2 / 0 |
+| Course of Action / Observations and Verifications | 3 / 4 / 0 | 2 / 1 / 0 |
 | Insured's Claim | 1 / 2 / 0 | no facts |
-| **Total** | **18 / 11 / 0** | **12 / 6 / 0** |
+| **Total** | **16 / 13 / 0** | **9 / 9 / 0** |
 
 No sentence was dropped: every sentence in both answers carries a citation to an existing fact.
 
-## Slip categories found
+## Flag categories
 
-1. "We observed / found / examined" with an empty Seen note: 6 sentences in trial A, 6 in trial B (all of the "we observed" flags). Trial B's Nature of Packing sentence "we observed ... motors wrapped in plastic" is flagged, as required. These are the main catch: the model writes the surveyor's own observation from document facts.
-2. Number not in the cited facts, a likely wrong citation: trial A "2" boxes (cited facts lack the count), "1" box (the fact says "Misplaced" with no count), "3" missing items, a rupee total cited to a fact that holds a different figure; trial B a date part ("04") cited to facts that do not hold that date. 5 sentences.
-3. Date not in any fact: trial A packing-list date, not present in the fact sheet at all (2 sentences, "01" and "07" parts). A real catch.
-4. Percentage: trial A Insured's Claim quotes the document label "CIF+10% Mark up". Flagged by design ("surveyor to decide").
+The Opus review found the earlier category counts in this note wrong; these replace them. Each flagged sentence is counted once.
 
-## Possible false positives
+| Category | Trial A | Trial B |
+|---|---|---|
+| "We observed" rule, empty Seen note | 7 | 8 |
+| Number not in the cited facts | 5 | 1 |
+| Percentage | 1 | 0 |
+| **Flagged** | **13** | **9** |
 
+1. "We observed / found / examined" with an empty Seen note is the main catch: the model writes the surveyor's own observation from document facts. Trial B's Nature of Packing sentence of this kind is flagged, as required.
+2. Number not in the cited facts, format only (the cited fact holds the value, written differently): a date with the month as a word in the fact and as digits in the sentence (2 sentences in trial A, 1 in trial B); a count with a leading zero in the fact (1 sentence in trial A).
+3. Number not in the cited facts, a real citation gap: the cited fact does not hold the count (2 sentences in trial A; one of them also writes an amount with ".00" where the fact has none).
+4. Percentage: trial A Insured's Claim quotes a document label that contains a %. Flagged by design ("surveyor to decide").
+
+## False positives
+
+- The 4 format-only number flags above. The check compares digit strings, so it does not match a month written as a word, a leading zero or a trailing ".00".
+- 2 "we observed" flags in trial B come from the passive "were found" / "was noticed": one sentence quotes a document, the other reports what the surveyor was told.
 - The percentage flag also fires when the % is only part of a quoted document label (1 sentence).
 - A "we observed" sentence that only repeats a document fact is flagged too; the check cannot tell. The surveyor clears it by recording a Seen note.
-- Everything else flagged was a true miss on re-reading, by category above. No known-good sentence was wrongly flagged beyond these.
 
 ## Gaps found
 
