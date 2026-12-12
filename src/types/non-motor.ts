@@ -63,6 +63,9 @@ export interface FeeBillInput {
   extras?: FeeExtraLine[];
   deductions?: FeeExtraLine[];
   note?: string;
+  billDate?: string; // ISO; absent = report date
+  /** Typed on the fee bill; changes the printed bill only, never the report. Absent = follow the report. */
+  overrides?: Partial<Record<'claimNo' | 'policyNo' | 'dateOfLoss' | 'surveyDate' | 'insured', string>>;
 }
 
 export interface SiteNotes {

@@ -19,9 +19,11 @@ const base = (gst: 'igst' | 'cgst-sgst' | 'none' = 'cgst-sgst'): NonMotorClaim =
   return { ...c, fee: { ...c.fee, visits: 1, conveyancePerVisit: 1200, travelKm: 0, daDays: 0, photos: 20, photoRate: 10, misc: 300, gst, feeOverride: null } };
 };
 
-const extraProps: { onBillTo?: (b: unknown) => void; onSaveCharge?: (c: unknown) => void; assignSlot?: React.ReactNode } = {};
+const extraProps: { onBillTo?: (b: unknown) => void; onSaveCharge?: (c: unknown) => void; assignSlot?: React.ReactNode; invoice?: InvoiceDoc } = {};
+let current: NonMotorClaim;
 function Harness({ initial, mode = 'edit' }: { initial: NonMotorClaim; mode?: 'edit' | 'print' }) {
   const [claim, setClaim] = useState(initial);
+  current = claim;
   return <FeeBillPage claim={claim} profile={useProfileStore.getState().profile} mode={mode} onChange={setClaim} {...extraProps} />;
 }
 let mounts = 0;
@@ -42,7 +44,7 @@ const setValue = async (el: HTMLInputElement | HTMLSelectElement, value: string)
 };
 const byLabel = (l: string) => container.querySelector(`[aria-label="${l}"]`) as HTMLInputElement | HTMLSelectElement;
 
-beforeEach(() => { delete extraProps.onBillTo; delete extraProps.onSaveCharge; delete extraProps.assignSlot; container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
+beforeEach(() => { delete extraProps.onBillTo; delete extraProps.onSaveCharge; delete extraProps.assignSlot; delete extraProps.invoice; container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('FeeBillPage', () => {
@@ -227,6 +229,100 @@ describe('FeeBillPage', () => {
       const html = render({ ...base(), insuredContact: 'Mr Rao', billTo: { office: 'A <b>&</b> Co', address: '', gstin: '' } }, null);
       expect(html).toContain('Contact Person: Mr Rao');
       expect(html).toContain('A &lt;b&gt;&amp;&lt;/b&gt; Co');
+    });
+  });
+
+  describe('corrections on the bill', () => {
+    const profile = () => useProfileStore.getState().profile;
+    const series = (on?: boolean) => useProfileStore.setState({ profile: { ...profile(), useInvoiceSeries: on } });
+    afterEach(() => series(undefined));
+    const printed = () => feeBillHtml(current, profile());
+    const input = (l: string) => byLabel(l) as HTMLInputElement;
+    const reported = (): NonMotorClaim => {
+      const c = base();
+      const values: Record<string, string> = { claimNo: 'CL-77', certificatePolicyNo: 'POL-9', dateOfLoss: '2026-08-12', datePlaceOfSurvey: '2026-08-14' };
+      return { ...c, reportDate: '2026-11-22', header: c.header.map((f) => (values[f.key] ? { ...f, value: values[f.key] } : f)) };
+    };
+    const hasUndefined = (v: unknown): boolean =>
+      v === undefined || (typeof v === 'object' && v !== null && Object.values(v).some(hasUndefined));
+
+    it('typing Bill / Invoice No writes Our Ref', async () => {
+      await mount(base());
+      await setValue(input('Bill / Invoice No'), 'B-42');
+      expect(current.ourRef).toBe('B-42');
+      expect(printed()).toContain('B-42');
+    });
+
+    it('blank number shows a hint on screen only', async () => {
+      await mount({ ...base(), ourRef: '' });
+      expect(container.textContent).toContain('Add your number');
+      expect(printed()).not.toContain('Add your number');
+    });
+
+    it('bill-only corrections print and leave the report header alone', async () => {
+      const c = reported();
+      await mount(c);
+      expect(input('Claim No').placeholder).toBe('CL-77');
+      expect(input('Date of Loss').placeholder).toBe('12/08/2026');
+      expect(input('Insured name').placeholder).toBe('Acme');
+      await setValue(input('Claim No'), 'C-9');
+      expect(printed()).toContain('C-9');
+      expect(printed()).not.toContain('CL-77');
+      expect(current.header).toEqual(c.header);
+      await setValue(input('Claim No'), '');
+      expect(current.fee.overrides ?? {}).not.toHaveProperty('claimNo');
+      expect(printed()).toContain('CL-77');
+    });
+
+    it('every correction prints in place of the report value', async () => {
+      await mount(reported());
+      await setValue(input('Policy No'), 'P-NEW');
+      await setValue(input('Date of Loss'), '01/02/2026');
+      await setValue(input('Date of Survey'), '2026-03-04');
+      await setValue(input('Insured name'), 'Beta Traders');
+      const html = printed();
+      for (const v of ['P-NEW', '01/02/2026', '04/03/2026', 'Beta Traders']) expect(html).toContain(v);
+      for (const v of ['POL-9', '12/08/2026', '14/08/2026']) expect(html).not.toContain(v);
+      expect(current.insuredName).toBe('Acme');
+    });
+
+    it('clearing any box leaves no undefined anywhere in the claim', async () => {
+      await mount(reported());
+      await click(button('+ Add charge'));
+      await click(button('+ Add deduction'));
+      const labels = ['Bill / Invoice No', 'Date', 'Claim No', 'Policy No', 'Date of Loss', 'Date of Survey', 'Insured name',
+        'Insured contact person', 'Fee override', 'Visits', 'Conveyance per visit', 'Outstation km', 'Rate per km', 'Allowance days',
+        'Allowance per day', 'Photographs', 'Rate per photograph', 'Misc. charges', 'Charge name', 'Charge amount', 'Deduction name', 'Deduction amount'];
+      for (const l of labels) {
+        await setValue(input(l), l === 'Date' ? '2026-12-01' : '5');
+        await setValue(input(l), '');
+        expect(hasUndefined(current), l).toBe(false);
+      }
+    });
+
+    it('bill date defaults to the report date', async () => {
+      await mount(reported());
+      expect(input('Date').type).toBe('date');
+      expect(input('Date').value).toBe('2026-11-22');
+      expect(printed()).toContain('22/11/2026');
+      await setValue(input('Date'), '2026-12-01');
+      expect(printed()).toContain('01/12/2026');
+      expect(current.reportDate).toBe('2026-11-22');
+      await setValue(input('Date'), '');
+      expect(current.fee).not.toHaveProperty('billDate');
+      expect(printed()).toContain('22/11/2026');
+    });
+
+    it('series on: Bill Ref is typable and writes Our Ref', async () => {
+      series(true);
+      extraProps.invoice = { number: 'DIS/26-27/828', date: '2026-10-28', status: 'issued' } as InvoiceDoc;
+      await mount(base());
+      await setValue(input('Bill Ref'), 'B-43');
+      expect(current.ourRef).toBe('B-43');
+      expect(container.textContent).toContain('DIS/26-27/828');
+      expect(container.textContent).toContain('28/10/2026');
+      expect(byLabel('Invoice No')).toBeNull();
+      expect(byLabel('Date of Issue')).toBeNull();
     });
   });
 });

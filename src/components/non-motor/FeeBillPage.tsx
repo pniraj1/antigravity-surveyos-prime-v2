@@ -28,7 +28,8 @@ export interface FeeBillPageProps {
 // ISO YYYY-MM-DD -> DD/MM/YYYY; anything else prints as typed.
 const dmy = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10).split('-').reverse().join('/') : v);
 
-type NumField = Exclude<keyof FeeBillInput, 'gst' | 'feeOverride' | 'extras' | 'deductions' | 'note'>;
+type NumField = Exclude<keyof FeeBillInput, 'gst' | 'feeOverride' | 'extras' | 'deductions' | 'note' | 'billDate' | 'overrides'>;
+type OverrideKey = keyof NonNullable<FeeBillInput['overrides']>;
 
 export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo, assignSlot, onSaveCharge }: FeeBillPageProps) {
   const edit = mode === 'edit';
@@ -39,7 +40,6 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
   const marine = claim.department === 'marine';
 
   const head = (key: string) => claim.header.find((f) => f.key === key)?.value || '';
-  const headDate = (key: string) => dmy(head(key)) || '—';
   const billTo = claim.billTo ?? { office: '', address: '', gstin: '' };
   const insured = head('insured') || claim.insuredName;
   const basis = marine
@@ -47,6 +47,32 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
     : `₹${formatRupees(gross)}`;
   // Off the invoice series, the Bill Ref doubles as the invoice number.
   const numbered = !!invoice || usesInvoiceSeries(profile);
+  const overrides = claim.fee.overrides ?? {};
+  // Blank removes the key: Firestore rejects undefined.
+  const setOverride = (key: OverrideKey, v: string) => {
+    const next = { ...overrides };
+    if (v.trim()) next[key] = v; else delete next[key];
+    setFee({ overrides: next });
+  };
+  const setBillDate = (v: string) => {
+    const next = { ...claim.fee };
+    if (v) next.billDate = v; else delete next.billDate;
+    onChange?.({ ...claim, fee: next });
+  };
+  // A bill-only correction: the report's value shows as the placeholder until something is typed.
+  const corrected = (label: string, key: OverrideKey, reported: string, fmt = (v: string) => v) =>
+    edit
+      ? <input aria-label={label} placeholder={fmt(reported)} className={cellInput} value={overrides[key] ?? ''} onChange={(e) => setOverride(key, e.target.value)} />
+      : fmt(overrides[key] || reported) || '—';
+  // The bill's own number is the report's Our Ref, so typing here changes both.
+  const ourRef = (label: string) =>
+    edit ? (
+      <>
+        <input aria-label={label} className={cellInput} value={claim.ourRef} onChange={(e) => onChange?.({ ...claim, ourRef: e.target.value })} />
+        {!numbered && !claim.ourRef.trim() && <p className="text-xs text-[var(--color-status-warning)]">Add your number</p>}
+      </>
+    ) : claim.ourRef || '—';
+  const billDate = claim.fee.billDate || claim.reportDate;
   // Pairs read across: left label/value, right label/value.
   const meta: [string, ReactNode][] = [
     ...(numbered
@@ -55,14 +81,16 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
           ['Date of Issue', invoice ? dmy(invoice.date) : '—'],
         ]
       : [
-          ['Bill / Invoice No', claim.ourRef || '—'],
-          ['Date', claim.reportDate ? dmy(claim.reportDate) : '—'],
+          ['Bill / Invoice No', ourRef('Bill / Invoice No')],
+          ['Date', edit
+            ? <input aria-label="Date" type="date" className={cellInput} value={billDate} onChange={(e) => setBillDate(e.target.value)} />
+            : dmy(billDate) || '—'],
         ]) as [string, ReactNode][],
-    ['Claim No', head('claimNo') || '—'],
-    ['Policy No', head('certificatePolicyNo') || '—'],
-    ['Date of Loss', headDate('dateOfLoss')],
-    ['Date of Survey', headDate('datePlaceOfSurvey')],
-    ...(numbered ? [['Bill Ref', claim.ourRef || '—'] as [string, ReactNode]] : []),
+    ['Claim No', corrected('Claim No', 'claimNo', head('claimNo'))],
+    ['Policy No', corrected('Policy No', 'policyNo', head('certificatePolicyNo'))],
+    ['Date of Loss', corrected('Date of Loss', 'dateOfLoss', head('dateOfLoss'), dmy)],
+    ['Date of Survey', corrected('Date of Survey', 'surveyDate', head('datePlaceOfSurvey'), dmy)],
+    ...(numbered ? [['Bill Ref', ourRef('Bill Ref')] as [string, ReactNode]] : []),
     [marine ? 'Basis' : 'Gross assessed loss', basis],
   ];
   const bank: [string, string | undefined][] = [
@@ -145,7 +173,7 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
           </div>
           <div className="rounded border border-[var(--color-neutral-400)] p-3">
             <p className={LABEL}>Insured</p>
-            <p className="font-semibold">{insured}</p>
+            {edit ? corrected('Insured name', 'insured', insured) : <p className="font-semibold">{overrides.insured || insured}</p>}
             {edit
               ? <input aria-label="Insured contact person" placeholder="Contact person" className={`${cellInput} mt-1`}
                   value={claim.insuredContact ?? ''} onChange={(e) => onChange?.({ ...claim, insuredContact: e.target.value })} />
@@ -155,9 +183,9 @@ export function FeeBillPage({ claim, profile, mode, onChange, invoice, onBillTo,
 
         <dl className="mb-4 grid grid-cols-2 rounded border border-[var(--color-neutral-400)] text-sm">
           {meta.map(([k, v], i) => (
-            <div key={k} className={`flex gap-2 px-3 py-1.5 ${i % 2 ? 'border-l border-[var(--color-neutral-400)]' : ''} ${i > 1 ? 'border-t border-[var(--color-neutral-200)]' : ''}`}>
+            <div key={k} className={`flex gap-2 px-3 py-1.5 ${edit ? 'min-w-0 flex-col md:flex-row md:items-center ' : ''}${i % 2 ? 'border-l border-[var(--color-neutral-400)]' : ''} ${i > 1 ? 'border-t border-[var(--color-neutral-200)]' : ''}`}>
               <dt className="w-32 shrink-0 text-xs text-[var(--color-neutral-600)]">{k}</dt>
-              <dd className="font-medium" data-testid={k === 'Gross assessed loss' ? 'gross' : undefined}>{v}</dd>
+              <dd className={edit ? 'min-w-0 flex-1 font-medium' : 'font-medium'} data-testid={k === 'Gross assessed loss' ? 'gross' : undefined}>{v}</dd>
             </div>
           ))}
         </dl>
