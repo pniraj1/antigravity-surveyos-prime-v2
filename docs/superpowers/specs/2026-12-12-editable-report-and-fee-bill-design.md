@@ -106,6 +106,9 @@ before.
 - Not built: suggesting "NIL / not admissible". That is a view on liability, which stays the surveyor's; NIL is
   already one choice in the Outcome list.
 
+Also (added at planning, to be confirmed by the owner): the Claim Check writing rules stop naming "Diligent
+Surveyors", and a date written with the month in words, or a figure with ".00", is no longer flagged as wrong.
+
 ### G. Page view (dropped if the trial fails)
 A button showing the report as real A4 pages. Candidate: `pagedjs` (MIT).
 **Trial pass mark:** on three made-up reports (short, long with tables, one with "new page" ticks) its pages
