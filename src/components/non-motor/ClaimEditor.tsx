@@ -4,9 +4,10 @@ import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Printer } from 'lucide-react';
+import { FileText, Printer } from 'lucide-react';
 import { printReport } from '@/lib/non-motor/print-report';
 import { printFeeBill } from '@/lib/non-motor/print-fee-bill';
+import { downloadFeeBillWord, downloadReportWord } from '@/lib/non-motor/word-download';
 import { useProfileStore } from '@/stores/profile-store';
 import { useNonMotorClaim } from '@/hooks/useNonMotorClaim';
 import { useClaimInvoices } from '@/hooks/useClaimInvoices';
@@ -27,6 +28,8 @@ import { FeeBillPage } from './FeeBillPage';
 import { useRights } from '@/hooks/useRights';
 
 const STATUS_TEXT = { idle: '', saving: 'Saving...', saved: 'All changes saved', error: 'Could not save' } as const;
+
+const OUTPUT_BUTTON = 'inline-flex items-center gap-1 rounded border border-[var(--color-neutral-200)] px-3 py-1 text-sm';
 
 const EMPTY_BILL_TO: BillTo = { office: '', address: '', gstin: '' };
 
@@ -90,13 +93,24 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
     setClaim({ ...c, billTo, fee: suggested ? { ...c.fee, gst: suggested } : c.fee });
   };
 
-  const print = (c: NonMotorClaim) => {
-    if (view !== 'fee' || !seesEarnings) return printReport(c, profile);
-    printFeeBill(c, profile, live);
+  const output = (c: NonMotorClaim, as: 'print' | 'word') => {
+    const bill = view === 'fee' && seesEarnings;
+    if (as === 'print') {
+      if (!bill) return printReport(c, profile);
+      printFeeBill(c, profile, live);
+    } else {
+      try {
+        if (!bill) return downloadReportWord(c, profile);
+        downloadFeeBillWord(c, profile, live);
+      } catch {
+        toast.error('Could not make the Word file');
+        return;
+      }
+    }
     if (!live || !firmUid) return;
     // ponytail: offline writes queue and sync later, so the print never waits on the refresh.
     refreshInvoiceOnPrint(db, firmUid, live, nonMotorInvoiceAmounts(billFor(c), c.fee.gst), c.billTo ?? EMPTY_BILL_TO, email)
-      .catch(() => toast.error('Invoice record not updated — printed anyway'));
+      .catch(() => toast.error(`Invoice record not updated — ${as === 'print' ? 'printed' : 'saved'} anyway`));
   };
 
   return (
@@ -110,13 +124,18 @@ export function ClaimEditor({ uid, claimId, dept, backHref, backLabel }: {
             {saveState === 'error' && <> <button className="underline" onClick={retry}>Retry</button></>}
           </p>
           {claim && (
-            <button type="button" onClick={() => print(claim)}
-              className="inline-flex items-center gap-1 rounded border border-[var(--color-neutral-200)] px-3 py-1 text-sm">
-              <Printer size={16} aria-hidden="true" /> Print
-            </button>
+            <>
+              <button type="button" onClick={() => output(claim, 'print')} className={OUTPUT_BUTTON}>
+                <Printer size={16} aria-hidden="true" /> Print
+              </button>
+              <button type="button" onClick={() => output(claim, 'word')} className={OUTPUT_BUTTON}>
+                <FileText size={16} aria-hidden="true" /> Word
+              </button>
+            </>
           )}
         </div>
       </div>
+      {claim && <p className="px-4 pb-2 text-right text-xs text-[var(--color-neutral-600)]">Changes made in Word stay in the Word file.</p>}
       {loading ? (
         <p className="p-8 text-sm text-[var(--color-neutral-600)]">Loading report...</p>
       ) : loadError ? (

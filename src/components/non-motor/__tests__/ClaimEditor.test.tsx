@@ -18,6 +18,8 @@ const m = vi.hoisted(() => ({
   refresh: vi.fn(),
   print: vi.fn(),
   printReport: vi.fn(),
+  wordReport: vi.fn(),
+  wordFee: vi.fn(),
   dirty: false,
 }));
 const rightsMock = vi.hoisted(() => ({ value: { modules: ['motor', 'engineering', 'fire', 'marine', 'misc', 'invoicing'], canAssignInvoice: true, canCancelInvoice: true, seesEarnings: true } }));
@@ -35,6 +37,10 @@ vi.mock('@/hooks/useClaimInvoices', () => ({ useClaimInvoices: () => ({ invoices
 vi.mock('@/lib/invoices/repo', () => ({ refreshInvoiceOnPrint: (...a: unknown[]) => { m.order.push('refresh'); return m.refresh(...a); } }));
 vi.mock('@/lib/non-motor/print-fee-bill', () => ({ printFeeBill: (...a: unknown[]) => { m.order.push('print'); m.print(...a); } }));
 vi.mock('@/lib/non-motor/print-report', () => ({ printReport: (...a: unknown[]) => m.printReport(...a) }));
+vi.mock('@/lib/non-motor/word-download', () => ({
+  downloadReportWord: (...a: unknown[]) => m.wordReport(...a),
+  downloadFeeBillWord: (...a: unknown[]) => { m.order.push('word'); m.wordFee(...a); },
+}));
 vi.mock('@/components/invoices/InvoicePanel', () => ({
   useInvoiceAssign: () => ({}),
   AssignControl: () => <i data-testid="assign" />,
@@ -241,5 +247,42 @@ describe('ClaimEditor check view', () => {
     m.claim = { ...m.claim, department: 'fire' };
     await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="fire" backHref="/x" backLabel="Back" />); });
     expect(container.querySelector('[data-testid="check-page"]')).toBeNull();
+  });
+});
+
+describe('ClaimEditor Word download', () => {
+  const live = () => ({ id: 'i1', number: 'N/1', date: '2026-10-28', status: 'issued' }) as InvoiceDoc;
+  const word = () => button('Word');
+  it('says that changes in Word stay in the Word file', async () => {
+    await mount();
+    expect(container.textContent).toContain('Changes made in Word stay in the Word file.');
+  });
+  it('on the fee bill, downloads it, then refreshes the invoice record', async () => {
+    m.live = live();
+    await mount(); await click(word());
+    expect(m.order).toEqual(['word', 'refresh']);
+    expect(m.wordFee.mock.calls[0][2]).toBe(m.live);
+    expect(m.print).not.toHaveBeenCalled();
+  });
+  it('without seesEarnings, downloads the report and touches no invoice', async () => {
+    m.live = live();
+    rightsMock.value = { ...rightsMock.value, seesEarnings: false };
+    await mount(); await click(word());
+    expect(m.wordReport).toHaveBeenCalled();
+    expect(m.wordFee).not.toHaveBeenCalled();
+    expect(m.refresh).not.toHaveBeenCalled();
+  });
+  it('from the check view downloads the report', async () => {
+    nav.params = new URLSearchParams('claim=c1&view=check');
+    await act(async () => { root.render(<ClaimEditor uid="u1" claimId="c1" dept="marine" backHref="/x" backLabel="Back" />); });
+    await click(word());
+    expect(m.wordReport).toHaveBeenCalled();
+  });
+  it('a file that cannot be made toasts and leaves the invoice record alone', async () => {
+    m.live = live();
+    m.wordFee.mockImplementationOnce(() => { throw new Error('x'); });
+    await mount(); await click(word());
+    expect(toast.error).toHaveBeenCalledWith('Could not make the Word file');
+    expect(m.refresh).not.toHaveBeenCalled();
   });
 });

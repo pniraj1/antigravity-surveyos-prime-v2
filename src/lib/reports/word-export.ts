@@ -54,7 +54,7 @@ const WORD_SHELL_CSS = `
  * The office/word xmlns declarations are what make Word claim the file
  * instead of handing it to a browser.
  */
-export function buildWordDocument(bodyHtml: string, title: string, footerLeft = ''): string {
+export function buildWordDocument(bodyHtml: string, title: string, footerLeft = '', extraCss = ''): string {
   // Word cannot read CSS @page margin boxes — the mechanism the print/PDF path
   // uses for its footer. It needs an mso-element footer div bound to the named
   // page, with PAGE as a real field code so the number stays correct after the
@@ -83,7 +83,7 @@ export function buildWordDocument(bodyHtml: string, title: string, footerLeft = 
 <head>
   <meta charset="utf-8">
   <title>${title}</title>
-  <style>${WORD_SHELL_CSS}</style>
+  <style>${WORD_SHELL_CSS}${extraCss}</style>
 </head>
 <body><div class="Section1">${body}${footer}</div></body>
 </html>`;
@@ -103,14 +103,15 @@ function escapeHtml(value: string): string {
  * @param bodyHtml HTML body fragment from any report builder (or the innerHTML
  *                 of a rendered print component).
  * @param filename Target filename. `.doc` is appended when missing.
+ * @param extraCss Appended after the shell stylesheet, for pages whose markup is not styled inline.
  */
-export function downloadAsWord(bodyHtml: string, filename: string, footerLeft = ''): void {
+export function downloadAsWord(bodyHtml: string, filename: string, footerLeft = '', extraCss = ''): void {
   if (!bodyHtml || !bodyHtml.trim()) {
     throw new Error('Cannot export an empty report to Word.');
   }
 
   const name = filename.toLowerCase().endsWith('.doc') ? filename : `${filename}.doc`;
-  const html = buildWordDocument(bodyHtml, name.replace(/\.doc$/i, ''), footerLeft);
+  const html = buildWordDocument(bodyHtml, name.replace(/\.doc$/i, ''), footerLeft, extraCss);
 
   // Leading BOM so Word detects UTF-8 — without it the ₹ sign renders as mojibake.
   saveAs(new Blob(['﻿', html], { type: 'application/msword' }), name);
