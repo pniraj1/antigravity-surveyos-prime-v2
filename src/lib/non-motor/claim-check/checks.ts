@@ -10,6 +10,14 @@ interface CheckSectionContext {
 const CITATION_GROUP_RE = /\[([^\]]*)\]/g;
 const FACT_ID_RE = /F\d+/g;
 const NUMBER_RE = /\d[\d,]*(?:\.\d+)?/g;
+// Whole dates. A draft's is dd/mm/yyyy (or - .); a fact may drop the leading zero or write the month in words.
+const DRAFT_DATE_RE = /(?<![\w/.-])(\d{2})([/.-])(\d{2})\2(\d{4})(?![\w/-]|\.\d)/g;
+const FACT_DATE_RE = /(?<![\w/.-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4})(?![\w/-]|\.\d)/g;
+const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const DAY = '(\\d{1,2})(?:st|nd|rd|th)?';
+const DAY_MONTH_RE = new RegExp(`\\b${DAY}[\\s-]+${MONTH}\\b[.,]?[\\s-]*(\\d{4})\\b`, 'gi');
+const MONTH_DAY_RE = new RegExp(`\\b${MONTH}\\b\\.?\\s+${DAY}\\b,?\\s*(\\d{4})\\b`, 'gi');
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const SEEN_VERBS = 'observed|found|saw|noticed|noted|inspected|examined|witnessed|verified|checked|counted|opened|seen|see|observe|notice|find';
 // "we (also) observed", impersonal "it was observed", "our inspection revealed", "on inspection"
 const WE_OBSERVED_RE = new RegExp(
@@ -64,7 +72,8 @@ function extractCitations(sentence: string): { factIds: string[]; strippedText: 
 function extractNumbers(text: string): string[] {
   const matches = text.match(NUMBER_RE);
   if (!matches) return [];
-  return matches.map((raw) => raw.replace(/,/g, '').replace(/\.$/, ''));
+  // 189000.00 and 189000 are the same figure
+  return matches.map((raw) => raw.replace(/,/g, '').replace(/\.$/, '').replace(/\.0+$/, ''));
 }
 
 function buildAllowedNumbers(
@@ -80,6 +89,20 @@ function buildAllowedNumbers(
     }
   }
   return allowed;
+}
+
+const dateKey = (d: string, m: number, y: string): string => `${Number(d)}/${m}/${y}`;
+const monthNumber = (word: string): number => MONTHS.indexOf(word.slice(0, 3).toLowerCase()) + 1;
+
+function factDates(factIds: readonly string[], factMap: ReadonlyMap<string, Fact>): ReadonlySet<string> {
+  const dates = new Set<string>();
+  for (const id of factIds) {
+    const value = factMap.get(id)?.value ?? '';
+    for (const [, d, , m, y] of value.matchAll(FACT_DATE_RE)) dates.add(dateKey(d, Number(m), y));
+    for (const [, d, m, y] of value.matchAll(DAY_MONTH_RE)) dates.add(dateKey(d, monthNumber(m), y));
+    for (const [, m, d, y] of value.matchAll(MONTH_DAY_RE)) dates.add(dateKey(d, monthNumber(m), y));
+  }
+  return dates;
 }
 
 function isAllowedClaimedTotal(numStr: string, ctx: CheckSectionContext): boolean {
@@ -116,10 +139,15 @@ function figureReasons(
     const { factIds, strippedText } = extractCitations(segment);
     if (factIds.length > 0) ids = factIds; // trailing words with no citation belong to the one before
     const allowed = buildAllowedNumbers(ids, factMap);
-    for (const match of strippedText.matchAll(NUMBER_RE)) {
+    const dates = factDates(ids, factMap);
+    // a date the cited facts hold is settled as a whole; its parts are not judged one by one
+    const figures = strippedText.replace(DRAFT_DATE_RE, (token, d: string, _sep, m: string, y: string) =>
+      dates.has(dateKey(d, Number(m), y)) ? 'date' : token,
+    );
+    for (const match of figures.matchAll(NUMBER_RE)) {
       const [num] = extractNumbers(match[0]);
       // in the Insured's claim a cited fact cannot vouch for money: only the claimed total may appear
-      if (ctx.sectionKey === 'insuredsClaim' && isMoney(strippedText, match.index ?? 0, match[0])) {
+      if (ctx.sectionKey === 'insuredsClaim' && isMoney(figures, match.index ?? 0, match[0])) {
         if (Number(num) !== ctx.claimedTotal) reasons.add(`amount ${num} is not the claimed total`);
       } else if (!allowed.has(num) && !isAllowedClaimedTotal(num, ctx)) {
         reasons.add(`number ${num} not in cited facts`);
