@@ -17,39 +17,22 @@ const WE_OBSERVED_RE = new RegExp(
     '|\\bour\\s+inspection\\s+(?:revealed|showed|found)\\b|\\bon\\s+inspection\\b',
   'i',
 );
-const SENTENCE_END_RE = /[.?!]["'\u201d\u2019)\s]*(?:\[[^\]]*\]\s*)*$/;
-// An abbreviation stop right before the last citation ("No. [F7]") is not a sentence end when the text goes on in lower-case, a comma or a digit.
-const ABBREV_CITED_RE = /\b(?:nos?|m\/s|ltd|pvt|co|dr|st|mr|mrs|ms|rs|inc|dt|ref|sr)\.[ \t]*(?:\[[^\]]*\][ \t]*)+$/i;
-const CONTINUES_RE = /^[a-z,;\d]/;
 const NUMBER_WORD_RE = /\b(lakhs?|lacs?|crores?|thousand|hundred|million|billion|percent|per\s+cent)\b/gi;
-const CITATION_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]?/g;
+// Only a stop AFTER a citation ends a sentence. A stop before one ("M/s. [F3]", "Rs. [F10]/-") may be an abbreviation,
+// so the text stays joined and is judged as a whole: a flagged sentence can never leave an "ok" fragment behind.
+const CITED_END_RE = /(?:\[[^\]]*\][ \t]*)+[.?!]["'”’)]*(?=\s|$)/g;
 
-// A sentence ends at its citation group(s) plus an optional closing . ? ! (abbreviation full stops don't split).
 function splitSentences(text: string): string[] {
   const sentences: string[] = [];
   let start = 0;
-  for (const m of text.matchAll(CITATION_END_RE)) {
+  for (const m of text.matchAll(CITED_END_RE)) {
     const end = (m.index ?? 0) + m[0].length;
-    const chunk = text.slice(start, end).trim();
-    if (chunk) sentences.push(chunk);
+    sentences.push(text.slice(start, end).trim());
     start = end;
   }
   const tail = text.slice(start).trim();
   if (tail) sentences.push(tail);
-  // A piece with no final punctuation continues into the next one: one sentence, judged as a whole.
-  const joined: string[] = [];
-  let open = '';
-  for (const [i, piece] of sentences.entries()) {
-    open = open ? `${open}${/^[,;.]/.test(piece) ? '' : ' '}${piece}` : piece;
-    const next = sentences[i + 1];
-    const abbrevContinues = next !== undefined && ABBREV_CITED_RE.test(open) && CONTINUES_RE.test(next);
-    if (SENTENCE_END_RE.test(open) && !abbrevContinues) {
-      joined.push(open);
-      open = '';
-    }
-  }
-  if (open) joined.push(open);
-  return joined;
+  return sentences;
 }
 
 function extractCitations(sentence: string): { factIds: string[]; strippedText: string } {

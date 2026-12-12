@@ -205,8 +205,8 @@ describe('abbreviation stop before a citation keeps the sentence whole', () => {
     expect(run('Sent by Pvt. [F3] and received [F4].')).toHaveLength(1);
     expect(run('Policy Ref. [F3] 12 was issued [F4].')).toHaveLength(1);
   });
-  it('real sentence end before a citation then capital still closes', () => {
-    expect(run('It was torn. [F9] Then we left [F4].')).toHaveLength(2);
+  it('a stop before a citation never splits, even before a capital', () => {
+    expect(run('It was torn. [F9] Then we left [F4].')).toHaveLength(1);
     expect(run('It was torn. [F9]')).toHaveLength(1);
   });
   it('closing stop after the citation still splits', () => {
@@ -223,5 +223,26 @@ describe('abbreviation stop before a citation keeps the sentence whole', () => {
     expect(r[0].text).toContain('[F1], M/s.');
     expect(r[0].text).not.toContain(' ,');
     expect(okText({ sentences: r } as never)).not.toContain(' ,');
+  });
+});
+
+describe('no ok fragment from a stop before a citation', () => {
+  const af: Fact[] = [f('F3', 'M/s. X'), f('F4', '5'), f('F7', 'INV-1'), f('F9', '9'), f('F10', '100')];
+  it.each([
+    'The value was Rs. [F10]/- and we observed the cartons torn [F9].',
+    'We observed it was sent by M/s. [F3] (the consignor) and received [F4].',
+    'We observed it at M/s. [F3] & Co. [F4].',
+    'We observed Invoice No. [F7] Dated today [F4].',
+    'We observed 5 Pkgs. [F4] were torn [F9].',
+    'It was marked "Handle with care." [F4] and we observed it torn [F9].',
+    'Sent by M/s. [F3] (per annex) noted [F99].',
+  ])('%s', (body) => {
+    const r = checkSection(body, af, { seen: '', told: '', done: '' }, ctx);
+    expect(r).toHaveLength(1);
+    expect(r[0].status).not.toBe('ok');
+  });
+  it('keeps the original spacing', () => {
+    const r = checkSection("Sent by M/s. [F3]'s agent [F4].", af, undefined, ctx);
+    expect(r[0].text).toContain("[F3]'s agent");
   });
 });
