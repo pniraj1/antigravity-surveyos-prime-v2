@@ -39,7 +39,7 @@ export function TextButton({ onClick, children }: { onClick: () => void; childre
   );
 }
 
-/** A whole number as typed (commas and a leading Rs./₹ allowed); null for anything partial or odd. */
+/** A complete number as typed, decimals included (commas and a leading Rs./₹ allowed); null for anything partial or odd. */
 function strictNumber(raw: string): number | null {
   const t = raw.replace(/^\s*(rs\.?|₹)/i, '').replace(/[,\s]/g, '');
   return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null;
